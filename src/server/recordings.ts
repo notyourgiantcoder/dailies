@@ -70,13 +70,15 @@ export async function createRecording(input: z.infer<typeof createRecordingSchem
   const now = new Date();
 
   const tracks: StoredRecording["tracks"] = {};
-  for (const kind of TRACK_KINDS) {
-    const mimeType = input.tracks[kind];
-    if (!mimeType) continue;
-    // Safari refuses to play a file whose stored type still lists codecs it can't parse.
-    const uploadId = await storage.startUpload(storageKey(id, kind), mimeType.split(";")[0]);
-    tracks[kind] = { mimeType, uploadId };
-  }
+  await Promise.all(
+    TRACK_KINDS.map(async (kind) => {
+      const mimeType = input.tracks[kind];
+      if (!mimeType) return;
+      // Safari refuses to play a file whose stored type still lists codecs it can't parse.
+      const uploadId = await storage.startUpload(storageKey(id, kind), mimeType.split(";")[0]);
+      tracks[kind] = { mimeType, uploadId };
+    }),
+  );
 
   const recording: StoredRecording = {
     id,
@@ -106,16 +108,15 @@ export async function completeRecording(id: string, input: z.infer<typeof comple
   const recording = await findOwnedOrThrow(id);
   if (recording.status === "ready") return toPublic(recording);
 
-  for (const kind of TRACK_KINDS) {
-    const track = recording.tracks[kind];
-    if (!track) continue;
-    const saved = await storage.finishUpload(
-      storageKey(id, kind),
-      track.uploadId,
-      input.parts[kind] ?? [],
-    );
-    if (!saved) throw new HttpError(409, `The ${kind} video hasn't finished uploading.`);
-  }
+  await Promise.all(
+    TRACK_KINDS.map(async (kind) => {
+      const track = recording.tracks[kind];
+      if (!track) return;
+      const parts = input.parts[kind] ?? [];
+      const saved = await storage.finishUpload(storageKey(id, kind), track.uploadId, parts);
+      if (!saved) throw new HttpError(409, `The ${kind} video hasn't finished uploading.`);
+    }),
+  );
 
   const { durationMs, cameraOffsetMs } = input;
   const changes = { durationMs, cameraOffsetMs, status: "ready" as const };

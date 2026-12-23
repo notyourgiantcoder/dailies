@@ -1,5 +1,5 @@
 import "server-only";
-import { BlobPreconditionFailedError, del, get, list, put } from "@vercel/blob";
+import { BlobPreconditionFailedError, del, get, head, list, put } from "@vercel/blob";
 import type { Comment } from "@/lib/recording";
 import type { Store, StoredRecording } from "./types";
 
@@ -18,21 +18,22 @@ export function createBlobStore(token: string): Store {
     // The cached copy can be a minute old, which would undo someone's latest edit.
     const found = await get(documentPath(id), { ...options, useCache: false });
     if (!found?.stream) return null;
-    const document = (await new Response(found.stream).json()) as Document;
-    return { document, etag: found.blob.etag };
+    return (await new Response(found.stream).json()) as Document;
   }
 
   /** Saves only if nobody else saved since we read, and otherwise tries again. */
   async function change(id: string, next: (current: Document) => Document) {
     for (let attempt = 1; ; attempt++) {
+      // Read after the version, so a save in between makes ours fail rather than vanish.
+      const { etag } = await head(documentPath(id), { token });
       const current = await read(id);
       if (!current) return;
       try {
-        await put(documentPath(id), JSON.stringify(next(current.document)), {
+        await put(documentPath(id), JSON.stringify(next(current)), {
           ...options,
           contentType: "application/json",
           allowOverwrite: true,
-          ifMatch: current.etag,
+          ifMatch: etag,
         });
         return;
       } catch (error) {
@@ -45,14 +46,16 @@ export function createBlobStore(token: string): Store {
   return {
     async insertRecording(recording) {
       const document: Document = { ...recording, comments: [] };
-      await put(documentPath(recording.id), JSON.stringify(document), {
-        ...options,
-        contentType: "application/json",
-      });
-      await put(ownerFolder(recording.ownerId) + recording.id, recording.id, options);
+      await Promise.all([
+        put(documentPath(recording.id), JSON.stringify(document), {
+          ...options,
+          contentType: "application/json",
+        }),
+        put(ownerFolder(recording.ownerId) + recording.id, recording.id, options),
+      ]);
     },
 
-    findRecording: async (id) => (await read(id))?.document ?? null,
+    findRecording: read,
 
     async listRecordings(ownerId) {
       const prefix = ownerFolder(ownerId);
@@ -61,7 +64,7 @@ export function createBlobStore(token: string): Store {
         blobs.map((blob) => read(blob.pathname.slice(prefix.length))),
       );
       return found
-        .flatMap((entry) => (entry ? [entry.document] : []))
+        .filter((document) => document !== null)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
 
@@ -77,7 +80,7 @@ export function createBlobStore(token: string): Store {
       })),
 
     async listComments(recordingId) {
-      const comments = (await read(recordingId))?.document.comments ?? [];
+      const comments = (await read(recordingId))?.comments ?? [];
       return comments.sort((a, b) => a.atMs - b.atMs);
     },
   };
