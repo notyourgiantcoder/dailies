@@ -587,12 +587,6 @@
   .intro-late {
     animation: focus-in 600ms 850ms var(--settle) backwards;
   }
-  .lens-open {
-    animation: lens-open 1800ms 450ms var(--settle) backwards;
-  }
-  .lens-turn {
-    animation: lens-turn 90s linear infinite;
-  }
   .demo-pointer {
     transition: transform 700ms cubic-bezier(0.5, 0, 0.1, 1);
   }
@@ -853,17 +847,6 @@
   }
   60% {
     transform: scale(1.35);
-  }
-}
-@keyframes lens-open {
-  from {
-    opacity: 0;
-    scale: 0.72;
-  }
-}
-@keyframes lens-turn {
-  to {
-    transform: rotate(360deg);
   }
 }
 @keyframes grow {
