@@ -28,6 +28,14 @@ async function writeJson(file: string, value: unknown) {
 const recordingFile = (id: string) => path.join(recordingsDir, `${id}.json`);
 const commentsFile = (id: string) => path.join(commentsDir, `${id}.json`);
 
+/** Changes run one at a time, so two at once can't overwrite each other. */
+let lastChange: Promise<unknown> = Promise.resolve();
+function inTurn(change: () => Promise<void>) {
+  const result = lastChange.then(change);
+  lastChange = result.catch(() => undefined);
+  return result;
+}
+
 /** JSON files on disk, so the app runs with no accounts or keys. */
 export const localStore: Store = {
   insertRecording: (recording) => writeJson(recordingFile(recording.id), recording),
@@ -46,20 +54,22 @@ export const localStore: Store = {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   },
 
-  async updateRecording(id, changes) {
-    const recording = await readJson<StoredRecording>(recordingFile(id));
-    if (recording) await writeJson(recordingFile(id), { ...recording, ...changes });
-  },
+  updateRecording: (id, changes) =>
+    inTurn(async () => {
+      const recording = await readJson<StoredRecording>(recordingFile(id));
+      if (recording) await writeJson(recordingFile(id), { ...recording, ...changes });
+    }),
 
   async deleteRecording({ id }) {
     await fs.rm(recordingFile(id), { force: true });
     await fs.rm(commentsFile(id), { force: true });
   },
 
-  async insertComment(recordingId, comment) {
-    const comments = (await readJson<Comment[]>(commentsFile(recordingId))) ?? [];
-    await writeJson(commentsFile(recordingId), [...comments, comment]);
-  },
+  insertComment: (recordingId, comment) =>
+    inTurn(async () => {
+      const comments = (await readJson<Comment[]>(commentsFile(recordingId))) ?? [];
+      await writeJson(commentsFile(recordingId), [...comments, comment]);
+    }),
 
   async listComments(recordingId) {
     const comments = (await readJson<Comment[]>(commentsFile(recordingId))) ?? [];
