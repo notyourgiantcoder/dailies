@@ -51,7 +51,7 @@ export const localStorage: VideoStorage = {
     await fs.writeFile(videoFile(key), Buffer.from(image));
   },
 
-  open: (key) => readVideo(key, null).catch(() => null),
+  open: (key, range) => readVideo(key, range).catch(() => null),
 
   async remove(key) {
     await fs.rm(path.dirname(videoFile(key)), { recursive: true, force: true });

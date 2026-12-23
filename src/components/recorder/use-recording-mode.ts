@@ -1,5 +1,6 @@
 "use client";
 
+import { STORAGE_NAME } from "@/lib/storage-name";
 import { savedChoice } from "./saved-choice";
 
 /**
@@ -9,7 +10,7 @@ import { savedChoice } from "./saved-choice";
 export type RecordingMode = "instant" | "studio";
 
 export const useRecordingMode = savedChoice<RecordingMode>(
-  "dailies:mode",
+  `${STORAGE_NAME}:mode`,
   ["instant", "studio"],
   () => "studio",
   "studio",

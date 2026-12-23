@@ -1,5 +1,6 @@
 import "server-only";
 import { nanoid } from "nanoid";
+import { headers } from "next/headers";
 import type { z } from "zod";
 import { DEFAULT_EDIT, readEdit } from "@/lib/edit";
 import {
@@ -42,6 +43,7 @@ function toPublic(recording: StoredRecording): Recording {
     edit: readEdit(recording.edit, recording.durationMs),
     sharedVersion: recording.sharedVersion,
     ai: recording.ai,
+    posterVersion: recording.posterVersion,
     createdAt: recording.createdAt,
   };
 }
@@ -63,9 +65,17 @@ export async function findOwnedOrThrow(id: string) {
   return recording;
 }
 
-export function defaultTitle(what: string, date: Date) {
-  const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" }).format(date);
+/** Uses the day it is where the recording was made, which Vercel works out for us. */
+async function defaultTitle(what: string, date: Date) {
+  const timeZone = (await headers()).get("x-vercel-ip-timezone") ?? undefined;
+  const format = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone });
+  const day = format.format(date);
   return `${what} from ${day}`;
+}
+
+/** True while a recording still has the title it was given, whatever time zone made it. */
+export function hasDefaultTitle(title: string) {
+  return /^Recording from \d{1,2} [A-Z][a-z]+$/.test(title);
 }
 
 export async function createRecording(input: z.infer<typeof createRecordingSchema>) {
@@ -90,7 +100,7 @@ export async function createRecording(input: z.infer<typeof createRecordingSchem
     ownerId,
     storageId,
     kind: "video",
-    title: defaultTitle("Recording", now),
+    title: await defaultTitle("Recording", now),
     status: "recording",
     durationMs: 0,
     cameraOffsetMs: 0,
@@ -113,6 +123,7 @@ export async function saveImage(id: string, kind: ImageKind, image: ArrayBuffer,
   await storage.saveImage(storageKey(id, kind), image, type);
   const version = nanoid(8);
   if (kind === "final") await store.updateRecording(id, { sharedVersion: version });
+  if (kind === "poster") await store.updateRecording(id, { posterVersion: version });
   return { version };
 }
 
@@ -162,8 +173,10 @@ export async function listOwnRecordings() {
 }
 
 export async function updateRecording(id: string, changes: z.infer<typeof updateRecordingSchema>) {
-  await findOwnedOrThrow(id);
-  await store.updateRecording(id, changes);
+  const { kind } = await findOwnedOrThrow(id);
+  // The old preview could show something this edit has just hidden.
+  const isOutdated = changes.edit && kind !== "screenshot";
+  await store.updateRecording(id, isOutdated ? { ...changes, posterVersion: undefined } : changes);
 }
 
 export async function deleteRecording(id: string) {
@@ -186,12 +199,15 @@ export async function getPlaybackUrl(id: string, kind: TrackKind) {
   return storage.playbackUrl(storageKey(id, kind));
 }
 
-export async function openMedia(id: string, kind: MediaKind) {
+export async function openMedia(id: string, kind: MediaKind, range: string | null) {
   const recording = await findOrThrow(id);
   // The untouched screenshot may show things its owner has blurred out.
-  if (recording.kind === "screenshot" && kind !== "final") await findOwnedOrThrow(id);
+  const isForEveryone = kind === "final" || kind === "poster";
+  if (recording.kind === "screenshot" && !isForEveryone) await findOwnedOrThrow(id);
+  if (kind === "poster" && !recording.posterVersion)
+    throw new HttpError(404, "That file isn't here.");
   const storage = await storageFor(recording);
-  const file = await storage.open(storageKey(id, kind));
+  const file = await storage.open(storageKey(id, kind), range);
   if (!file) throw new HttpError(404, "That file isn't here.");
   return file;
 }

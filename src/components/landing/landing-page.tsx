@@ -189,7 +189,10 @@ export function LandingPage() {
       <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-start justify-between gap-x-12 gap-y-8 px-4 py-14 sm:px-7">
         <div className="flex max-w-[42ch] gap-4 text-soft">
           <Mark className="size-9 shrink-0" />
-          <p>Named after the blimp: it floats above everything, and never gets in the shot.</p>
+          <p>
+            Named after the blimp, the quiet case film crews put around a camera so nobody hears it
+            running.
+          </p>
         </div>
         <nav aria-label="Footer" className="-mx-4 flex flex-wrap">
           {[...SECTIONS, { href: "/library", label: "Library" }].map(({ href, label }) => (

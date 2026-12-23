@@ -2,8 +2,10 @@
 
 import { Check, Link2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { sharePath } from "@/lib/api";
 import { Button } from "./button";
+import { forgetCopiedOnStop, shareUrl, wasCopiedOnStop } from "./copy-link";
+
+const SHOWN_MS = 3000;
 
 export function CopyLinkButton({
   recordingId,
@@ -15,16 +17,19 @@ export function CopyLinkButton({
   /** Draws it as an icon alone, with these classes, for tight spots like the recording controls. */
   iconClassName?: string;
 }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState(() => wasCopiedOnStop(recordingId));
 
   useEffect(() => {
     if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
+    const timer = setTimeout(() => {
+      forgetCopiedOnStop();
+      setCopied(false);
+    }, SHOWN_MS);
     return () => clearTimeout(timer);
   }, [copied]);
 
   const copy = async () => {
-    const url = new URL(sharePath(recordingId), location.origin).href;
+    const url = shareUrl(recordingId);
     try {
       // The desktop app's floating controls can't use the browser's clipboard.
       if (window.dailiesDesktop) window.dailiesDesktop.copyText(url);
@@ -53,7 +58,7 @@ export function CopyLinkButton({
   return (
     <Button variant={variant} onClick={copy} aria-live="polite">
       {copied ? <Check /> : <Link2 />}
-      {copied ? "Copied" : "Copy link"}
+      {copied ? "Link copied" : "Copy link"}
     </Button>
   );
 }

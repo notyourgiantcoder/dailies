@@ -11,15 +11,17 @@ import { Scrubber } from "@/components/player/scrubber";
 import { usePlayback } from "@/components/player/use-playback";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
+import { LocalDate } from "@/components/ui/local-date";
 import { Room } from "@/components/ui/room";
 import type { Playback } from "@/components/player/playback";
 import type { Clip } from "@/lib/edit";
-import { formatDate, formatTime } from "@/lib/format";
+import { formatTime } from "@/lib/format";
 import { totalLength } from "@/lib/timeline";
 import type { Comment, Recording } from "@/lib/recording";
 import { Comments } from "./comments";
 import { noteTabs, SummaryPanel, TranscriptPanel, useNotesArriving } from "./notes";
 import { Title } from "./title";
+import { usePoster } from "./use-poster";
 
 type Props = {
   recording: Recording;
@@ -41,6 +43,7 @@ export function WatchPage({
   const [recording, setRecording] = useState(loaded);
   const editor = useEditor(recording.id, recording.edit);
   const { playback, clips } = usePlayback(recording, editor.edit);
+  usePoster(recording, editor, isOwner);
   const [comments, setComments] = useState(initialComments);
   const [inStudio, setInStudio] = useState(isOwner && startInStudio);
   const setTitle = (title: string) => setRecording((current) => ({ ...current, title }));
@@ -112,7 +115,7 @@ export function WatchPage({
               onSaved={setTitle}
             />
             <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-sm text-soft">
-              <span>{formatDate(recording.createdAt)}</span>
+              <LocalDate iso={recording.createdAt} />
               {recording.kind === "video" && (
                 <>
                   <span aria-hidden>·</span>
@@ -134,7 +137,15 @@ export function WatchPage({
             edit={editor.edit}
             playback={playback}
             clips={clips}
-            scrubber={<Scrubber playback={playback} clips={clips} comments={comments} />}
+            scrubber={
+              <Scrubber
+                recording={recording}
+                edit={editor.edit}
+                playback={playback}
+                clips={clips}
+                comments={comments}
+              />
+            }
           />
         </div>
         <Sidebar

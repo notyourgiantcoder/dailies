@@ -6,7 +6,7 @@ import type { AiNotes } from "@/lib/recording";
 import { toTranscriptLines, transcriptForModel } from "@/lib/transcript";
 import { spreadWords } from "@/lib/words";
 import { HttpError } from "./http";
-import { defaultTitle, findOwnedOrThrow, storageKey } from "./recordings";
+import { findOwnedOrThrow, hasDefaultTitle, storageKey } from "./recordings";
 import { storageFor } from "./accounts";
 import { store } from "./store";
 
@@ -63,7 +63,7 @@ async function writeNotes(id: string) {
   try {
     const saved = await store.findRecording(id);
     if (!saved) return;
-    const file = await (await storageFor(saved)).open(storageKey(id, "audio"));
+    const file = await (await storageFor(saved)).open(storageKey(id, "audio"), null);
     if (!file) throw new Error("The audio is missing");
     const transcript = await transcribe({
       model: TRANSCRIPTION_MODEL,
@@ -109,8 +109,7 @@ async function writeNotes(id: string) {
     if (chapters[0]) chapters[0].atMs = 0;
 
     // A title the owner typed themselves is never replaced.
-    const keepsOwnTitle =
-      recording.title !== defaultTitle("Recording", new Date(recording.createdAt));
+    const keepsOwnTitle = !hasDefaultTitle(recording.title);
     const title = output.title
       .trim()
       .replace(/^["']|["']$/g, "")

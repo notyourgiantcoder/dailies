@@ -138,11 +138,9 @@ export function createDriveStorage(
       ids.set(key, ((await response.json()) as { id: string }).id);
     },
 
-    async open(key) {
-      const id = await findId(key);
-      if (!id) return null;
-      const response = await call(await token(), `${API}/files/${id}?alt=media`);
-      return response.ok ? response : null;
+    async open(key, range) {
+      if (!(await findId(key))) return null;
+      return this.stream(key, range);
     },
 
     /** Passes the player's byte range on, so seeking works without fetching the whole file. */

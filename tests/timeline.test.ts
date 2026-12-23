@@ -4,6 +4,7 @@ import {
   adjustSpan,
   clipsOf,
   gapAround,
+  gapsBetween,
   layoutAt,
   nearestKept,
   placeSpan,
@@ -33,6 +34,12 @@ const zoom = (id: string, startMs: number, endMs: number): Zoom => ({
 describe("clips", () => {
   it("keeps the whole video when nothing was cut", () => {
     expect(clipsOf([], 9000)).toMatchObject([{ startMs: 0, endMs: 9000, speed: 1 }]);
+  });
+  it("finds what was cut out", () => {
+    expect(gapsBetween([clip("a", 1000, 4000), clip("b", 6000, 9000)], 9000)).toEqual([
+      { startMs: 0, endMs: 1000 },
+      { startMs: 4000, endMs: 6000 },
+    ]);
   });
   it("ignores parts past the end of the video", () => {
     expect(clipsOf([clip("a", 0, 12_000), clip("b", 13_000, 15_000)], 10_000)).toEqual([

@@ -17,6 +17,7 @@ import {
   ratiosOf,
   type Sources,
 } from "@/render/scene";
+import { LoadingBoxes } from "./loading-boxes";
 import type { Playback } from "./playback";
 import { backgroundPath, usePicture } from "./use-picture";
 import { useSize } from "./use-size";
@@ -63,6 +64,12 @@ export function Stage({
   const background = usePicture(backgroundPath(recording.id, edit));
   const hasScreen = Boolean(recording.tracks.screen);
   const hasCamera = Boolean(recording.tracks.camera);
+  const [isLoaded, setIsLoaded] = useState(!playback);
+  const [ratio, setRatio] = useState(() => expectedRatios({}, hasScreen, hasCamera));
+  const checkLoaded = () => {
+    const videos = [screen.current, camera.current].filter((video) => video !== null);
+    if (videos.every((video) => video.readyState >= 2)) setIsLoaded(true);
+  };
 
   // Everything a redraw needs, so drawing never waits for React.
   const drawn = useRef<{ boxes: Boxes | null; stage: Size | null; glideUntil: number }>({
@@ -140,11 +147,14 @@ export function Stage({
   }, [draw, playback]);
 
   const density = size ? Math.min(devicePixelRatio, MAX_PIXELS_WIDE / size.width) : 1;
-  const reportRatio = () =>
-    onRatio({
+  const reportRatio = () => {
+    const known = {
       screen: hasScreen ? ratioOf(screen.current) : undefined,
       camera: hasCamera ? ratioOf(camera.current) : undefined,
-    });
+    };
+    setRatio(known);
+    onRatio(known);
+  };
   // Kept out of sight rather than hidden, because browsers stop decoding hidden videos.
   const video = "pointer-events-none absolute top-0 left-0 size-px opacity-0";
 
@@ -158,6 +168,7 @@ export function Stage({
           preload="auto"
           playsInline
           onLoadedMetadata={reportRatio}
+          onLoadedData={checkLoaded}
         />
       )}
       {playback && hasCamera && (
@@ -169,6 +180,7 @@ export function Stage({
           playsInline
           muted={hasScreen}
           onLoadedMetadata={reportRatio}
+          onLoadedData={checkLoaded}
         />
       )}
       {size && (
@@ -181,6 +193,9 @@ export function Stage({
           onClick={playback?.toggle}
           className="absolute inset-0 size-full"
         />
+      )}
+      {size && playback && (
+        <LoadingBoxes boxes={planFrame(edit, size, ratio, 0).boxes} isLoaded={isLoaded} />
       )}
       {size && children?.(size)}
     </div>

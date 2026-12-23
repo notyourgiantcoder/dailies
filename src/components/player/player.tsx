@@ -33,6 +33,8 @@ export function Player({
   const shape = shapeOf(edit, ratio);
   const container = useRef<HTMLDivElement>(null);
   const { isPlaying, isMuted, rate, timeMs } = usePlaybackState(playback);
+  // Not shown while paused halfway, when people want to read what's on screen.
+  const isAtEitherEnd = timeMs <= clips[0].startMs || timeMs >= clips.at(-1)!.endMs - 50;
 
   const toggleFullScreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -74,6 +76,15 @@ export function Player({
         className="relative mx-auto w-full max-w-[calc((100dvh-7rem)*var(--shape))] overflow-hidden"
       >
         <Stage recording={recording} edit={edit} playback={playback} onRatio={setRatio} />
+        <span
+          aria-hidden
+          data-shown={!isPlaying && isAtEitherEnd}
+          className="pointer-events-none absolute inset-0 grid scale-110 place-items-center opacity-0 transition duration-300 data-[shown=true]:scale-100 data-[shown=true]:opacity-100"
+        >
+          <span className="grid aspect-square w-[clamp(3.5rem,9%,5.5rem)] place-items-center rounded-full bg-white text-[#6b43e0] shadow-[0_12px_40px_rgb(17_13_28/0.35)]">
+            <Play fill="currentColor" className="size-[42%] translate-x-[6%]" />
+          </span>
+        </span>
       </div>
       <div className="mx-auto w-full max-w-[max(22rem,calc((100dvh-7rem)*var(--shape)))] p-3">
         {scrubber}

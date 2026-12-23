@@ -1,7 +1,7 @@
 // Records, edits and shares a video in real Chrome with fake devices.
 // Usage: npm run build && npm start, then: npm run test:e2e
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
@@ -139,6 +139,9 @@ await page.waitForURL(/\/v\/.+studio/, { timeout: 20_000 });
 step("records, pauses, resumes and saves");
 
 const id = new URL(page.url()).pathname.split("/").pop();
+await page.getByRole("button", { name: "Link copied" }).waitFor({ timeout: 3000 });
+assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${BASE}/v/${id}`);
+step("copies the link when recording stops");
 const read = async () => (await page.request.get(`${BASE}/api/recordings/${id}`)).json();
 const saved = await read();
 assert.ok(Math.abs(saved.durationMs - expected) < 500, `length was ${saved.durationMs}, expected ${expected}`);
@@ -168,7 +171,7 @@ await drag(middle(await page.getByTestId("camera-handle").boundingBox()), { x: 3
 await page.getByText("Click to zoom in at that moment").waitFor();
 const clipAt = page.getByRole("button", { name: /^Clip at/ });
 const lane = await clipAt.first().boundingBox();
-await page.mouse.click(lane.x + lane.width * 0.5, lane.y + 54);
+await page.mouse.click(lane.x + lane.width * 0.5, lane.y + 70);
 await page.getByRole("heading", { name: "Zoom" }).waitFor();
 const zoomFrame = middle(await page.getByTestId("zoom-handle").boundingBox());
 await drag(zoomFrame, { x: zoomFrame.x + 60, y: zoomFrame.y - 40 });
@@ -229,6 +232,25 @@ assert.equal(edit.marks[2].text, "Look here");
 assert.ok(edit.marks[0].width > 0.15, `blur was ${edit.marks[0].width} wide`);
 step("draws on the video");
 
+const previewOf = async () => {
+  const html = await (await page.request.get(`${BASE}/v/${id}`)).text();
+  return /property="og:image" content="([^"]+)"/.exec(html)?.[1].replaceAll("&amp;", "&");
+};
+let preview;
+for (let tries = 0; !preview && tries < 20; tries++) {
+  await page.waitForTimeout(500);
+  preview = await previewOf();
+}
+const poster = await page.request.get(preview);
+assert.equal((await poster.body()).subarray(0, 3).toString("hex"), "ffd8ff", "expected a JPEG");
+if (SHOTS) await writeFile(`${SHOTS}/5c-link-picture.jpg`, await poster.body());
+await page.getByRole("button", { name: "Back to all settings" }).click();
+await page.getByRole("radio", { name: "Violet glass" }).click();
+await edited();
+assert.equal(await previewOf(), undefined, "an edit should drop the old link picture");
+assert.equal((await page.request.get(preview)).status(), 404);
+step("gives the link a picture, and drops it as soon as it's out of date");
+
 await page.getByRole("button", { name: "Export" }).click();
 await page.getByRole("radio", { name: "720p" }).click();
 const download = page.waitForEvent("download", { timeout: 120_000 });
@@ -259,6 +281,11 @@ step(
 );
 
 await viewer.getByRole("button", { name: "Pause" }).click();
+await viewer.getByRole("slider", { name: "Seek" }).hover({ position: { x: 500, y: 14 } });
+await viewer.waitForTimeout(1200);
+assert.equal(await viewer.locator("canvas").count(), 2, "hovering should show a small preview");
+if (SHOTS) await viewer.screenshot({ path: `${SHOTS}/5d-seek-preview.png` });
+step("previews a moment from the progress bar");
 await viewer.getByLabel("Your name").fill("Meera");
 await viewer.getByLabel("Comment", { exact: true }).fill("Can we move this up a week?");
 await viewer.getByRole("button", { name: /Comment at/ }).click();

@@ -111,9 +111,15 @@ export function createS3Storage(settings: S3Settings): VideoStorage & {
       });
     },
 
-    async open(key) {
-      const response = await send(objectUrl(key));
-      return response.ok ? response : null;
+    async open(key, range) {
+      const response = await send(objectUrl(key), range ? { headers: { Range: range } } : {});
+      if (!response.ok) return null;
+      const headers = new Headers({ "Accept-Ranges": "bytes" });
+      for (const name of ["content-type", "content-length", "content-range"]) {
+        const value = response.headers.get(name);
+        if (value) headers.set(name, value);
+      }
+      return new Response(response.body, { status: response.status, headers });
     },
 
     async remove(key) {

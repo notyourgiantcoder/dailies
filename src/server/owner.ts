@@ -2,6 +2,7 @@ import "server-only";
 import { auth } from "@clerk/nextjs/server";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { STORAGE_NAME } from "@/lib/storage-name";
 import { HttpError } from "./http";
 import { store } from "./store";
 
@@ -20,7 +21,7 @@ export async function requireOwnerId() {
  * Before accounts, a random id in this cookie marked a browser's recordings. The first time
  * that browser signs in, they move to the account. Safe to run again: nothing is left to move.
  */
-const LEGACY_COOKIE = "dailies_owner";
+const LEGACY_COOKIE = `${STORAGE_NAME}_owner`;
 
 export async function claimLegacyRecordings(userId: string) {
   const jar = await cookies();

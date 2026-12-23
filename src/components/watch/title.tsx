@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ChangeEvent, type KeyboardEvent, useState } from "react";
 import { api } from "@/lib/api";
 
 const STYLES = {
@@ -41,33 +41,36 @@ export function Title({
     }
   };
 
+  const box = "rounded-lg px-2 py-1";
+  const field = {
+    "aria-label": "Title",
+    value,
+    maxLength: 120,
+    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setValue(event.target.value.replace(/\n/g, " ")),
+    onBlur: save,
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      event.currentTarget.blur();
+    },
+    className: `${style} ${box} bg-transparent text-ellipsis hover:bg-hover focus-visible:outline-offset-0`,
+  };
+
+  if (isSmall) {
+    return (
+      <h1 className="-mx-2">
+        <input {...field} />
+      </h1>
+    );
+  }
   return (
-    <h1>
-      <textarea
-        aria-label="Title"
-        rows={1}
-        value={value}
-        maxLength={120}
-        ref={fitHeight}
-        onChange={(event) => {
-          setValue(event.target.value.replace(/\n/g, " "));
-          fitHeight(event.target);
-        }}
-        onBlur={save}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter") return;
-          event.preventDefault();
-          event.currentTarget.blur();
-        }}
-        className={`${style} -mx-2 block resize-none overflow-hidden rounded-lg bg-transparent px-2 py-1 hover:bg-hover focus-visible:outline-offset-0`}
-      />
+    // The hidden copy of the words makes the box as tall as they need.
+    <h1 className="-mx-2 grid *:[grid-area:1/1]">
+      <span aria-hidden className={`${style} ${box} invisible break-words whitespace-pre-wrap`}>
+        {value}{" "}
+      </span>
+      <textarea {...field} rows={1} className={`${field.className} resize-none overflow-hidden`} />
     </h1>
   );
-}
-
-/** A long title wraps onto more lines instead of being cut off. */
-function fitHeight(field: HTMLTextAreaElement | null) {
-  if (!field) return;
-  field.style.height = "auto";
-  field.style.height = `${field.scrollHeight}px`;
 }

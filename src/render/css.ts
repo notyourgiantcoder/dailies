@@ -4,7 +4,8 @@ import { type Box, layoutBoxes, longSide, type Ratios } from "./geometry";
 
 /** The same layout as the renderer, as CSS, for the drawn demos on the landing page. */
 
-export const BOX = "absolute overflow-hidden bg-black";
+// Its own layer, because Chrome can forget the round corners while something inside moves.
+export const BOX = "absolute isolate overflow-hidden bg-black will-change-transform";
 export const GLIDE =
   "transition-[left,top,width,height,border-radius,opacity] duration-500 ease-[cubic-bezier(0.3,0,0.1,1)]";
 

@@ -7,10 +7,11 @@ import { AlertDialog } from "radix-ui";
 import { Segments } from "@/components/editor/controls";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
+import { LocalDate } from "@/components/ui/local-date";
 import { backgroundPath, usePicture } from "@/components/player/use-picture";
 import { BackgroundSwatch } from "@/components/ui/background-swatch";
 import { api, imagePath, mediaPath, sharePath } from "@/lib/api";
-import { formatDate, formatTime } from "@/lib/format";
+import { formatTime } from "@/lib/format";
 import type { Recording } from "@/lib/recording";
 import { clipsOf, totalLength } from "@/lib/timeline";
 
@@ -186,7 +187,7 @@ function LibraryItem({
         <h2 className="mt-2.5 truncate px-1.5 font-semibold">{recording.title}</h2>
       </Link>
       <div className="relative z-10 flex items-center justify-between gap-2 pr-0.5 pl-3">
-        <span className="text-sm text-soft">{formatDate(recording.createdAt)}</span>
+        <LocalDate iso={recording.createdAt} className="text-sm text-soft" />
         <span className="flex">
           {(!isScreenshot || sharedVersion) && (
             <CopyLinkButton recordingId={recording.id} iconClassName={ICON_BUTTON} />

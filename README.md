@@ -7,11 +7,12 @@ Blimp does both on one link. The screen and camera are saved as separate files, 
 as a small list of settings that the player draws live. The link never needs an export, so moving
 your face or changing the background updates a link you've already sent.
 
-The name comes from the blimp: it floats above everything, and never gets in the shot.
+The name comes from film sets, where a blimp is the quiet case around a camera.
 
 ## Get Blimp
 
-Use it in the browser at https://dailies-swart.vercel.app, or get the desktop app, which records any app:
+Recording happens in the desktop app, which records any app. Links and editing live at
+https://dailies-swart.vercel.app. Download it for
 [Windows](https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-Setup.exe) ·
 [Mac, Apple silicon](https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-mac-arm64.dmg) ·
 [Mac, Intel](https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-mac-x64.dmg) ·
@@ -21,8 +22,8 @@ It isn't signed yet, so your computer asks you to confirm it the first time.
 ### Let your coding agent set it up
 
 Paste this into Claude Code, Cursor, Codex or any agent that can run commands. It downloads the
-right version, installs it and opens it, with nothing for you to set up. Videos upload to the
-hosted site, so every link works for anyone.
+right version, installs it and opens it. Then you sign in and choose your Google Drive or a
+bucket for the videos. Links run through the hosted site, so they work for anyone.
 
 ```text
 Install and open Blimp, a free screen recorder, on this computer. Don't clone the repo or install Node: just download the ready-made app. Share links run through https://dailies-swart.vercel.app, so they work for anyone. When it opens, I sign in with my browser and choose where my videos are kept: my Google Drive, or an S3-compatible bucket (Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO). If I want a bucket, help me make one and a key that can only reach it.
@@ -93,6 +94,7 @@ Without one, recording works as before and no notes are made.
 - **Record from the desktop:** a display, one window, an area you drag out, or just the camera, with
   system sound on Windows. The notch or the bar floats above every app and stays out of the video
 - **AI notes:** a better title, a summary, chapters and a clickable transcript, made after each take
+- **Send a link that looks like something:** chat apps show a picture of the video, with your edits
 
 ## How it works
 
@@ -129,6 +131,8 @@ camera ─ MediaRecorder ─┬─ 5 MB parts ─ signed URL ─ storage ─┘
 - **Uploads can be replayed.** The same recording always splits into the same parts, so a rescue
   simply uploads over the top of the interrupted attempt. See `part-buffer.ts` and `rescue.ts`.
 - **MP4 first, WebM as a fallback.** Safari can then play what Chrome recorded.
+- **A link's picture is dropped the moment you edit.** The browser then draws and uploads a new one.
+  In between there is no picture, which is better than one showing what you just blurred.
 - **No accounts.** A random id in an HTTP-only cookie marks what's yours. Clearing cookies means
   losing the ability to edit, which is the price of recording within seconds of arriving.
 
