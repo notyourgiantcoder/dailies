@@ -39,8 +39,11 @@ function toPublic(recording: StoredRecording): Recording {
   };
 }
 
+/** Ids become file names, so anything we didn't make ourselves is refused. */
+const find = async (id: string) => (/^[\w-]{12}$/.test(id) ? store.findRecording(id) : null);
+
 async function findOrThrow(id: string) {
-  const recording = await store.findRecording(id);
+  const recording = await find(id);
   if (!recording) throw new HttpError(404, "This recording doesn't exist.");
   return recording;
 }
@@ -121,7 +124,7 @@ export async function completeRecording(id: string, input: z.infer<typeof comple
 }
 
 export async function getRecording(id: string) {
-  const [recording, ownerId] = await Promise.all([store.findRecording(id), getOwnerId()]);
+  const [recording, ownerId] = await Promise.all([find(id), getOwnerId()]);
   if (!recording) return null;
   return { recording: toPublic(recording), isOwner: recording.ownerId === ownerId };
 }
