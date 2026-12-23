@@ -14,6 +14,10 @@ import {
   SquareDashed,
   Type,
   UserRound,
+  Highlighter,
+  ListOrdered,
+  Pencil,
+  Slash,
 } from "lucide-react";
 import type { Option } from "@/components/ui/choices";
 import type { Aspect, Edit, Layout, MarkType } from "@/lib/edit";
@@ -38,15 +42,22 @@ export const WINDOWS: Option<Edit["frame"]["window"]>[] = [
   { value: "browser", label: "Browser window", icon: <Globe /> },
 ];
 
-export const MARKS: Option<MarkType>[] = [
-  { value: "arrow", label: "Arrow", icon: <MoveUpRight /> },
-  { value: "box", label: "Rectangle", icon: <Square /> },
-  { value: "ellipse", label: "Circle", icon: <Circle /> },
-  { value: "text", label: "Text", icon: <Type /> },
-  { value: "blur", label: "Blur", icon: <Droplet /> },
-  { value: "pixelate", label: "Pixelate", icon: <Grid2x2 /> },
-  { value: "spotlight", label: "Highlight", icon: <Contrast /> },
+/** The drawing tools, each with the key that picks it in the screenshot editor. */
+export const MARKS: (Option<MarkType> & { key: string })[] = [
+  { value: "arrow", label: "Arrow", icon: <MoveUpRight />, key: "a" },
+  { value: "line", label: "Line", icon: <Slash />, key: "l" },
+  { value: "box", label: "Box", icon: <Square />, key: "r" },
+  { value: "ellipse", label: "Circle", icon: <Circle />, key: "o" },
+  { value: "pen", label: "Pen", icon: <Pencil />, key: "p" },
+  { value: "highlighter", label: "Highlight", icon: <Highlighter />, key: "h" },
+  { value: "text", label: "Text", icon: <Type />, key: "t" },
+  { value: "step", label: "Steps", icon: <ListOrdered />, key: "n" },
+  { value: "blur", label: "Blur", icon: <Droplet />, key: "b" },
+  { value: "pixelate", label: "Pixelate", icon: <Grid2x2 />, key: "x" },
+  { value: "spotlight", label: "Spotlight", icon: <Contrast />, key: "s" },
 ];
+/** These stay picked after each use, for scribbling or numbering several things in a row. */
+export const STICKY_TOOLS: MarkType[] = ["pen", "highlighter", "step"];
 export const markName = (type: MarkType) => MARKS.find(({ value }) => value === type)!.label;
 
 export const ASPECT_NAMES: { value: Aspect; label: string; detail: string }[] = [

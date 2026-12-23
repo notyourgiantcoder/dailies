@@ -143,6 +143,24 @@ function MarkSettings({
       </>
     );
   }
+  if (type === "step") {
+    return (
+      <>
+        <label className="grid gap-1.5 text-sm font-medium">
+          Number
+          <input
+            value={mark.text}
+            maxLength={3}
+            onChange={(event) => set({ text: event.target.value })}
+            className="field"
+          />
+        </label>
+        <ColorPicker name="Colour" value={mark.color} onChange={(color) => set({ color })} />
+        <p className="text-sm text-soft">Drag the corner to make it bigger or smaller.</p>
+      </>
+    );
+  }
+  const canFill = type === "box" || type === "ellipse" || type === "text";
   return (
     <>
       {type === "text" && (
@@ -161,12 +179,12 @@ function MarkSettings({
       <ColorPicker name="Colour" value={mark.color} onChange={(color) => set({ color })} />
       {type !== "text" && (
         <Slider
-          label="Thickness"
+          label={type === "highlighter" ? "Width" : "Thickness"}
           value={mark.strength}
           onChange={(strength) => set({ strength })}
         />
       )}
-      {type !== "arrow" && (
+      {canFill && (
         <Switch
           label={type === "text" ? "Colour behind the words" : "Fill"}
           isOn={mark.isFilled}

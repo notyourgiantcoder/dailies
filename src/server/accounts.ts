@@ -64,7 +64,10 @@ export async function driveStreamFor(recording: StoredRecording) {
 export async function storageForNew(userId: string, siteOrigin: string) {
   const connection = active(await getAccount(userId));
   if (!connection) {
-    throw new HttpError(409, "Connect Google Drive or a storage bucket before you record.");
+    throw new HttpError(
+      409,
+      "Connect Google Drive or a storage bucket before you record or take a screenshot.",
+    );
   }
   return { storageId: connection.id, storage: open(connection, siteOrigin) };
 }

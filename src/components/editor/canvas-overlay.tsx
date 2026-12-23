@@ -3,7 +3,7 @@
 import { nanoid } from "nanoid";
 import { type CSSProperties, type PointerEvent, useMemo, useRef } from "react";
 import { startDrag } from "@/components/ui/start-drag";
-import type { Edit, Mark, MarkType, Zoom } from "@/lib/edit";
+import { type Edit, isFreehand, MAX_POINTS, type Mark, type MarkType, type Zoom } from "@/lib/edit";
 import { clamp, type Range } from "@/lib/timeline";
 import { newCanvas } from "@/render/blur";
 import { cameraLimits, type Rect, type Size } from "@/render/geometry";
@@ -25,6 +25,10 @@ const at = ({ x, y, width, height }: Rect): CSSProperties => ({
 /** New marks start out looking right for their type. */
 const NEW_MARK: Record<MarkType, Pick<Mark, "color" | "strength" | "isFilled" | "text">> = {
   arrow: { color: "#ff4d5e", strength: 0.45, isFilled: false, text: "" },
+  line: { color: "#ff4d5e", strength: 0.35, isFilled: false, text: "" },
+  pen: { color: "#ff4d5e", strength: 0.3, isFilled: false, text: "" },
+  highlighter: { color: "#ffd60a", strength: 0.5, isFilled: false, text: "" },
+  step: { color: "#ff4d5e", strength: 0.5, isFilled: true, text: "1" },
   box: { color: "#ff4d5e", strength: 0.3, isFilled: false, text: "" },
   ellipse: { color: "#ff4d5e", strength: 0.3, isFilled: false, text: "" },
   text: { color: "#6b43e0", strength: 0.5, isFilled: true, text: "Your text" },
@@ -33,6 +37,32 @@ const NEW_MARK: Record<MarkType, Pick<Mark, "color" | "strength" | "isFilled" | 
   spotlight: { color: "#110d1c", strength: 0.5, isFilled: false, text: "" },
 };
 const TEXT_HEIGHT = 0.07;
+/** A step's size, as a share of the picture's height. */
+const STEP_SIZE = 0.075;
+/** Points closer together than this, in pixels, add nothing to a scribble. */
+const POINT_SPACING = 2;
+
+/** A scribble's box, and its points as fractions of that box. Long ones are thinned out. */
+export function fitPath(points: [number, number][]) {
+  let kept = points;
+  while (kept.length > MAX_POINTS) kept = kept.filter((_, index) => index % 2 === 0);
+  const xs = kept.map(([x]) => x);
+  const ys = kept.map(([, y]) => y);
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  const width = Math.max(Math.max(...xs) - x, 1e-4);
+  const height = Math.max(Math.max(...ys) - y, 1e-4);
+  const round = (value: number) => Math.round(clamp(value, 0, 1) * 10000) / 10000;
+  return {
+    x,
+    y,
+    width,
+    height,
+    points: kept.map(([px, py]): [number, number] => [
+      round((px - x) / width),
+      round((py - y) / height),
+    ]),
+  };
+}
 
 type Props = {
   size: Size;
@@ -85,6 +115,36 @@ export function CanvasOverlay(props: Props) {
       event.preventDefault();
       place({ y: mark.y - TEXT_HEIGHT / 2, width: 0.2, height: TEXT_HEIGHT });
       return onDrawn();
+    }
+    if (tool === "step") {
+      // Numbered in the order they're placed, after the highest number already there.
+      const numbers = edit.marks
+        .filter((other) => other.type === "step")
+        .map((other) => Number.parseInt(other.text, 10) || 0);
+      const width = (STEP_SIZE * picture.height) / picture.width;
+      place({
+        x: mark.x - width / 2,
+        y: mark.y - STEP_SIZE / 2,
+        width,
+        height: STEP_SIZE,
+        text: String(Math.max(0, ...numbers) + 1),
+      });
+      return onDrawn();
+    }
+    if (isFreehand(tool)) {
+      const path: [number, number][] = [[mark.x, mark.y]];
+      let last = { dx: 0, dy: 0 };
+      place({ ...fitPath(path) });
+      startDrag(event, {
+        onMove: (dx, dy) => {
+          if (Math.hypot(dx - last.dx, dy - last.dy) < POINT_SPACING) return;
+          last = { dx, dy };
+          path.push([mark.x + dx / picture.width, mark.y + dy / picture.height]);
+          place(fitPath(path));
+        },
+        onEnd: onDrawn,
+      });
+      return;
     }
     startDrag(event, {
       onMove: (dx, dy) => {
@@ -187,8 +247,13 @@ function MarkHandle({
   const { type } = mark;
   const placed = type === "text" ? textBox(ruler, mark, picture).box : placeMark(mark, picture);
   const box = upright(placed);
+  const isLine = type === "arrow" || type === "line";
   const corners =
-    type === "text" ? CORNERS.slice(3) : type === "arrow" ? [CORNERS[0], CORNERS[3]] : CORNERS;
+    type === "text" || type === "step"
+      ? CORNERS.slice(3)
+      : isLine
+        ? [CORNERS[0], CORNERS[3]]
+        : CORNERS;
 
   const move = (event: PointerEvent<HTMLElement>) => {
     onSelect();
@@ -207,6 +272,16 @@ function MarkHandle({
         if (type === "text") {
           const scale = Math.max(0.15, (box.height + dy) / box.height);
           return onChange({ height: clamp(mark.height * scale, 0.01, 1) });
+        }
+        if (type === "step") {
+          const scale = Math.max(0.3, (box.height + Math.max(dx, dy)) / box.height);
+          const height = clamp(mark.height * scale, 0.02, 0.4);
+          return onChange({
+            x: mark.x + (mark.width - mark.width * (height / mark.height)) / 2,
+            y: mark.y + (mark.height - height) / 2,
+            width: mark.width * (height / mark.height),
+            height,
+          });
         }
         const [x, y] = [dx / picture.width, dy / picture.height];
         onChange({
@@ -234,7 +309,7 @@ function MarkHandle({
       >
         <span
           className={`block size-full rounded-sm outline-offset-4 outline-accent group-hover:outline-2 ${
-            isSelected && type !== "arrow" ? "outline-2 outline-solid" : ""
+            isSelected && !isLine ? "outline-2 outline-solid" : ""
           }`}
         />
       </div>

@@ -36,7 +36,7 @@ import type { Size } from "@/render/geometry";
 import { planFrame, type Ratio } from "@/render/scene";
 import { CanvasOverlay } from "./canvas-overlay";
 import { CropOverlay } from "./crop-overlay";
-import { ASPECT_NAMES } from "./options";
+import { ASPECT_NAMES, MARKS, STICKY_TOOLS } from "./options";
 import { BackgroundPanel } from "./panels/background-panel";
 import { CameraPanel } from "./panels/camera-panel";
 import { CaptionsPanel } from "./panels/captions-panel";
@@ -172,6 +172,17 @@ export function EditorShell({
       ArrowUp: () => nudge(0, -NUDGE),
       ArrowDown: () => nudge(0, NUDGE),
     };
+    // Screenshots have no playback or cuts, so letters pick drawing tools, as in other editors.
+    if (isScreenshot) {
+      keys.v = () => setTool(null);
+      for (const { value, key } of MARKS) {
+        keys[key] = () => {
+          setTool(value);
+          setSelection(null);
+          setTab("draw");
+        };
+      }
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
       if (target.closest("input:not([type=range]), textarea, [role=dialog]")) return;
@@ -184,14 +195,14 @@ export function EditorShell({
       const isArrow = event.key.startsWith("Arrow");
       if (isArrow && target.closest("[role=slider], [role=tab], input")) return;
       if (event.key === " " && target.closest("button, a")) return;
-      const action = keys[event.key];
+      const action = keys[event.key.length === 1 ? event.key.toLowerCase() : event.key];
       if (!action) return;
       event.preventDefault();
       action();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [playback, clips, change, undo, redo, selection, removeSelected]);
+  }, [playback, clips, change, undo, redo, selection, removeSelected, isScreenshot]);
 
   const overlay = (size: Size) => {
     const frame = planFrame(shown, size, ratio, moment, {
@@ -216,7 +227,9 @@ export function EditorShell({
         selection={selection}
         onSelect={setSelection}
         tool={tool}
-        onDrawn={() => setTool(null)}
+        onDrawn={() =>
+          setTool((current) => (current && STICKY_TOOLS.includes(current) ? current : null))
+        }
         newMarkTime={{ startMs, endMs: Math.min(startMs + NEW_MARK_MS, durationMs) }}
         marks={
           moment === null
@@ -320,7 +333,7 @@ export function EditorShell({
       id: "draw",
       label: "Draw",
       icon: <PenTool />,
-      panel: <DrawPanel tool={tool} onTool={pickTool} />,
+      panel: <DrawPanel tool={tool} onTool={pickTool} isScreenshot={isScreenshot} />,
     },
     {
       id: "looks",
@@ -410,7 +423,9 @@ export function EditorShell({
         >
           {hasItemPanel ? (
             <div className="space-y-6">
-              {activeTab === "draw" && <DrawPanel tool={tool} onTool={pickTool} />}
+              {activeTab === "draw" && (
+                <DrawPanel tool={tool} onTool={pickTool} isScreenshot={isScreenshot} />
+              )}
               <ItemPanel
                 edit={{ ...edit, clips }}
                 change={change}

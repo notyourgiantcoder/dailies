@@ -39,7 +39,7 @@ Install and open Blimp, a free screen recorder, on this computer. Don't clone th
    - macOS: mount the .dmg with hdiutil, copy Blimp.app to /Applications (or ~/Applications if that fails), then detach it. The app isn't signed by Apple, so run xattr -cr on the copied app, then codesign --force --deep --sign - on it, then open it with open -a.
    - Linux: move the AppImage to ~/Applications, make it executable, and start it in the background.
 4. Check it started: a Blimp process is running, and its small launcher window is in the corner of my screen (it also lives in the tray or menu bar).
-5. Tell me in a few lines how to use it: pick Display, Window, Area or Camera; pick Instant (stop and the link is copied) or Studio (an editor opens to polish it); pick Notch or Bar for the floating controls; press Start recording. On macOS, say I'll be asked to allow Screen Recording, Camera and Microphone in System Settings, and may need to restart Blimp after allowing Screen Recording.
+5. Tell me in a few lines how to use it: pick Display, Window, Area or Camera; pick Instant (stop and the link is copied), Studio (an editor opens to polish it) or Screenshot (snap a still and mark it up); pick Notch or Bar for the floating controls; press Start recording. On macOS, say I'll be asked to allow Screen Recording, Camera and Microphone in System Settings, and may need to restart Blimp after allowing Screen Recording.
 
 If a download fails because no release exists yet, stop and tell me, rather than building from source.
 ```
@@ -86,7 +86,9 @@ Without one, recording works as before and no notes are made.
   shadow, border, window frames, crop and six shapes from wide to vertical
 - **Edit on a timeline:** split, cut and speed up clips; zooms; scenes that change the layout for a
   moment; arrows, shapes, text, highlights, blur and pixelate. Everything can be undone
-- **Take screenshots** from the screen, a file, a drop or a paste, and edit them with the same tools
+- **Take screenshots** of a screen, a window or an area from the desktop app, then mark them up:
+  arrows, lines, boxes, circles, pen, highlighter, text, numbered steps, blur, pixelate and
+  spotlight, with the same crop and backgrounds as videos
 - **Export** an MP4 or GIF, made on your own computer, when you need the file
 - **Save looks** and reuse them on the next video
 - **Recover:** if the tab crashes, the recording is offered back when you return

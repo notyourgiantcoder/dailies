@@ -26,7 +26,8 @@ const KIT: { icon: LucideIcon; name: string; detail: string }[] = [
   {
     icon: Camera,
     name: "Screenshots too.",
-    detail: "Capture, drop or paste one, then give it the same treatment as a video.",
+    detail:
+      "Snap a screen, window or area, then draw, highlight, blur and number the steps before you share it.",
   },
   {
     icon: Image,

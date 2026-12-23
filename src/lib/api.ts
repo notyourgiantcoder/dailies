@@ -43,6 +43,10 @@ export const api = {
     backdrop: BackdropId;
   }): Promise<Recording> => (await send("POST", "/recordings", input)).json(),
 
+  /** Sends a screenshot from the desktop app. The editor opens on what comes back. */
+  createScreenshot: async (image: Blob): Promise<Recording> =>
+    (await send("POST", "/screenshots", image)).json(),
+
   getRecording: async (id: string): Promise<Recording> =>
     (await send("GET", `/recordings/${id}`)).json(),
 

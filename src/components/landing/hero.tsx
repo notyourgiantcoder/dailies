@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowRight, Clapperboard, HardDrive, Sparkles, Zap } from "lucide-react";
+import { Aperture, ArrowDown, ArrowRight, Clapperboard, Sparkles, Zap } from "lucide-react";
 import { useState } from "react";
 import { RescueNotice } from "@/components/recorder/rescue-notice";
 import { delay } from "./focus-text";
@@ -23,11 +23,11 @@ const MODES = [
     text: "Move your face, change the backdrop or zoom in, even after you've sent the link. Your first take doesn't have to be good.",
   },
   {
-    id: "storage",
-    label: "Your storage",
-    icon: <HardDrive />,
-    ending: "keep it in your Drive.",
-    text: "Every video goes straight to your own Google Drive or bucket. Blimp keeps the titles, edits and comments, and nothing else.",
+    id: "screenshot",
+    label: "Screenshot",
+    icon: <Aperture />,
+    ending: "or just snap it.",
+    text: "Grab a screen, a window or an area, then draw, highlight, blur and number the steps. Share it as a link or copy it anywhere.",
   },
 ] as const;
 

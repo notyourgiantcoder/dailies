@@ -53,13 +53,24 @@ export type Scene = z.infer<typeof sceneSchema>;
 
 export const MARK_TYPES = [
   "arrow",
+  "line",
   "box",
   "ellipse",
+  "pen",
+  "highlighter",
   "text",
+  "step",
   "blur",
   "pixelate",
   "spotlight",
 ] as const;
+
+/** A long scribble is thinned out to this many points. */
+export const MAX_POINTS = 400;
+
+/** Drawn by hand, so they keep the path the pointer took. */
+export const FREEHAND_MARKS = ["pen", "highlighter"] as const;
+export const isFreehand = (type: MarkType) => (FREEHAND_MARKS as readonly string[]).includes(type);
 
 /**
  * Something drawn on the picture. Positions are fractions of the uncropped
@@ -78,6 +89,11 @@ const markSchema = z.object({
   strength: unit,
   isFilled: z.boolean(),
   text: z.string().max(280),
+  /** A pen or highlighter's path, as fractions of the mark's own box, so it moves and scales. */
+  points: z
+    .array(z.tuple([z.number().min(-0.01).max(1.01), z.number().min(-0.01).max(1.01)]))
+    .max(MAX_POINTS)
+    .optional(),
 });
 export type Mark = z.infer<typeof markSchema>;
 export type MarkType = Mark["type"];

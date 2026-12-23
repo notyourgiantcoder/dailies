@@ -116,6 +116,30 @@ export async function createRecording(input: z.infer<typeof createRecordingSchem
   return toPublic(recording);
 }
 
+/** Saves a screenshot from the desktop app to its owner's storage, ready to mark up. */
+export async function createScreenshot(image: ArrayBuffer, mimeType: string) {
+  const ownerId = await requireOwnerId();
+  const { storageId, storage } = await storageForNew(ownerId, await siteOrigin());
+  const id = nanoid(12);
+  const now = new Date();
+  await storage.saveImage(storageKey(id, "screen"), image, mimeType);
+  const recording: StoredRecording = {
+    id,
+    ownerId,
+    storageId,
+    kind: "screenshot",
+    title: await defaultTitle("Screenshot", now),
+    status: "ready",
+    durationMs: 0,
+    cameraOffsetMs: 0,
+    tracks: { screen: { mimeType, uploadId: "" } },
+    edit: { ...DEFAULT_EDIT, aspect: "auto", layout: "screen" },
+    createdAt: now.toISOString(),
+  };
+  await store.insertRecording(recording);
+  return toPublic(recording);
+}
+
 /** Returns a new version, so nobody is shown a cached copy of the old picture. */
 export async function saveImage(id: string, kind: ImageKind, image: ArrayBuffer, type: string) {
   const recording = await findOwnedOrThrow(id);

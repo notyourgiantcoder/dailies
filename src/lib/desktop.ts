@@ -38,6 +38,11 @@ export type DesktopBridge = {
   }): Promise<void>;
   pickArea(): Promise<{ sourceId: string; crop: AreaCrop } | null>;
   finishArea(crop: AreaCrop | null): void;
+  /**
+   * Takes a screenshot with Blimp's own windows out of the way, as a PNG. Missing from copies of
+   * the app older than 0.1.2.
+   */
+  capture?(choice: { sourceId: string | null; crop: AreaCrop | null }): Promise<Uint8Array | null>;
   setCamera(deviceId: string | null): void;
   setCameraSize(size: "small" | "medium" | "large"): void;
   sendState(state: DesktopState): void;

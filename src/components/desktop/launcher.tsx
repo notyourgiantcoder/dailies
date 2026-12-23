@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Aperture,
   AppWindow,
   Camera,
   ChevronLeft,
@@ -18,6 +19,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { packImage } from "@/render/export-image";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { DeviceRow, MicLevel } from "@/components/recorder/setup-parts";
 import { AccountLine } from "./account-gate";
@@ -26,6 +28,7 @@ import { type ControlStyle, useControlStyle } from "@/components/recorder/use-co
 import { type RecordingMode, useRecordingMode } from "@/components/recorder/use-recording-mode";
 import { Mark } from "@/components/ui/mark";
 import { api, sharePath } from "@/lib/api";
+import { SITE_URL } from "@/lib/project";
 import { DEFAULT_BACKDROP } from "@/lib/backdrops";
 import type {
   AreaCrop,
@@ -58,6 +61,26 @@ const RECORDING_MODES: { value: RecordingMode; label: string; icon: ReactNode; n
     icon: <Clapperboard />,
     note: "Recorded sharper. The editor opens when you stop.",
   },
+  {
+    value: "screenshot",
+    label: "Screenshot",
+    icon: <Aperture />,
+    note: "Snap it, then draw, blur and highlight before you share.",
+  },
+];
+
+/** What the screenshot editor can do, listed while Screenshot is picked. */
+const SCREENSHOT_TOOLS = [
+  "Arrows",
+  "Boxes",
+  "Pen",
+  "Highlight",
+  "Text",
+  "Steps",
+  "Blur",
+  "Spotlight",
+  "Crop",
+  "Backgrounds",
 ];
 
 const STYLES: { value: ControlStyle; label: string; icon: ReactNode }[] = [
@@ -91,7 +114,7 @@ export function Launcher({
   hasAi: boolean;
   email: string;
 }) {
-  const [mode, setMode] = useState<Mode>("display");
+  const [pickedMode, setMode] = useState<Mode>("display");
   const [sources, setSources] = useState<DesktopSource[]>([]);
   const [chosen, setChosen] = useState<Record<"display" | "window", string | null>>({
     display: null,
@@ -107,6 +130,9 @@ export function Launcher({
   const { cameras, microphones } = useDevices(sources.length);
 
   const [recordingMode, setRecordingMode] = useRecordingMode();
+  const isScreenshot = recordingMode === "screenshot";
+  // A screenshot of just the camera isn't a thing, so it falls back to the display.
+  const mode: Mode = isScreenshot && pickedMode === "camera" ? "display" : pickedMode;
   /** Studio opens the editor. Instant copies the link and says so, and opens nothing. */
   const finish = useCallback(
     (id: string) => {
@@ -141,8 +167,8 @@ export function Launcher({
 
   // The bubble shows whenever the camera is on, so you can frame yourself before starting.
   useEffect(() => {
-    desktop.setCamera(camera ? (cameraId ?? "default") : null);
-  }, [desktop, camera, cameraId]);
+    desktop.setCamera(camera && !isScreenshot ? (cameraId ?? "default") : null);
+  }, [desktop, camera, cameraId, isScreenshot]);
 
   const choice: Choice = {
     mode,
@@ -157,6 +183,38 @@ export function Launcher({
   };
   const canStart =
     (mode === "camera" ? camera : Boolean(choice.sourceId)) && state.phase === "idle";
+
+  // Screenshots: Blimp steps aside, takes the picture, saves it, and opens the editor on it.
+  const [shot, setShot] = useState<{ isBusy: boolean; error?: string }>({ isBusy: false });
+  const canSnap =
+    Boolean(desktop.capture) && !shot.isBusy && (mode === "area" || Boolean(choice.sourceId));
+  const snap = async () => {
+    if (!desktop.capture) return;
+    setShot({ isBusy: true });
+    try {
+      let target = { sourceId: choice.sourceId, crop: choice.crop };
+      if (mode === "area") {
+        // Drawn fresh each time, like any screenshot tool.
+        const picked = await desktop.pickArea();
+        if (!picked) return setShot({ isBusy: false });
+        setArea(picked);
+        target = picked;
+      }
+      const png = await desktop.capture(target);
+      if (!png) throw new Error("Blimp couldn't see that. If it was a window, it may have closed.");
+      const image = await createImageBitmap(new Blob([png as BlobPart], { type: "image/png" }));
+      const packed = await packImage({ image, width: image.width, height: image.height });
+      const saved = await api.createScreenshot(packed);
+      desktop.open(`/v/${saved.id}`);
+      desktop.hide();
+      setShot({ isBusy: false });
+    } catch (error) {
+      setShot({
+        isBusy: false,
+        error: error instanceof Error ? error.message : "That didn't work. Try again.",
+      });
+    }
+  };
 
   const pendingCrop = useRef<AreaCrop | null>(null);
   const start = useCallback(
@@ -258,7 +316,8 @@ export function Launcher({
   const [picking, setPicking] = useState<"display" | "window" | null>(null);
   const chooseMode = (next: Mode) => {
     setMode(next);
-    if (next === "area" && !area) void chooseArea();
+    // A screenshot's area is drawn when you take it.
+    if (next === "area" && !area && !isScreenshot) void chooseArea();
     if (next === "window" && !windowId) setPicking("window");
   };
   const target = describeTarget(mode, {
@@ -266,10 +325,12 @@ export function Launcher({
     display: screens.find((source) => source.id === displayId),
     window: appWindows.find((source) => source.id === windowId),
     hasArea: Boolean(area),
+    isScreenshot,
   });
   const openTarget = () => {
-    if (mode === "area") void chooseArea();
-    else if (mode === "window" || (mode === "display" && screens.length > 1)) setPicking(mode);
+    if (mode === "area") {
+      if (!isScreenshot) void chooseArea();
+    } else if (mode === "window" || (mode === "display" && screens.length > 1)) setPicking(mode);
   };
 
   return (
@@ -306,7 +367,7 @@ export function Launcher({
           />
         ) : (
           <main className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto px-3 pb-3">
-            <div role="radiogroup" aria-label="Mode" className="segmented grid grid-cols-2">
+            <div role="radiogroup" aria-label="Mode" className="segmented grid grid-cols-3">
               {RECORDING_MODES.map((option) => (
                 <button
                   key={option.value}
@@ -322,20 +383,26 @@ export function Launcher({
               ))}
             </div>
 
-            <div role="radiogroup" aria-label="What to record" className="grid grid-cols-4 gap-1.5">
-              {MODES.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={mode === option.value}
-                  onClick={() => chooseMode(option.value)}
-                  className="source-tile"
-                >
-                  {option.icon}
-                  {option.label}
-                </button>
-              ))}
+            <div
+              role="radiogroup"
+              aria-label={isScreenshot ? "What to capture" : "What to record"}
+              className={`grid gap-1.5 ${isScreenshot ? "grid-cols-3" : "grid-cols-4"}`}
+            >
+              {MODES.filter((option) => !isScreenshot || option.value !== "camera").map(
+                (option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === option.value}
+                    onClick={() => chooseMode(option.value)}
+                    className="source-tile"
+                  >
+                    {option.icon}
+                    {option.label}
+                  </button>
+                ),
+              )}
             </div>
 
             <button
@@ -347,7 +414,7 @@ export function Launcher({
               <span className="row-icon">{target.icon}</span>
               <span className="min-w-0 flex-1 text-left">
                 <span className="block text-[0.6875rem] font-semibold tracking-wide text-soft uppercase">
-                  Recording
+                  {isScreenshot ? "Capturing" : "Recording"}
                 </span>
                 <span className="block truncate text-sm font-medium">{target.label}</span>
               </span>
@@ -359,75 +426,126 @@ export function Launcher({
               )}
             </button>
 
-            <div className="card grid">
-              <DeviceRow
-                label="Camera"
-                icon={<Camera />}
-                isOn={camera}
-                onToggle={() => setCamera(!camera)}
-                devices={cameras}
-                deviceId={cameraId}
-                onDevice={setCameraId}
-              />
-              <DeviceRow
-                label="Microphone"
-                icon={<Mic />}
-                isOn={microphone}
-                onToggle={() => setMicrophone(!microphone)}
-                devices={microphones}
-                deviceId={microphoneId}
-                onDevice={setMicrophoneId}
-              >
-                <MicLevel deviceId={microphoneId} active={microphone && state.phase === "idle"} />
-              </DeviceRow>
-              {desktop.platform === "win32" && (
-                <DeviceRow
-                  label="Computer sound"
-                  icon={<Volume2 />}
-                  isOn={systemAudio && mode !== "camera"}
-                  disabled={mode === "camera"}
-                  onToggle={() => setSystemAudio(!systemAudio)}
-                />
-              )}
-            </div>
-
-            <div className="flex items-center justify-between gap-3 pl-1">
-              <span className="text-[0.8125rem] font-medium text-soft">Controls</span>
-              <div role="radiogroup" aria-label="Controls" className="segmented flex">
-                {STYLES.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={style === option.value}
-                    onClick={() => setStyle(option.value)}
-                    className="px-3"
-                  >
-                    {option.icon}
-                    {option.label}
-                  </button>
-                ))}
+            {isScreenshot ? (
+              <div className="card">
+                <div className="p-3.5">
+                  <p className="text-[0.8125rem] font-medium">Then mark it up in the editor</p>
+                  <ul aria-label="Editing tools" className="mt-2.5 flex flex-wrap gap-1.5">
+                    {SCREENSHOT_TOOLS.map((tool) => (
+                      <li
+                        key={tool}
+                        className="rounded-full bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent"
+                      >
+                        {tool}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
-            </div>
+            ) : (
+              <>
+                <div className="card grid">
+                  <DeviceRow
+                    label="Camera"
+                    icon={<Camera />}
+                    isOn={camera}
+                    onToggle={() => setCamera(!camera)}
+                    devices={cameras}
+                    deviceId={cameraId}
+                    onDevice={setCameraId}
+                  />
+                  <DeviceRow
+                    label="Microphone"
+                    icon={<Mic />}
+                    isOn={microphone}
+                    onToggle={() => setMicrophone(!microphone)}
+                    devices={microphones}
+                    deviceId={microphoneId}
+                    onDevice={setMicrophoneId}
+                  >
+                    <MicLevel
+                      deviceId={microphoneId}
+                      active={microphone && state.phase === "idle"}
+                    />
+                  </DeviceRow>
+                  {desktop.platform === "win32" && (
+                    <DeviceRow
+                      label="Computer sound"
+                      icon={<Volume2 />}
+                      isOn={systemAudio && mode !== "camera"}
+                      disabled={mode === "camera"}
+                      onToggle={() => setSystemAudio(!systemAudio)}
+                    />
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-3 pl-1">
+                  <span className="text-[0.8125rem] font-medium text-soft">Controls</span>
+                  <div role="radiogroup" aria-label="Controls" className="segmented flex">
+                    {STYLES.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={style === option.value}
+                        onClick={() => setStyle(option.value)}
+                        className="px-3"
+                      >
+                        {option.icon}
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
 
             <span className="flex-1" />
-            {state.phase === "idle" && state.error && (
+            {(isScreenshot ? shot.error : state.phase === "idle" && state.error) && (
               <p
                 role="alert"
                 className="rounded-xl bg-live/15 px-3 py-2 text-sm font-medium text-[#c4283a]"
               >
-                {state.error}
+                {isScreenshot ? shot.error : state.phase === "idle" && state.error}
               </p>
             )}
-            <button
-              type="button"
-              disabled={!canStart}
-              onClick={() => void start(choice)}
-              className="start-button"
-            >
-              <span className="size-3 rounded-full bg-live shadow-[0_0_0_3px_rgb(255_255_255/0.9)]" />
-              Start recording
-            </button>
+            {isScreenshot && !desktop.capture && (
+              <p className="rounded-xl bg-accent/10 px-3 py-2 text-sm font-medium">
+                This copy of Blimp is too old to take screenshots.{" "}
+                <button
+                  type="button"
+                  onClick={() => desktop.openInBrowser(`${SITE_URL}/#desktop`)}
+                  className="font-semibold text-accent underline underline-offset-2"
+                >
+                  Get the new one
+                </button>
+              </p>
+            )}
+            {isScreenshot ? (
+              <button
+                type="button"
+                disabled={!canSnap}
+                onClick={() => void snap()}
+                className="start-button"
+              >
+                <Aperture className="size-[1.125rem]" />
+                {shot.isBusy
+                  ? "Saving your screenshot…"
+                  : mode === "area"
+                    ? "Draw an area and snap"
+                    : "Take screenshot"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!canStart}
+                onClick={() => void start(choice)}
+                className="start-button"
+              >
+                <span className="size-3 rounded-full bg-live shadow-[0_0_0_3px_rgb(255_255_255/0.9)]" />
+                Start recording
+              </button>
+            )}
             <p className="-mt-1 text-center text-xs text-soft">
               {RECORDING_MODES.find((option) => option.value === recordingMode)?.note}
             </p>
@@ -446,15 +564,25 @@ function describeTarget(
     display,
     window,
     hasArea,
+    isScreenshot,
   }: {
     screens: DesktopSource[];
     display: DesktopSource | undefined;
     window: DesktopSource | undefined;
     hasArea: boolean;
+    isScreenshot: boolean;
   },
 ): { icon: ReactNode; label: string; action: string; canChange: boolean } {
   if (mode === "camera") {
     return { icon: <Camera />, label: "Just your camera, no screen", action: "", canChange: false };
+  }
+  if (mode === "area" && isScreenshot) {
+    return {
+      icon: <Crop />,
+      label: "You'll drag a box when you snap",
+      action: "",
+      canChange: false,
+    };
   }
   if (mode === "area") {
     return {

@@ -2,6 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import {
+  Aperture,
   Bot,
   Bug,
   ChevronDown,
@@ -36,6 +37,12 @@ const PRODUCT: Item[] = [
     title: "Studio mode",
     text: "Polish the take before anyone sees it",
     icon: <Clapperboard />,
+  },
+  {
+    href: "#features",
+    title: "Screenshots",
+    text: "Snap it, then draw, highlight and blur",
+    icon: <Aperture />,
   },
   {
     href: "#desktop",

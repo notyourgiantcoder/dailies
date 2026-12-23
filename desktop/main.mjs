@@ -312,6 +312,65 @@ async function finishArea(crop) {
   request.resolve(source ? { sourceId: source.id, crop } : null);
 }
 
+// ─── Screenshots: a still of a screen, a window or an area, at full size ─────────────────────
+
+/** Long enough for the launcher to fade off the screen before the picture is taken. */
+const HIDE_MS = 350;
+
+const isCrop = (crop) =>
+  crop &&
+  [crop.x, crop.y, crop.width, crop.height].every((value) => Number.isFinite(value)) &&
+  crop.x >= 0 &&
+  crop.y >= 0 &&
+  crop.width > 0 &&
+  crop.height > 0 &&
+  crop.x + crop.width <= 1.001 &&
+  crop.y + crop.height <= 1.001;
+
+async function capture(choice) {
+  const sourceId = typeof choice?.sourceId === "string" ? choice.sourceId : null;
+  const crop = isCrop(choice?.crop) ? choice.crop : null;
+  const isWindow = sourceId?.startsWith("window:") ?? false;
+  // Blimp stays out of its own screenshots.
+  windows.launcher?.hide();
+  hideCamera();
+  await new Promise((resolve) => setTimeout(resolve, HIDE_MS));
+  try {
+    // Big enough that the largest screen keeps every pixel. Smaller ones simply fit inside.
+    const largest = screen.getAllDisplays().reduce(
+      (size, display) => ({
+        width: Math.max(size.width, Math.round(display.size.width * display.scaleFactor)),
+        height: Math.max(size.height, Math.round(display.size.height * display.scaleFactor)),
+      }),
+      { width: 0, height: 0 },
+    );
+    const sources = await desktopCapturer.getSources({
+      types: [isWindow ? "window" : "screen"],
+      thumbnailSize: largest,
+    });
+    const source =
+      sources.find((candidate) => candidate.id === sourceId) ??
+      (isWindow ? null : sources.find((candidate) => candidate.id.startsWith("screen:")));
+    if (!source || source.thumbnail.isEmpty()) return null;
+    let image = source.thumbnail;
+    if (crop) {
+      const { width, height } = image.getSize();
+      const x = Math.round(crop.x * width);
+      const y = Math.round(crop.y * height);
+      image = image.crop({
+        x,
+        y,
+        width: Math.max(1, Math.min(width - x, Math.round(crop.width * width))),
+        height: Math.max(1, Math.min(height - y, Math.round(crop.height * height))),
+      });
+    }
+    return image.toPNG();
+  } finally {
+    // It says "saving" while the picture uploads, then opens the editor.
+    showLauncher();
+  }
+}
+
 // ─── Studio and the library, in a normal window ──────────────────────────────────────────────
 
 function openApp(pathname) {
@@ -381,6 +440,7 @@ handle("desktop:prepare", (_event, choice) => {
 });
 
 handle("desktop:pick-area", () => pickArea());
+handle("desktop:capture", (_event, choice) => capture(choice));
 on("desktop:area-done", (_event, crop) => {
   const valid =
     crop &&

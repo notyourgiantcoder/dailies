@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("dailiesDesktop", {
   prepare: (choice) => ipcRenderer.invoke("desktop:prepare", choice),
   pickArea: () => ipcRenderer.invoke("desktop:pick-area"),
   finishArea: (crop) => ipcRenderer.send("desktop:area-done", crop),
+  capture: (choice) => ipcRenderer.invoke("desktop:capture", choice),
   setCamera: (deviceId) => ipcRenderer.send("desktop:camera", deviceId),
   setCameraSize: (size) => ipcRenderer.send("desktop:camera-size", size),
   sendState: (state) => ipcRenderer.send("desktop:state", state),

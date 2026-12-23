@@ -100,6 +100,15 @@ export function drawMark(ctx: Ctx, mark: Mark, picture: Rect, opacity: number) {
     });
   } else if (mark.type === "arrow") {
     drawArrow(ctx, area);
+  } else if (mark.type === "line") {
+    ctx.beginPath();
+    ctx.moveTo(area.x, area.y);
+    ctx.lineTo(area.x + area.width, area.y + area.height);
+    ctx.stroke();
+  } else if (mark.type === "pen" || mark.type === "highlighter") {
+    drawPath(ctx, mark, area);
+  } else if (mark.type === "step") {
+    drawStep(ctx, mark, area, picture);
   } else {
     const { x, y, width, height } = upright(area);
     ctx.beginPath();
@@ -112,6 +121,54 @@ export function drawMark(ctx: Ctx, mark: Mark, picture: Rect, opacity: number) {
     else ctx.stroke();
   }
   ctx.restore();
+}
+
+/** A pen line, or a highlighter's broad see-through stroke, smoothed between the points. */
+function drawPath(ctx: Ctx, mark: Mark, area: Rect) {
+  const points = (mark.points ?? []).map(([px, py]) => ({
+    x: area.x + px * area.width,
+    y: area.y + py * area.height,
+  }));
+  if (points.length === 0) return;
+  if (mark.type === "highlighter") {
+    // Multiplied in, like ink on paper: dark text under it stays dark.
+    ctx.globalCompositeOperation = "multiply";
+    ctx.globalAlpha *= 0.55;
+    ctx.lineWidth *= 3.4;
+    ctx.lineCap = "butt";
+  }
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  if (points.length === 1) ctx.lineTo(points[0].x + 0.01, points[0].y);
+  for (let index = 1; index < points.length - 1; index++) {
+    const point = points[index];
+    const next = points[index + 1];
+    ctx.quadraticCurveTo(point.x, point.y, (point.x + next.x) / 2, (point.y + next.y) / 2);
+  }
+  if (points.length > 1) ctx.lineTo(points.at(-1)!.x, points.at(-1)!.y);
+  ctx.stroke();
+}
+
+/** A numbered circle, for "do this first, then this". Its height sets the size. */
+function drawStep(ctx: Ctx, mark: Mark, area: Rect, picture: Rect) {
+  const size = Math.abs(mark.height) * picture.height;
+  const { x, y, width, height } = upright(area);
+  const [cx, cy] = [x + width / 2, y + height / 2];
+  ctx.beginPath();
+  ctx.arc(cx, cy, size / 2, 0, Math.PI * 2);
+  ctx.shadowColor = "rgb(17 13 28 / 0.28)";
+  ctx.shadowBlur = size * 0.18;
+  ctx.shadowOffsetY = size * 0.05;
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.lineWidth = size * 0.07;
+  ctx.strokeStyle = "#ffffff";
+  ctx.stroke();
+  const label = mark.text.trim() || "1";
+  setFont(ctx, size * (label.length > 2 ? 0.36 : label.length > 1 ? 0.44 : 0.52));
+  ctx.textAlign = "center";
+  ctx.fillStyle = isLight(mark.color) ? "#110d1c" : "#ffffff";
+  ctx.fillText(label, cx, cy + size * 0.02);
 }
 
 /** One solid shape that swells towards its head, so it reads at any size. */
