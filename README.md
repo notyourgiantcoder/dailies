@@ -1,36 +1,94 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Dailies
 
-## Getting Started
+Record your screen, share the link, and restyle the video afterwards.
 
-First, run the development server:
+Most recorders make you choose: a quick link to a raw video, or a polished video after an export.
+Dailies does both on one link. The screen and camera are saved as separate files, and edits are saved
+as a small list of settings that the player applies live. Nothing is ever re-encoded, so moving
+your face or changing the backdrop updates a link you've already sent.
+
+The name comes from film crews, who review the day's raw footage together each evening.
+
+## Run it
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+That's all. With no keys set, videos and data go to a local `.data` folder. Use Chrome or Edge for
+the full experience.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## What it does
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Record** the screen, camera and microphone, together or separately, with pause and a mic meter
+- **Share early:** the link exists before the first frame, and the video uploads while you record
+- **Restyle in Studio:** backdrops, layouts, camera position, shape and size, zooms, and trim
+- **Recover:** if the tab crashes, the recording is offered back when you return
+- **Comment** at a moment in the video, no account needed
 
-## Learn More
+## How it works
 
-To learn more about Next.js, take a look at the following resources:
+```
+screen ─ MediaRecorder ─┬─ 5 MB parts ─ signed URL ─ storage ─┐
+                        └─ IndexedDB backup                   ├─ two synced <video>s + edit settings
+camera ─ MediaRecorder ─┬─ 5 MB parts ─ signed URL ─ storage ─┘
+                        └─ IndexedDB backup
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Folder                  | Job                                                                    |
+| ----------------------- | ---------------------------------------------------------------------- |
+| `src/recorder`          | Capture, recording, live upload, backup and rescue. No UI.             |
+| `src/components/player` | Plays two files as one video and draws the edits                       |
+| `src/components/studio` | Changes the edits                                                      |
+| `src/server`            | Rules, plus swappable storage (R2 or disk) and data (Supabase or JSON) |
+| `src/lib`               | Types and pure maths shared by all of the above                        |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Decisions worth explaining
 
-## Deploy on Vercel
+- **Separate files instead of one merged video.** Merging on a canvas is the usual approach, but it
+  fixes the camera in place forever, and browsers slow canvases down in background tabs.
+- **The screen's clock leads.** The camera is nudged up to 8% faster or slower to match it, and only
+  jumps when it is far out. See `playback.ts`.
+- **Uploads can be replayed.** The same recording always splits into the same parts, so a rescue
+  simply uploads over the top of the interrupted attempt. See `part-buffer.ts` and `rescue.ts`.
+- **MP4 first, WebM as a fallback.** Safari can then play what Chrome recorded.
+- **No accounts.** A random id in an HTTP-only cookie marks what's yours. Clearing cookies means
+  losing the ability to edit, which is the price of recording within seconds of arriving.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deploy
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. **Supabase:** run `supabase/migrations/0001_init.sql` in the SQL editor.
+2. **Cloudflare R2:** create a bucket and an API token with Object Read & Write, then add this CORS
+   policy with your own address:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://your-app.vercel.app"],
+       "AllowedMethods": ["GET", "PUT"],
+       "AllowedHeaders": ["*"]
+     }
+   ]
+   ```
+
+3. **Vercel:** import the repo and add everything in `.env.example`.
+
+## Tests
+
+```bash
+npm test            # time, zoom and upload maths
+npm run test:e2e    # the whole flow in real Chrome, against a running app
+```
+
+## Known limits
+
+- Zooms are placed by hand. A website can't see clicks in other apps.
+- Phones can record the camera only, because mobile browsers can't share the screen.
+- There's no file export or captions yet.
+- Recording is open to anyone who visits. Add rate limiting before sharing it widely.
+
+## Credits
+
+[Cap](https://github.com/CapSoftware/Cap) and Loom were studied for how screen recorders are
+structured. No code from either is used here.
