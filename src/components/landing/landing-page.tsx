@@ -1,13 +1,19 @@
-import { ChevronDown, Library, Video } from "lucide-react";
+import { ArrowDown, ChevronDown, Library, Video } from "lucide-react";
 import { RescueNotice } from "@/components/recorder/rescue-notice";
 import { ButtonLink } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
+import { Mark } from "@/components/ui/mark";
 import { Room } from "@/components/ui/room";
 import { backdropStyle } from "@/lib/backdrops";
 import { FeatureReel } from "./feature-reel";
 import { delay, FocusText } from "./focus-text";
+import { Kit } from "./kit";
 import { LensBackground } from "./lens-background";
+import { NavNotch } from "./nav-notch";
+import { SECTIONS } from "./sections";
 import { StudioDemo } from "./studio-demo";
+import { TakeStory } from "./take-story";
+import "./landing.css";
 
 const QUESTIONS = [
   {
@@ -50,11 +56,19 @@ export function LandingPage() {
       hasIntro
       background={<LensBackground />}
       actions={
-        <ButtonLink href="/library" variant="outline">
-          <Library /> Library
-        </ButtonLink>
+        <>
+          {SECTIONS.map(({ href, label }) => (
+            <ButtonLink key={href} href={href} className="max-md:hidden">
+              {label}
+            </ButtonLink>
+          ))}
+          <ButtonLink href="/library" variant="outline">
+            <Library /> Library
+          </ButtonLink>
+        </>
       }
     >
+      <NavNotch />
       <main>
         <div className="mx-auto w-full max-w-6xl px-4 sm:px-7">
           <section className="flex flex-col items-center pt-[clamp(1.5rem,7vh,5rem)] text-center">
@@ -71,8 +85,14 @@ export function LandingPage() {
               Share your screen in seconds. Then move your face, change the backdrop or zoom in,
               even after you&apos;ve sent the link.
             </p>
-            <div style={delay(1300)} className="focus-in mt-8">
+            <div
+              style={delay(1300)}
+              className="focus-in mt-8 flex flex-wrap items-center justify-center gap-3"
+            >
               <StartButton />
+              <ButtonLink href="#how" variant="outline" className="h-12 px-6 text-base">
+                See how it works <ArrowDown />
+              </ButtonLink>
             </div>
             <p style={delay(1400)} className="focus-in mt-4 text-sm text-soft">
               Free, with no account and nothing to install.
@@ -84,13 +104,31 @@ export function LandingPage() {
           </div>
         </div>
 
-        <div className="mt-28 sm:mt-40">
+        <section className="mx-auto w-full max-w-6xl px-4 pt-28 sm:px-7 sm:pt-40">
+          <h2 id="how" className="display scroll-mt-24 text-[clamp(2.1rem,5vw,4rem)]">
+            One take, start to finish
+          </h2>
+          <div className="mt-8 sm:mt-12">
+            <TakeStory />
+          </div>
+        </section>
+
+        <div id="features" className="mt-28 sm:mt-40">
           <FeatureReel />
         </div>
 
         <div className="mx-auto w-full max-w-6xl px-4 sm:px-7">
+          <section className="pt-28 sm:pt-40">
+            <h2 className="display text-3xl sm:text-4xl">The rest of the kit</h2>
+            <div className="mt-8 sm:mt-12">
+              <Kit />
+            </div>
+          </section>
+
           <section className="mx-auto max-w-3xl pt-28 sm:pt-40">
-            <h2 className="display text-3xl sm:text-4xl">Before you press record</h2>
+            <h2 id="questions" className="display scroll-mt-24 text-3xl sm:text-4xl">
+              Before you press record
+            </h2>
             <div className="mt-8 border-t border-line">
               {QUESTIONS.map(({ question, answer }) => (
                 <details key={question} className="group border-b border-line">
@@ -120,8 +158,18 @@ export function LandingPage() {
           </section>
         </div>
       </main>
-      <footer className="mx-auto w-full max-w-6xl px-4 py-10 text-sm text-soft sm:px-7">
-        Named after dailies, the raw footage a film crew watches together each evening.
+      <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-start justify-between gap-x-12 gap-y-8 px-4 py-14 sm:px-7">
+        <div className="flex max-w-[42ch] gap-4 text-soft">
+          <Mark className="size-9 shrink-0" />
+          <p>Named after dailies, the raw footage a film crew watches together each evening.</p>
+        </div>
+        <nav aria-label="Footer" className="-mx-4 flex flex-wrap">
+          {[...SECTIONS, { href: "/library", label: "Library" }].map(({ href, label }) => (
+            <ButtonLink key={href} href={href}>
+              {label}
+            </ButtonLink>
+          ))}
+        </nav>
       </footer>
     </Room>
   );

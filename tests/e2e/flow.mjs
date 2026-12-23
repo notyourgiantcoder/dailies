@@ -87,6 +87,15 @@ await page.getByText("Uploaded to the same link").waitFor();
 await pick("Notch or bar");
 await page.getByRole("radio", { name: "Show the bar" }).click();
 step("runs the landing page demos");
+await page.getByRole("link", { name: "See how it works" }).click();
+await page.getByRole("tab", { name: "Send", selected: true }).waitFor({ timeout: 12_000 });
+await page.getByRole("tab", { name: "Watch" }).click();
+await page.getByText("Get an answer.").waitFor();
+await page
+  .getByRole("navigation", { name: "Page" })
+  .getByRole("link", { name: "Record" })
+  .waitFor();
+step("plays the walkthrough by itself and brings in the menu");
 const tools = page.getByRole("toolbar", { name: "Studio tools" });
 await tools.scrollIntoViewIfNeeded();
 await tools.getByRole("button", { name: "Backdrop" }).click();

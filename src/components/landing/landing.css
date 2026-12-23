@@ -1,0 +1,25 @@
+/* The current step of the walkthrough fills up, then hands over to the next. */
+.story-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: color-mix(in oklab, var(--accent) 18%, transparent);
+  animation: story-fill 6500ms linear forwards;
+}
+@keyframes story-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+/* Without this it would flick through every step in an instant. */
+@media (prefers-reduced-motion: reduce) {
+  .story-fill {
+    animation: none !important;
+  }
+}
