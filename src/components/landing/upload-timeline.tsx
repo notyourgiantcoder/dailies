@@ -3,7 +3,7 @@ import { delay } from "./focus-text";
 /** Compares when each kind of recorder has something to share. Not to scale. */
 export function UploadTimeline() {
   return (
-    <figure className="mat space-y-8 p-6 sm:p-8">
+    <figure className="mat space-y-5 p-5 sm:space-y-8 sm:p-8">
       <Lane name="Dailies">
         <Bar startMs={0} className="top-0 left-0 w-[62%] bg-accent text-on-accent">
           Recording
@@ -34,8 +34,8 @@ export function UploadTimeline() {
 function Lane({ name, children }: { name: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="mb-3 font-semibold">{name}</p>
-      <div className="relative h-32">{children}</div>
+      <p className="mb-2 font-semibold sm:mb-3">{name}</p>
+      <div className="relative h-28 sm:h-32">{children}</div>
     </div>
   );
 }
@@ -72,7 +72,7 @@ function Marker({
 }) {
   return (
     <span style={{ left: at, ...delay(startMs) }} className="pop absolute top-0 h-full">
-      <span className="absolute top-0 -left-px h-24 w-0.5 rounded-full bg-ink" />
+      <span className="absolute top-0 -left-px h-20 w-0.5 sm:h-24 rounded-full bg-ink" />
       <span
         className={`absolute bottom-0 text-sm font-medium whitespace-nowrap ${isEnd ? "right-0" : "left-0"}`}
       >

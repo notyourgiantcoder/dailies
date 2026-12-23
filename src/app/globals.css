@@ -13,6 +13,27 @@
 }
 
 /* The one theme. Every page, button and control takes its colours from here. */
+@property --glow {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #8f78f2;
+}
+@property --edge {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #6d8dfb;
+}
+@property --flare {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffc2e2;
+}
+@property --mist {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f3eeff;
+}
+
 :root {
   --ink: #110d1c;
   --soft: #5b5669;
@@ -226,6 +247,107 @@
   }
   [data-reveal="waiting"] :is(.grow, .pop) {
     animation: none;
+  }
+
+  /* The feature reel: a frame that opens to full bleed, then closes again. */
+  .reel-frame {
+    --shut: calc(1 - var(--enter, 1) + var(--leave, 0));
+    clip-path: inset(calc(var(--shut) * 7%) calc(var(--shut) * 9%) round calc(var(--shut) * 4rem));
+  }
+  .reel-scene {
+    transition:
+      opacity 420ms var(--settle),
+      filter 520ms var(--settle),
+      transform 620ms var(--settle);
+  }
+  .reel-scene[data-place="now"] {
+    transition-delay: 140ms;
+  }
+  .reel-scene:not([data-place="now"]) {
+    opacity: 0;
+    filter: blur(16px);
+    pointer-events: none;
+  }
+  .reel-scene[data-place="past"] {
+    transform: translateY(-3.5rem) scale(0.96);
+  }
+  .reel-scene[data-place="next"] {
+    transform: translateY(3.5rem) scale(1.03);
+  }
+  .reel-scene:not([data-place="now"]) :is(.grow, .pop, .playthrough) {
+    animation: none;
+  }
+  .reel-playhead {
+    left: calc(var(--progress, 0) * 100%);
+  }
+  .sprockets::before,
+  .sprockets::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0.75rem;
+    height: 4px;
+    background: repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.34) 0 7px,
+      transparent 7px 15px
+    );
+  }
+  .sprockets::before {
+    top: 5px;
+  }
+  .sprockets::after {
+    bottom: 5px;
+  }
+  .playthrough {
+    animation: grow 2400ms 200ms linear backwards;
+  }
+
+  .leaks {
+    background: var(--mist);
+    transition:
+      --glow 1100ms ease,
+      --edge 1100ms ease,
+      --flare 1100ms ease,
+      --mist 1100ms ease;
+  }
+  .leak {
+    position: absolute;
+    border-radius: 50%;
+    will-change: transform;
+  }
+  .leak-edge {
+    inset: -35% -30% auto auto;
+    width: 95vmax;
+    height: 80vmax;
+    background: radial-gradient(closest-side, var(--edge), transparent);
+    transform: translate(calc(var(--progress, 0) * -22vw), calc(var(--progress, 0) * 38vh));
+  }
+  .leak-glow {
+    inset: auto -12% -45% auto;
+    width: 90vmax;
+    height: 75vmax;
+    background: radial-gradient(closest-side, var(--glow), transparent);
+    transform: translate(calc(var(--progress, 0) * -45vw), calc(var(--progress, 0) * -20vh));
+  }
+  .leak-flare {
+    inset: auto auto -40% -25%;
+    width: 80vmax;
+    height: 70vmax;
+    background: radial-gradient(closest-side, var(--flare), transparent);
+    transform: translate(calc(var(--progress, 0) * 30vw), calc(var(--progress, 0) * -45vh));
+  }
+  /* Keeps the side with the words pale enough to read. */
+  .leak-mist {
+    inset: -10% auto auto -30%;
+    width: 85vmax;
+    height: 120%;
+    background: radial-gradient(closest-side, var(--mist) 30%, transparent);
+    opacity: 0.9;
+  }
+  .grain {
+    opacity: 0.3;
+    mix-blend-mode: soft-light;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
   details::details-content {

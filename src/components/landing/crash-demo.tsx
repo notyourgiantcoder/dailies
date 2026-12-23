@@ -33,7 +33,7 @@ export function CrashDemo() {
       <div
         key={step}
         aria-live="polite"
-        className="step-in flex min-h-64 flex-col items-center justify-center gap-5 p-8 text-center"
+        className="step-in flex min-h-56 sm:min-h-72 flex-col items-center justify-center gap-5 p-8 text-center"
       >
         {step === "recording" && (
           <>
