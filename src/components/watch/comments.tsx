@@ -43,7 +43,7 @@ export function Comments({
   const { timeMs } = usePlaybackState(playback);
 
   return (
-    <section aria-label="Comments" className="self-start rounded-3xl bg-panel p-5">
+    <section aria-label="Comments" className="mat self-start p-5">
       <h2 className="font-semibold">Comments</h2>
       {comments.length === 0 ? (
         <p className="mt-2 text-sm text-soft">

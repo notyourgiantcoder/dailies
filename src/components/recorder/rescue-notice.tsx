@@ -56,7 +56,7 @@ export function RescueNotice() {
   return (
     <div
       role="status"
-      className="mx-auto mb-4 flex w-fit max-w-[calc(100%-2rem)] flex-wrap items-center gap-x-4 gap-y-2 rounded-3xl bg-panel py-2.5 pr-2.5 pl-5"
+      className="text-left mx-auto mb-6 flex w-fit max-w-[calc(100%-2rem)] flex-wrap items-center gap-x-4 gap-y-2 mat py-2.5 pr-2.5 pl-5"
     >
       <p>
         {status === "failed"

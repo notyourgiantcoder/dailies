@@ -1,35 +1,13 @@
 "use client";
 
-import {
-  Circle,
-  Columns2,
-  Monitor,
-  PictureInPicture2,
-  RectangleHorizontal,
-  Square,
-  Trash2,
-  UserRound,
-} from "lucide-react";
+import { Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { BackdropPicker } from "@/components/ui/backdrop-picker";
 import { Button } from "@/components/ui/button";
+import { Choices } from "@/components/ui/choices";
 import type { Edit, Recording } from "@/lib/recording";
+import { LAYOUTS, SHAPES } from "./options";
 import type { ChangeEdit } from "./use-editor";
-
-type Option<T> = { value: T; label: string; icon: ReactNode };
-
-const LAYOUTS: Option<Edit["layout"]>[] = [
-  { value: "both", label: "Bubble", icon: <PictureInPicture2 /> },
-  { value: "split", label: "Side by side", icon: <Columns2 /> },
-  { value: "screen", label: "Screen only", icon: <Monitor /> },
-  { value: "camera", label: "Camera only", icon: <UserRound /> },
-];
-
-const SHAPES: Option<Edit["camera"]["shape"]>[] = [
-  { value: "circle", label: "Circle", icon: <Circle /> },
-  { value: "rounded", label: "Rounded square", icon: <Square /> },
-  { value: "wide", label: "Wide", icon: <RectangleHorizontal /> },
-];
 
 export function StudioPanel({
   recording,
@@ -52,7 +30,7 @@ export function StudioPanel({
     change((current) => ({ ...current, camera: { ...current.camera, ...camera } }));
 
   return (
-    <aside aria-label="Studio" className="space-y-6 self-start rounded-3xl bg-panel p-5">
+    <aside aria-label="Studio" className="space-y-6 mat self-start p-5">
       {zoom && (
         <Section title="Zoom">
           <p className="text-sm text-soft">Click the video to choose what it zooms in on.</p>
@@ -156,37 +134,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="font-semibold">{title}</h2>
       {children}
     </section>
-  );
-}
-
-function Choices<T extends string>({
-  name,
-  options,
-  value,
-  onChange,
-}: {
-  name: string;
-  options: Option<T>[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div role="radiogroup" aria-label={name} className="flex gap-1 rounded-2xl bg-hover p-1">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={option.value === value}
-          aria-label={option.label}
-          title={option.label}
-          onClick={() => onChange(option.value)}
-          className="flex h-10 flex-1 items-center justify-center rounded-xl transition-colors hover:bg-hover aria-checked:bg-ink aria-checked:text-panel [&_svg]:size-5"
-        >
-          {option.icon}
-        </button>
-      ))}
-    </div>
   );
 }
 

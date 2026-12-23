@@ -1,16 +1,12 @@
 "use client";
 
-import { type PointerEvent, useEffect, useRef, useState } from "react";
-import { startDrag } from "@/components/ui/start-drag";
+import { useEffect, useRef, useState } from "react";
 import { mediaPath } from "@/lib/api";
 import type { Edit, Recording } from "@/lib/recording";
-import { clamp, zoomAt, zoomTransform } from "@/lib/timeline";
-import { cameraLimits, layoutBoxes } from "./layout";
+import { zoomAt, zoomTransform } from "@/lib/timeline";
+import { BOX, GLIDE, layoutBoxes } from "./layout";
 import type { Playback } from "./playback";
-
-const BOX = "absolute -translate-x-1/2 -translate-y-1/2 overflow-hidden bg-black";
-const GLIDE =
-  "transition-[left,top,width,aspect-ratio,border-radius,opacity] duration-500 ease-[cubic-bezier(0.3,0,0.1,1)]";
+import { useCameraDrag } from "./use-camera-drag";
 
 type StageProps = {
   recording: Recording;
@@ -32,7 +28,6 @@ export function Stage({ recording, edit, playback, onMoveCamera, onPickFocus }: 
   const screenRef = useRef<HTMLVideoElement>(null);
   const cameraRef = useRef<HTMLVideoElement>(null);
   const [ratios, setRatios] = useState({ screen: 16 / 9, camera: 16 / 9 });
-  const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
     const main = screenRef.current ?? cameraRef.current;
@@ -52,29 +47,19 @@ export function Stage({ recording, edit, playback, onMoveCamera, onPickFocus }: 
     [playback, edit.zooms, layout],
   );
 
+  const canDrag = Boolean(onMoveCamera) && layout === "both";
+  const { isDragging, onPointerDown } = useCameraDrag(
+    stageRef,
+    edit.camera,
+    canDrag ? onMoveCamera : undefined,
+  );
+
   const readRatio = (kind: "screen" | "camera", video: HTMLVideoElement) => {
     if (!video.videoWidth) return;
     setRatios((current) => ({ ...current, [kind]: video.videoWidth / video.videoHeight }));
   };
 
-  const dragCamera = (event: PointerEvent<HTMLDivElement>) => {
-    const stage = stageRef.current?.getBoundingClientRect();
-    if (!stage || !onMoveCamera || layout !== "both") return;
-    const { x, y } = edit.camera;
-    const limits = cameraLimits(edit.camera);
-    setIsDragging(true);
-    startDrag(event, {
-      onMove: (dx, dy) =>
-        onMoveCamera(
-          clamp(x + dx / stage.width, limits.minX, limits.maxX),
-          clamp(y + dy / stage.height, limits.minY, limits.maxY),
-        ),
-      onEnd: () => setIsDragging(false),
-    });
-  };
-
   const boxes = layoutBoxes(layout, edit, ratios);
-  const canDrag = Boolean(onMoveCamera) && layout === "both";
   const video = "size-full origin-top-left object-cover";
 
   return (
@@ -108,7 +93,7 @@ export function Stage({ recording, edit, playback, onMoveCamera, onPickFocus }: 
       {hasCamera && (
         <div
           style={boxes.camera}
-          onPointerDown={dragCamera}
+          onPointerDown={onPointerDown}
           onClick={canDrag ? undefined : playback.toggle}
           className={`${BOX} ${isDragging ? "" : GLIDE} ${
             canDrag ? "cursor-grab touch-none ring-ink hover:ring-2 active:cursor-grabbing" : ""

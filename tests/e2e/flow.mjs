@@ -55,6 +55,17 @@ const step = (name) => console.log(`ok  ${name}`);
 await page.goto(BASE);
 await page.waitForTimeout(900);
 await shot("1-home");
+const bubble = page.getByLabel("Try Studio").locator("svg[viewBox='0 0 320 180']");
+await bubble.scrollIntoViewIfNeeded();
+const before = await bubble.boundingBox();
+await page.mouse.move(before.x + 40, before.y + 40);
+await page.mouse.down();
+await page.mouse.move(before.x - 260, before.y - 60, { steps: 6 });
+await page.mouse.up();
+assert.ok((await bubble.boundingBox()).x < before.x - 200);
+step("lets visitors drag the camera in the homepage demo");
+await page.getByRole("radio", { name: "Pistachio" }).click();
+if (SHOTS) await page.screenshot({ path: `${SHOTS}/1b-home-full.png`, fullPage: true });
 
 await page.getByRole("button", { name: "Start recording" }).click();
 await page.getByText("3", { exact: true }).waitFor();

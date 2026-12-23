@@ -56,6 +56,27 @@
         var(--floor) 82%
       );
   }
+  /* The homepage: clean at the top, the backdrop's colour at the horizon. */
+  .dawn {
+    color: var(--ink);
+    background: linear-gradient(
+      to bottom,
+      var(--panel) 0%,
+      color-mix(in oklab, var(--panel), var(--wall) 30%) 34%,
+      var(--wall) 62%,
+      color-mix(in oklab, var(--wall), var(--floor) 60%) 74%,
+      var(--floor) 86%,
+      var(--panel) 100%
+    );
+  }
+  /* A panel held in a thin translucent mount, like a slide. */
+  .mat {
+    border-radius: 1.25rem;
+    background: var(--panel);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 0 0 6px color-mix(in oklab, var(--panel) 40%, transparent);
+  }
   [data-ink] {
     transition:
       --wall 700ms cubic-bezier(0.3, 0, 0.1, 1),

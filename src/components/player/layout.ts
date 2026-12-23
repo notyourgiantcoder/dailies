@@ -1,6 +1,11 @@
 import type { CSSProperties } from "react";
 import type { Edit, Layout } from "@/lib/recording";
 
+/** Shared by every box on a stage: placed by its centre, gliding when it changes. */
+export const BOX = "absolute -translate-x-1/2 -translate-y-1/2 overflow-hidden bg-black";
+export const GLIDE =
+  "transition-[left,top,width,aspect-ratio,border-radius,opacity] duration-500 ease-[cubic-bezier(0.3,0,0.1,1)]";
+
 type Box = CSSProperties;
 export type VideoRatios = { screen: number; camera: number };
 
