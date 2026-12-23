@@ -1,1 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -7 58 58"><style>.f{fill:#110d1c}.b{fill:#6b43e0}@media (prefers-color-scheme:dark){.f{fill:#fff}.b{fill:#a48bff}}</style><path class="f" d="M0.2 0.2H8.6L21 11.6V23.4L8.6 34.8H0.2L4.4 17.5Z"/><path class="b" d="M1 17.5C9.4 7.6 21.4 1.3 33.6 1.3C46.6 1.3 56.6 7.6 56.6 17.5C56.6 24.8 52.2 29.6 45.1 31.7C44.4 29.6 42.8 28.3 40.4 28.3H26.9C24.5 28.3 22.9 29.6 22.3 31.7C14.2 29.6 6.8 24.8 1 17.5Z"/><rect class="f" x="25" y="32" width="17.2" height="11.3" rx="3.6"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824">
+  <defs>
+    <clipPath id="c-tile"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <filter id="c-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="120"/></filter>
+    <linearGradient id="c-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.9"/><stop offset="1" stop-color="#fff" stop-opacity="0.2"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#c-tile)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="#f4f0ff"/>
+    <g filter="url(#c-blur)">
+      <ellipse cx="960" cy="980" rx="420" ry="330" fill="#6b43e0" opacity="0.85"/>
+      <ellipse cx="80" cy="80" rx="300" ry="260" fill="#ffffff"/>
+      <ellipse cx="120" cy="900" rx="220" ry="200" fill="#d9ccff"/>
+      <ellipse cx="900" cy="140" rx="200" ry="170" fill="#e4dbff"/>
+    </g>
+  </g>
+  <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="url(#c-rim)" stroke-width="4"/>
+  
+  <defs>
+    <clipPath id="c-clip-fins"><path d="M0.2 0.2H8.6L21 11.6V23.4L8.6 34.8H0.2L4.4 17.5Z"/></clipPath><clipPath id="c-clip-body"><path d="M1 17.5C9.4 7.6 21.4 1.3 33.6 1.3C46.6 1.3 56.6 7.6 56.6 17.5C56.6 24.8 52.2 29.6 45.1 31.7C44.4 29.6 42.8 28.3 40.4 28.3H26.9C24.5 28.3 22.9 29.6 22.3 31.7C14.2 29.6 6.8 24.8 1 17.5Z"/></clipPath><clipPath id="c-clip-gondola"><rect x="25" y="32" width="17.2" height="11.3" rx="3.6"/></clipPath>
+    <linearGradient id="c-ink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#352b4d"/><stop offset="1" stop-color="#110d1c"/>
+    </linearGradient>
+    <linearGradient id="c-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9a7af7"/><stop offset="0.55" stop-color="#6b43e0"/><stop offset="1" stop-color="#5630c4"/>
+    </linearGradient>
+    <radialGradient id="c-shine" cx="0.4" cy="0.15" r="0.5">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="c-rimblur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="0.7"/></filter>
+    <filter id="c-drop" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="3.2" stdDeviation="3.4" flood-color="#3b1fa8" flood-opacity="0.32"/>
+    </filter>
+  </defs>
+  <g transform="translate(250.72000000000003 319.9) scale(9.2)" filter="url(#c-drop)">
+    <path d="M0.2 0.2H8.6L21 11.6V23.4L8.6 34.8H0.2L4.4 17.5Z" fill="url(#c-ink)"/>
+    <g clip-path="url(#c-clip-fins)"><path d="M0.2 0.2H8.6L21 11.6V23.4L8.6 34.8H0.2L4.4 17.5Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-opacity="0.2" filter="url(#c-rimblur)"/></g>
+    <path d="M1 17.5C9.4 7.6 21.4 1.3 33.6 1.3C46.6 1.3 56.6 7.6 56.6 17.5C56.6 24.8 52.2 29.6 45.1 31.7C44.4 29.6 42.8 28.3 40.4 28.3H26.9C24.5 28.3 22.9 29.6 22.3 31.7C14.2 29.6 6.8 24.8 1 17.5Z" fill="url(#c-body)"/>
+    <rect x="0" y="0" width="58" height="32" fill="url(#c-shine)" clip-path="url(#c-clip-body)"/>
+    <g clip-path="url(#c-clip-body)"><path d="M1 17.5C9.4 7.6 21.4 1.3 33.6 1.3C46.6 1.3 56.6 7.6 56.6 17.5C56.6 24.8 52.2 29.6 45.1 31.7C44.4 29.6 42.8 28.3 40.4 28.3H26.9C24.5 28.3 22.9 29.6 22.3 31.7C14.2 29.6 6.8 24.8 1 17.5Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-opacity="0.45" filter="url(#c-rimblur)"/></g>
+    <rect x="25" y="32" width="17.2" height="11.3" rx="3.6" fill="url(#c-ink)"/>
+    <g clip-path="url(#c-clip-gondola)"><rect x="25" y="32" width="17.2" height="11.3" rx="3.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-opacity="0.2" filter="url(#c-rimblur)"/></g>
+  </g>
+</svg>
