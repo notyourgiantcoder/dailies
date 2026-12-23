@@ -37,7 +37,7 @@ function CopyPromptButton() {
           () => window.prompt("Copy this prompt", AGENT_PROMPT),
         )
       }
-      className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 font-semibold text-on-accent transition-colors hover:bg-accent-strong [&_svg]:size-[1.125rem]"
+      className="glossy inline-flex h-11 items-center gap-2 rounded-xl px-5 font-semibold transition-[filter,scale] active:scale-[0.97] [&_svg]:size-[1.125rem]"
     >
       {copied ? <Check /> : <Copy />}
       {copied ? "Copied. Paste it into your agent" : "Copy prompt for your agent"}
@@ -67,7 +67,7 @@ export function DesktopSection() {
               <a
                 key={href}
                 href={href}
-                className="flex h-11 items-center gap-2.5 rounded-xl bg-hover px-4 font-medium transition-colors hover:bg-[color-mix(in_oklab,var(--hover),var(--ink)_6%)] [&_svg]:size-[1.125rem]"
+                className="frosted flex h-11 items-center gap-2.5 rounded-xl px-4 font-medium transition-colors [&_svg]:size-[1.125rem] [&_svg]:text-accent"
               >
                 {icon}
                 {label}
@@ -87,14 +87,14 @@ export function DesktopSection() {
             Paste this into Claude Code, Cursor, Codex or any agent that can run commands. It
             downloads the right version, installs it and opens it. Nothing to set up.
           </p>
-          <pre className="hardware scroll-slim max-h-56 overflow-auto rounded-xl p-4 text-[0.8125rem] leading-relaxed whitespace-pre-wrap">
+          <pre className="hardware ink-well scroll-slim max-h-56 overflow-auto rounded-xl p-4 text-[0.8125rem] leading-relaxed whitespace-pre-wrap">
             {AGENT_PROMPT}
           </pre>
           <div className="flex flex-wrap items-center gap-3">
             <CopyPromptButton />
             <a
               href={REPO_URL}
-              className="inline-flex h-11 items-center gap-2 rounded-xl px-4 font-medium ring-1 ring-line transition-colors hover:bg-hover"
+              className="frosted inline-flex h-11 items-center gap-2 rounded-xl px-4 font-medium transition-colors"
             >
               <GitHubMark className="size-[1.125rem]" /> View on GitHub
             </a>

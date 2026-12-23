@@ -101,17 +101,63 @@
         var(--floor) 82%
       );
   }
+  /* The app icon's tile, as a page: lavender, lit white from the top left, with violet light
+     rising from the bottom right. */
   .room {
-    background: linear-gradient(to bottom, var(--panel), var(--haze) 55%, #d9cffc);
+    background:
+      radial-gradient(70% 60% at 0% 0%, #fff 10%, transparent 70%),
+      radial-gradient(60% 65% at 100% 100%, rgb(107 67 224 / 0.34), transparent 70%),
+      radial-gradient(45% 50% at 0% 100%, #ddd1ff, transparent 70%),
+      radial-gradient(40% 40% at 100% 0%, #ebe4ff, transparent 70%), #f4f0ff;
   }
-  /* A panel held in a thin translucent mount, like a slide. */
+  /* A panel held in a thin white rim, like the icon's tile. */
   .mat {
-    border-radius: 1.25rem;
-    background: var(--panel);
+    border-radius: 1.5rem;
+    background: linear-gradient(
+      180deg,
+      var(--panel),
+      color-mix(in oklab, var(--panel), var(--accent) 2.5%)
+    );
     box-shadow:
-      0 0 0 1px var(--line),
-      0 0 0 6px color-mix(in oklab, var(--panel) 55%, transparent),
-      0 24px 60px -24px rgb(52 28 130 / 0.28);
+      0 0 0 1px rgb(107 67 224 / 0.1),
+      0 0 0 6px color-mix(in oklab, var(--panel) 60%, transparent),
+      inset 0 1px 0 0 rgb(255 255 255 / 0.9),
+      0 2px 4px -2px rgb(59 31 168 / 0.08),
+      0 28px 60px -26px rgb(59 31 168 / 0.34);
+  }
+  /* The blimp's envelope, as a button: lit from above, with a soft violet shadow. */
+  .glossy {
+    color: #fff;
+    background: linear-gradient(180deg, #9a7af7, #6b43e0 55%, #5630c4);
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.32),
+      inset 0 0 0 1px rgb(255 255 255 / 0.08),
+      0 1px 2px rgb(59 31 168 / 0.25),
+      0 10px 22px -10px rgb(91 52 224 / 0.75);
+  }
+  .glossy:hover {
+    filter: brightness(1.07) saturate(1.05);
+  }
+  /* The blimp's fins, as a dark box: ink lit faintly from above. */
+  .ink-well,
+  .hardware.ink-well {
+    background: linear-gradient(180deg, #2a2140, #110d1c 70%);
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.12),
+      inset 0 0 0 1px rgb(255 255 255 / 0.06),
+      0 12px 28px -16px rgb(17 13 28 / 0.6);
+  }
+  /* A white chip with the tile's rim, for second choices. */
+  .frosted {
+    background: rgb(255 255 255 / 0.78);
+    box-shadow:
+      inset 0 0 0 1px rgb(107 67 224 / 0.14),
+      inset 0 1px 0 0 #fff,
+      0 1px 2px rgb(59 31 168 / 0.08);
+    backdrop-filter: blur(8px);
+  }
+  .frosted:hover {
+    background: #fff;
   }
   /* Black hardware: the notch, its floating twin, and the player in full screen. */
   .hardware,
@@ -240,30 +286,32 @@
       0 4px 14px -4px rgb(0 0 0 / 0.3);
   }
 
-  /* The desktop launcher: a small dark panel in the corner of the screen. */
+  /* The desktop launcher: a small panel in the corner of the screen, made like the app icon. */
   .launcher {
-    --ink: #f4f2f8;
-    --soft: #9d97ad;
-    --panel: #15131b;
-    --line: rgb(255 255 255 / 0.08);
-    --hover: rgb(255 255 255 / 0.06);
-    --accent: #8b6cff;
-    --accent-strong: #a891ff;
+    --ink: #110d1c;
+    --soft: #5f5970;
+    --panel: #ffffff;
+    --line: rgb(40 24 90 / 0.12);
+    --hover: rgb(94 62 210 / 0.08);
+    --accent: #6b43e0;
+    --accent-strong: #5630c4;
     --on-accent: #ffffff;
-    --kit-tile: rgb(255 255 255 / 0.04);
-    --kit-tile-hover: rgb(255 255 255 / 0.07);
-    --kit-icon: rgb(255 255 255 / 0.06);
-    --kit-well: rgb(0 0 0 / 0.35);
-    --kit-chip: rgb(255 255 255 / 0.11);
-    --kit-chip-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.08), 0 1px 3px rgb(0 0 0 / 0.4);
-    --kit-on: #fff;
-    color-scheme: dark;
+    --kit-tile: rgb(255 255 255 / 0.72);
+    --kit-tile-hover: #ffffff;
+    --kit-icon: rgb(107 67 224 / 0.1);
+    --kit-well: rgb(107 67 224 / 0.08);
+    --kit-chip: #ffffff;
+    --kit-chip-shadow: 0 1px 3px rgb(59 31 168 / 0.18), inset 0 0 0 1px rgb(59 31 168 / 0.05);
+    --kit-on: var(--accent);
+    color-scheme: light;
     color: var(--ink);
-    background: linear-gradient(180deg, #1b1823, #131118 40%);
+    background:
+      radial-gradient(80% 45% at 0% 0%, #fff 10%, transparent 70%),
+      radial-gradient(90% 45% at 100% 100%, rgb(107 67 224 / 0.3), transparent 70%), #f4f0ff;
     box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 0.09),
-      inset 0 1px 0 0 rgb(255 255 255 / 0.07),
-      0 24px 60px -20px rgb(0 0 0 / 0.6);
+      inset 0 0 0 1px rgb(255 255 255 / 0.85),
+      0 0 0 1px rgb(107 67 224 / 0.16),
+      0 24px 60px -20px rgb(59 31 168 / 0.45);
   }
   /* The same parts on a light page: the web recorder's setup panel. */
   .kit-light {
@@ -442,11 +490,11 @@
     color: #fff;
     font-size: 0.9375rem;
     font-weight: 650;
-    background: linear-gradient(180deg, #7a55ff, #5b34e0);
+    background: linear-gradient(180deg, #9a7af7, #6b43e0 55%, #5630c4);
     box-shadow:
-      inset 0 1px 0 0 rgb(255 255 255 / 0.25),
+      inset 0 1px 0 0 rgb(255 255 255 / 0.32),
       inset 0 0 0 1px rgb(255 255 255 / 0.08),
-      0 10px 24px -10px rgb(107 67 224 / 0.9);
+      0 12px 26px -12px rgb(91 52 224 / 0.85);
     transition:
       filter 160ms,
       scale 160ms;

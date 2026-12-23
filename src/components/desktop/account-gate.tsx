@@ -186,7 +186,7 @@ function SignInStep({
       {error && (
         <p
           role="alert"
-          className="rounded-xl bg-live/15 px-3 py-2 text-sm font-medium text-[#ff8a96]"
+          className="rounded-xl bg-live/15 px-3 py-2 text-sm font-medium text-[#c4283a]"
         >
           {error}
         </p>

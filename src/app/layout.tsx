@@ -21,12 +21,40 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ClerkProvider
           signInUrl="/sign-in"
           signUpUrl="/sign-up"
+          localization={{
+            signIn: {
+              start: {
+                title: "Sign in to Blimp",
+                subtitle: "Welcome back. Sign in to record and share.",
+              },
+            },
+            signUp: {
+              start: {
+                title: "Create your Blimp account",
+                subtitle: "Free. Your videos stay in your own storage.",
+              },
+            },
+          }}
           appearance={{
             variables: {
               colorPrimary: "#6b43e0",
               colorForeground: "#110d1c",
+              colorBackground: "#ffffff",
               fontFamily: '"Instrument Sans Variable", system-ui, sans-serif',
-              borderRadius: "0.75rem",
+              borderRadius: "0.8rem",
+            },
+            elements: {
+              // The same rim and violet shadow as Blimp's own panels.
+              cardBox: {
+                borderRadius: "1.5rem",
+                boxShadow:
+                  "0 0 0 1px rgb(107 67 224 / 0.1), 0 0 0 6px rgb(255 255 255 / 0.6), 0 28px 60px -26px rgb(59 31 168 / 0.34)",
+              },
+              formButtonPrimary: {
+                background: "linear-gradient(180deg, #9a7af7, #6b43e0 55%, #5630c4)",
+                boxShadow:
+                  "inset 0 1px 0 0 rgb(255 255 255 / 0.32), 0 10px 22px -10px rgb(91 52 224 / 0.75)",
+              },
             },
           }}
         >
