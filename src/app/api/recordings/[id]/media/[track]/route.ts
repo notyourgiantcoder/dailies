@@ -24,7 +24,7 @@ export const GET = route<Context>(async (request, { params }) => {
       },
     });
   }
-  const file = await openMedia(id, kind.data);
+  const file = await openMedia(id, kind.data, request.headers.get("range"));
   // Every new picture gets a new address, so an old one never goes stale.
   file.headers.set("Cache-Control", "private, max-age=31536000, immutable");
   file.headers.set("X-Content-Type-Options", "nosniff");

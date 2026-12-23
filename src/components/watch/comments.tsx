@@ -8,9 +8,10 @@ import { api } from "@/lib/api";
 import { formatTime } from "@/lib/format";
 import type { Clip } from "@/lib/edit";
 import type { Comment } from "@/lib/recording";
+import { STORAGE_NAME } from "@/lib/storage-name";
 import { toWatched } from "@/lib/timeline";
 
-const NAME_KEY = "dailies:name";
+const NAME_KEY = `${STORAGE_NAME}:name`;
 
 function readSavedName() {
   try {

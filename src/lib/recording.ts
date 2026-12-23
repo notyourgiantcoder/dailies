@@ -12,10 +12,10 @@ export const trackKindSchema = z.enum(TRACK_KINDS);
 export type TrackKind = z.infer<typeof trackKindSchema>;
 
 /**
- * Pictures sent in one go: the owner's own background, and a finished
- * screenshot with its marks and blurs flattened in.
+ * Pictures sent in one go: the owner's own background, a finished screenshot
+ * with its marks and blurs flattened in, and the preview chat apps show.
  */
-export const IMAGE_KINDS = ["background", "final"] as const;
+export const IMAGE_KINDS = ["background", "final", "poster"] as const;
 export const imageKindSchema = z.enum(IMAGE_KINDS);
 export type ImageKind = z.infer<typeof imageKindSchema>;
 
@@ -46,6 +46,8 @@ export type Recording = {
   edit: Edit;
   /** Changes each time a screenshot is shared. Missing until the first time. */
   sharedVersion?: string;
+  /** Missing while there is no link preview that matches the latest edit. */
+  posterVersion?: string;
   createdAt: string;
 };
 

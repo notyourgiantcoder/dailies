@@ -11,7 +11,7 @@ export interface VideoStorage {
   playbackUrl(key: string): Promise<string>;
   /** Pictures are small enough to pass through us in one piece. */
   saveImage(key: string, image: ArrayBuffer, mimeType: string): Promise<void>;
-  /** The whole file, for exports and pictures, which need it from our own address. */
-  open(key: string): Promise<Response | null>;
+  /** The file from our own address, for exports and pictures. `range` asks for part of it. */
+  open(key: string, range: string | null): Promise<Response | null>;
   remove(key: string): Promise<void>;
 }

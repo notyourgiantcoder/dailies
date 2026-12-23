@@ -5,6 +5,7 @@ import { ScreenshotEditor } from "@/components/screenshot/screenshot-editor";
 import { ScreenshotPage } from "@/components/screenshot/screenshot-page";
 import { WaitingPage } from "@/components/watch/waiting-page";
 import { WatchPage } from "@/components/watch/watch-page";
+import { imagePath } from "@/lib/api";
 import { getRecording, listComments } from "@/server/recordings";
 
 type Props = {
@@ -17,7 +18,20 @@ const loadRecording = cache(getRecording);
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = await loadRecording((await params).id);
   // Anyone with the link can watch, but search engines shouldn't list it.
-  return { title: found?.recording.title ?? "Not found", robots: { index: false } };
+  const robots = { index: false };
+  if (!found) return { title: "Not found", robots };
+
+  const { id, title, kind, posterVersion } = found.recording;
+  const description = kind === "screenshot" ? "A screenshot on Blimp" : "Watch it on Blimp";
+  const url = posterVersion && imagePath(id, "poster", posterVersion);
+  const images = url ? [{ url, width: 1200, height: 675, alt: title }] : [];
+  return {
+    title,
+    description,
+    robots,
+    openGraph: { title, description, siteName: "Blimp", images },
+    twitter: { card: "summary_large_image", title, description, images },
+  };
 }
 
 export default async function Page({ params, searchParams }: Props) {

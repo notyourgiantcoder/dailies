@@ -1,25 +1,33 @@
 "use client";
 
-import { type KeyboardEvent, type PointerEvent, useEffect, useRef } from "react";
+import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import { formatTime } from "@/lib/format";
-import type { Clip } from "@/lib/edit";
-import type { Comment } from "@/lib/recording";
+import type { Clip, Edit } from "@/lib/edit";
+import type { Comment, Recording } from "@/lib/recording";
 import { clamp, toSource, totalLength, toWatched } from "@/lib/timeline";
 import type { Playback } from "./playback";
+import { SeekPreview } from "./seek-preview";
 import { usePlaybackState } from "./use-playback";
+
+/** Each new step means fetching a picture, so tiny movements share one. */
+const PREVIEW_STEPS = 120;
 
 /** The viewer's progress bar. Marks where people have commented. */
 export function Scrubber({
+  recording,
+  edit,
   playback,
   clips,
   comments,
 }: {
+  recording: Recording;
+  edit: Edit;
   playback: Playback;
   clips: Clip[];
   comments: Comment[];
 }) {
-  const bar = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null);
+  const [preview, setPreview] = useState<{ x: number; watchedMs: number; isShown: boolean }>();
   const { timeMs } = usePlaybackState(playback);
   const length = Math.max(1, totalLength(clips));
   const watchedMs = toWatched(clips, timeMs);
@@ -32,11 +40,21 @@ export function Scrubber({
     [playback, clips, length],
   );
 
-  const seekTo = (event: PointerEvent<HTMLDivElement>) => {
-    const box = bar.current?.getBoundingClientRect();
-    if (!box) return;
-    const watched = clamp((event.clientX - box.left) / box.width, 0, 1) * length;
-    playback.seek(toSource(clips, watched));
+  const placeOf = (event: PointerEvent<HTMLDivElement>) => {
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const x = clamp(event.clientX - left, 0, width);
+    return { x, share: x / width };
+  };
+  const seekTo = (event: PointerEvent<HTMLDivElement>) =>
+    playback.seek(toSource(clips, placeOf(event).share * length));
+
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.buttons === 1) seekTo(event);
+    // A finger would cover the preview.
+    if (event.pointerType !== "mouse") return;
+    const { x, share } = placeOf(event);
+    const watchedMs = (Math.round(share * PREVIEW_STEPS) / PREVIEW_STEPS) * length;
+    setPreview({ x, watchedMs, isShown: true });
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -48,7 +66,6 @@ export function Scrubber({
 
   return (
     <div
-      ref={bar}
       role="slider"
       tabIndex={0}
       aria-label="Seek"
@@ -61,7 +78,8 @@ export function Scrubber({
         event.currentTarget.setPointerCapture(event.pointerId);
         seekTo(event);
       }}
-      onPointerMove={(event) => event.buttons === 1 && seekTo(event)}
+      onPointerMove={onPointerMove}
+      onPointerLeave={() => setPreview((last) => last && { ...last, isShown: false })}
       className="group relative flex h-7 touch-none items-center rounded-full"
     >
       <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-line transition-[height] group-hover:h-2.5">
@@ -74,6 +92,21 @@ export function Scrubber({
           className="pointer-events-none absolute size-3 -translate-x-1/2 rounded-full border-2 border-accent bg-panel"
         />
       ))}
+      {preview && (
+        // Stays mounted once used, so its video is ready the next time.
+        <div
+          aria-hidden
+          className={`absolute inset-0 transition-opacity duration-150 ${preview.isShown ? "" : "opacity-0"}`}
+        >
+          <SeekPreview
+            recording={recording}
+            edit={edit}
+            clips={clips}
+            watchedMs={preview.watchedMs}
+            x={preview.x}
+          />
+        </div>
+      )}
     </div>
   );
 }

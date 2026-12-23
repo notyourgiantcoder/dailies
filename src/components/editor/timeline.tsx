@@ -20,9 +20,11 @@ import { Button, IconButton } from "@/components/ui/button";
 import { startDrag } from "@/components/ui/start-drag";
 import type { Clip, Edit, Mark, Span } from "@/lib/edit";
 import { formatTime } from "@/lib/format";
+import type { Recording } from "@/lib/recording";
 import {
   adjustSpan,
   gapAround,
+  gapsBetween,
   placeSpan,
   type Range,
   type SpanPart,
@@ -31,6 +33,7 @@ import {
   totalLength,
   toWatched,
 } from "@/lib/timeline";
+import { Filmstrip } from "./filmstrip";
 import { layoutName, markName } from "./options";
 import { removeItem, type Select, type Selection } from "./selection";
 import type { ChangeEdit } from "./use-editor";
@@ -42,10 +45,10 @@ const TICK_PIXELS = 72;
 const MAX_SCALE = 12;
 
 type Props = {
+  recording: Recording;
   edit: Edit;
   change: ChangeEdit;
   clips: Clip[];
-  durationMs: number;
   playback: Playback;
   selection: Selection;
   onSelect: Select;
@@ -57,7 +60,8 @@ type Props = {
  * Cut parts stay visible as gaps, so dragging a clip's edge brings them back.
  */
 export function Timeline(props: Props) {
-  const { edit, change, clips, durationMs, playback, selection, onSelect, hasScenes } = props;
+  const { recording, edit, change, clips, playback, selection, onSelect, hasScenes } = props;
+  const { durationMs } = recording;
   const { isPlaying, timeMs } = usePlaybackState(playback);
   const [scale, setScale] = useState(1);
   const scroller = useRef<HTMLDivElement>(null);
@@ -180,9 +184,11 @@ export function Timeline(props: Props) {
         </label>
       </div>
 
-      <div className="mt-2 grid max-h-[13.5rem] grid-cols-[auto_minmax(0,1fr)] gap-x-3 overflow-y-auto scroll-slim">
+      <div className="mt-2 grid max-h-[14.75rem] grid-cols-[auto_minmax(0,1fr)] gap-x-3 overflow-y-auto scroll-slim">
         <div className="space-y-1.5 pt-7 text-sm font-medium text-soft">
-          <LaneName icon={<Film />}>Clips</LaneName>
+          <LaneName icon={<Film />} isTall>
+            Clips
+          </LaneName>
           <LaneName icon={<ZoomIn />}>Zoom</LaneName>
           {hasScenes && <LaneName icon={<Clapperboard />}>Scene</LaneName>}
           <LaneName icon={<PenTool />}>Marks</LaneName>
@@ -216,7 +222,18 @@ export function Timeline(props: Props) {
               ))}
             </div>
 
-            <Lane className="cut-away">
+            <Lane isTall>
+              <Filmstrip recording={recording} />
+              {gapsBetween(clips, durationMs).map(({ startMs, endMs }) => (
+                <span
+                  key={startMs}
+                  style={{
+                    left: `${(startMs / durationMs) * 100}%`,
+                    width: `${((endMs - startMs) / durationMs) * 100}%`,
+                  }}
+                  className="cut-away pointer-events-none absolute inset-y-0"
+                />
+              ))}
               {clips.map((clip) => (
                 <SpanBlock
                   key={clip.id}
@@ -228,7 +245,9 @@ export function Timeline(props: Props) {
                   isFixed
                   onAdjust={adjust("clips")}
                 >
-                  {clip.speed === 1 ? formatTime(clip.endMs - clip.startMs) : `${clip.speed}×`}
+                  <span className="rounded-md bg-[#110d1c]/75 px-1.5 py-0.5 text-white">
+                    {clip.speed === 1 ? formatTime(clip.endMs - clip.startMs) : `${clip.speed}×`}
+                  </span>
                 </SpanBlock>
               ))}
             </Lane>
@@ -299,9 +318,19 @@ export function Timeline(props: Props) {
   );
 }
 
-function LaneName({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+const laneHeight = (isTall: boolean) => (isTall ? "h-12" : "h-8");
+
+function LaneName({
+  icon,
+  isTall = false,
+  children,
+}: {
+  icon: ReactNode;
+  isTall?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <span className="flex h-8 items-center gap-2 [&_svg]:size-4">
+    <span className={`${laneHeight(isTall)} flex items-center gap-2 [&_svg]:size-4`}>
       {icon}
       <span className="max-sm:sr-only">{children}</span>
     </span>
@@ -311,18 +340,18 @@ function LaneName({ icon, children }: { icon: ReactNode; children: ReactNode }) 
 function Lane({
   hint,
   onAdd,
-  className = "",
+  isTall = false,
   children,
 }: {
   hint?: string | false;
   onAdd?: (event: { clientX: number }) => void;
-  className?: string;
+  isTall?: boolean;
   children: ReactNode;
 }) {
   return (
     <div
       onClick={(event) => event.target === event.currentTarget && onAdd?.(event)}
-      className={`relative h-8 rounded-lg bg-hover ${onAdd ? "cursor-copy" : ""} ${className}`}
+      className={`relative rounded-lg bg-hover ${laneHeight(isTall)} ${onAdd ? "cursor-copy" : ""}`}
     >
       {hint && (
         <span className="pointer-events-none sticky left-0 flex h-full w-full items-center justify-center truncate px-3 text-sm text-soft">
@@ -335,7 +364,7 @@ function Lane({
 }
 
 const TONES = {
-  clip: "bg-accent text-on-accent aria-pressed:outline-[2.5px] aria-pressed:-outline-offset-[2.5px] aria-pressed:outline-ink aria-pressed:outline-solid",
+  clip: "text-on-accent outline-2 -outline-offset-2 outline-accent outline-solid aria-pressed:outline-4 aria-pressed:-outline-offset-4 aria-pressed:outline-ink",
   plain:
     "border-2 border-accent bg-panel text-accent-strong aria-pressed:bg-accent aria-pressed:text-on-accent",
 };
@@ -385,7 +414,7 @@ function SpanBlock({
         const by = { ArrowLeft: -NUDGE_MS, ArrowRight: NUDGE_MS }[event.key];
         if (by) onAdjust(span, part, by);
       }}
-      className={`absolute inset-y-0 flex w-3 cursor-ew-resize touch-none items-center justify-center ${part === "start" ? "left-0" : "right-0"}`}
+      className={`absolute inset-y-0 flex w-3 cursor-ew-resize touch-none items-center justify-center ${part === "start" ? "left-0" : "right-0"} ${tone === "clip" ? `bg-accent ${part === "start" ? "rounded-l-lg" : "rounded-r-lg"}` : ""}`}
     >
       <span className="h-3.5 w-[3px] rounded-full bg-current opacity-45" />
     </span>

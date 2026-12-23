@@ -7,10 +7,11 @@ import { z } from "zod";
 import { BackgroundSwatch } from "@/components/ui/background-swatch";
 import { Button, IconButton } from "@/components/ui/button";
 import { type Edit, lookSchema } from "@/lib/edit";
+import { STORAGE_NAME } from "@/lib/storage-name";
 import { Section } from "../controls";
 import type { ChangeEdit } from "../use-editor";
 
-const KEY = "dailies:looks";
+const KEY = `${STORAGE_NAME}:looks`;
 const savedLookSchema = z.object({ id: z.string(), name: z.string(), look: lookSchema });
 type SavedLook = z.infer<typeof savedLookSchema>;
 

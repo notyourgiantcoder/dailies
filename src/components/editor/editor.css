@@ -27,6 +27,8 @@
 
   /* The parts of a video that were cut, still there to be brought back. */
   .cut-away {
-    background: repeating-linear-gradient(-45deg, var(--hover) 0 6px, transparent 6px 12px);
+    background:
+      repeating-linear-gradient(-45deg, var(--hover) 0 6px, transparent 6px 12px),
+      color-mix(in oklab, var(--panel) 88%, transparent);
   }
 }

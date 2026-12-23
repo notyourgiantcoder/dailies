@@ -105,6 +105,15 @@ export function placeSpan(spans: Span[], atMs: number, lengthMs: number, duratio
   return { startMs, endMs: startMs + length };
 }
 
+/** The parts that clips leave out. */
+export function gapsBetween(clips: Clip[], durationMs: number): Range[] {
+  const starts = [0, ...clips.map(({ endMs }) => endMs)];
+  const ends = [...clips.map(({ startMs }) => startMs), durationMs];
+  return starts
+    .map((startMs, index) => ({ startMs, endMs: ends[index] }))
+    .filter(({ startMs, endMs }) => endMs > startMs);
+}
+
 export type SpanPart = "start" | "end" | "body";
 
 /** Moves or resizes one span inside the space it has. */

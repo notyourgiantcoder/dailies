@@ -26,7 +26,7 @@ export function Room({
       >
         <Link href="/" className="display flex items-center gap-2.5 rounded-sm text-lg">
           <Mark className={`size-8 ${hasIntro ? "mark-intro" : ""}`} />
-          <span className={hasIntro ? "intro-late" : ""}>Dailies</span>
+          <span className={hasIntro ? "intro-late" : ""}>Blimp</span>
         </Link>
         <nav className={`flex items-center gap-1.5 sm:gap-2 ${hasIntro ? "intro-late" : ""}`}>
           {actions}

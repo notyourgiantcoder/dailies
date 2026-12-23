@@ -1,5 +1,6 @@
 import { type DBSchema, type IDBPDatabase, openDB } from "idb";
 import type { TrackKind } from "@/lib/recording";
+import { STORAGE_NAME } from "@/lib/storage-name";
 
 /**
  * A copy of every recording in progress, kept in IndexedDB until the server
@@ -23,7 +24,7 @@ interface BackupSchema extends DBSchema {
 let database: Promise<IDBPDatabase<BackupSchema>> | undefined;
 
 function open() {
-  database ??= openDB<BackupSchema>("dailies", 1, {
+  database ??= openDB<BackupSchema>(STORAGE_NAME, 1, {
     upgrade(db) {
       db.createObjectStore("sessions", { keyPath: "id" });
       const chunks = db.createObjectStore("chunks", { autoIncrement: true });
@@ -63,7 +64,7 @@ export async function deleteSession(sessionId: string) {
   await tx.done;
 }
 
-const lockName = (sessionId: string) => `dailies:${sessionId}`;
+const lockName = (sessionId: string) => `${STORAGE_NAME}:${sessionId}`;
 
 /**
  * Marks a session as in use by this tab. The browser drops the lock if the tab

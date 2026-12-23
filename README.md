@@ -1,13 +1,13 @@
-# Dailies
+# Blimp
 
 Record your screen or take a screenshot, share the link, and restyle it afterwards.
 
 Most recorders make you choose: a quick link to a raw video, or a polished video after an export.
-Dailies does both on one link. The screen and camera are saved as separate files, and edits are saved
+Blimp does both on one link. The screen and camera are saved as separate files, and edits are saved
 as a small list of settings that the player draws live. The link never needs an export, so moving
 your face or changing the background updates a link you've already sent.
 
-The name comes from film crews, who review the day's raw footage together each evening.
+The name comes from film sets, where a blimp is the quiet case around a camera.
 
 ## Run it
 
@@ -34,6 +34,7 @@ the full experience.
 - **Save looks** and reuse them on the next video
 - **Recover:** if the tab crashes, the recording is offered back when you return
 - **Comment** at a moment in the video, no account needed
+- **Send a link that looks like something:** chat apps show a picture of the video, with your edits
 
 ## How it works
 
@@ -68,6 +69,8 @@ camera ─ MediaRecorder ─┬─ 5 MB parts ─ signed URL ─ storage ─┘
 - **Uploads can be replayed.** The same recording always splits into the same parts, so a rescue
   simply uploads over the top of the interrupted attempt. See `part-buffer.ts` and `rescue.ts`.
 - **MP4 first, WebM as a fallback.** Safari can then play what Chrome recorded.
+- **A link's picture is dropped the moment you edit.** The browser then draws and uploads a new one.
+  In between there is no picture, which is better than one showing what you just blurred.
 - **No accounts.** A random id in an HTTP-only cookie marks what's yours. Clearing cookies means
   losing the ability to edit, which is the price of recording within seconds of arriving.
 

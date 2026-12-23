@@ -1,8 +1,8 @@
 import { ButtonLink } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
+import { LocalDate } from "@/components/ui/local-date";
 import { Room } from "@/components/ui/room";
 import { imagePath } from "@/lib/api";
-import { formatDate } from "@/lib/format";
 import type { Recording } from "@/lib/recording";
 
 /** What people see when a screenshot is shared with them: one flat picture. */
@@ -38,7 +38,7 @@ export function ScreenshotPage({ recording }: { recording: Recording }) {
           className="rise-in max-h-[calc(100dvh-14rem)] max-w-full rounded-2xl shadow-[0_24px_60px_-24px_rgb(52_28_130/0.35)]"
         />
         <h1 className="display mt-6 text-2xl sm:text-3xl">{title}</h1>
-        <p className="mt-1 text-sm">{formatDate(createdAt)}</p>
+        <LocalDate iso={createdAt} className="mt-1 text-sm" />
       </main>
     </Room>
   );

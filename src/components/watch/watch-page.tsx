@@ -10,11 +10,12 @@ import { Scrubber } from "@/components/player/scrubber";
 import { usePlayback } from "@/components/player/use-playback";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
+import { LocalDate } from "@/components/ui/local-date";
 import { Room } from "@/components/ui/room";
-import { formatDate } from "@/lib/format";
 import type { Comment, Recording } from "@/lib/recording";
 import { Comments } from "./comments";
 import { Title } from "./title";
+import { usePoster } from "./use-poster";
 
 type Props = {
   recording: Recording;
@@ -28,6 +29,7 @@ export function WatchPage({ recording: loaded, initialComments, isOwner, startIn
   const [recording, setRecording] = useState(loaded);
   const editor = useEditor(recording.id, recording.edit);
   const { playback, clips } = usePlayback(recording, editor.edit);
+  usePoster(recording, editor, isOwner);
   const [comments, setComments] = useState(initialComments);
   const [inStudio, setInStudio] = useState(isOwner && startInStudio);
   const setTitle = (title: string) => setRecording((current) => ({ ...current, title }));
@@ -81,7 +83,15 @@ export function WatchPage({ recording: loaded, initialComments, isOwner, startIn
             edit={editor.edit}
             playback={playback}
             clips={clips}
-            scrubber={<Scrubber playback={playback} clips={clips} comments={comments} />}
+            scrubber={
+              <Scrubber
+                recording={recording}
+                edit={editor.edit}
+                playback={playback}
+                clips={clips}
+                comments={comments}
+              />
+            }
           />
           <div className="mt-4 px-2">
             <Title
@@ -90,7 +100,7 @@ export function WatchPage({ recording: loaded, initialComments, isOwner, startIn
               isOwner={isOwner}
               onSaved={setTitle}
             />
-            <p className="mt-1 text-sm">{formatDate(recording.createdAt)}</p>
+            <LocalDate iso={recording.createdAt} className="mt-1 block text-sm" />
           </div>
         </div>
         <Comments

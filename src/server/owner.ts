@@ -1,12 +1,13 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { nanoid } from "nanoid";
+import { STORAGE_NAME } from "@/lib/storage-name";
 
 /**
  * There are no accounts. A random id in an HTTP-only cookie marks which
  * recordings belong to this browser.
  */
-const COOKIE = "dailies_owner";
+const COOKIE = `${STORAGE_NAME}_owner`;
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
 export async function getOwnerId() {

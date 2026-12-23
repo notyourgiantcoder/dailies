@@ -19,6 +19,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Segments } from "@/components/editor/controls";
 import { ScreenshotSetup } from "@/components/screenshot/screenshot-setup";
 import { Choices, type Option } from "@/components/ui/choices";
+import { copyLinkOnStop } from "@/components/ui/copy-link";
 import { Room } from "@/components/ui/room";
 import { sharePath } from "@/lib/api";
 import { type BackdropId, DEFAULT_BACKDROP } from "@/lib/backdrops";
@@ -81,6 +82,14 @@ export function RecorderPage({
   const openStudio = useCallback((id: string) => router.push(`${sharePath(id)}?studio`), [router]);
   const recorder = useRecorder(openStudio);
   const { state, capture, elapsedMs, recordingId } = recorder;
+
+  const [isLinkCopied, setIsLinkCopied] = useState(false);
+  const stop = async () => {
+    // Copied first, because browsers only allow it right after a click.
+    const copying = recordingId ? copyLinkOnStop(recordingId) : false;
+    void recorder.stop();
+    setIsLinkCopied(await copying);
+  };
 
   const canScreen = useCanShareScreen();
   const canFloat = useCanFloat();
@@ -203,7 +212,7 @@ export function RecorderPage({
     readLevel: capture?.readLevel,
     onPause: recorder.pause,
     onResume: recorder.resume,
-    onStop: recorder.stop,
+    onStop: stop,
     onDiscard: recorder.discard,
     onRetry: recorder.retrySave,
     onFloat: canFloat && !floating ? () => openFloating(controlStyle) : undefined,
@@ -216,6 +225,7 @@ export function RecorderPage({
         <div className="relative w-full max-w-[min(64rem,calc((100dvh-15rem)*1.75))] min-w-[min(100%,20rem)]">
           <Screen
             state={state}
+            isLinkCopied={isLinkCopied}
             stream={capture && !capture.sharesWholeScreen ? capture.streams.screen : undefined}
           />
           {cameraStream && (
@@ -245,9 +255,11 @@ export function RecorderPage({
 /** The big panel: the pitch before recording, then a live view of what's captured. */
 function Screen({
   state,
+  isLinkCopied,
   stream,
 }: {
   state: Exclude<RecorderState, { phase: "idle" }>;
+  isLinkCopied: boolean;
   stream: MediaStream | undefined;
 }) {
   const panel =
@@ -279,7 +291,10 @@ function Screen({
     preparing: { title: "Pick what to share", body: "A window or a tab works best." },
     recording: { title: "You're on", body: "Go to what you want to show. Come back here to stop." },
     paused: { title: "Paused", body: "Nothing is being recorded. Press play to carry on." },
-    saving: { title: "That's a take", body: "Most of it is already uploaded. Studio opens next." },
+    saving: {
+      title: "That's a take",
+      body: `${isLinkCopied ? "The link is copied, ready to paste." : "Most of it is already uploaded."} Studio opens next.`,
+    },
     failed: {
       title: "Still safe",
       body: "The upload stopped, but your whole recording is saved on this computer. Check your connection and try again.",

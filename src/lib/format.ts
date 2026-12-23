@@ -9,11 +9,11 @@ export function formatTime(ms: number) {
     : `${minutes}:${seconds}`;
 }
 
-export function formatDate(iso: string) {
+export function formatDate(iso: string, timeZone?: string) {
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
-    timeZone: "UTC",
+    timeZone,
   }).format(new Date(iso));
 }

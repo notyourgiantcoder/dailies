@@ -1,10 +1,11 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { STORAGE_NAME } from "@/lib/storage-name";
 
 export type ControlStyle = "notch" | "bar";
 
-const KEY = "dailies:controls";
+const KEY = `${STORAGE_NAME}:controls`;
 const listeners = new Set<() => void>();
 let chosen: ControlStyle | null = null;
 

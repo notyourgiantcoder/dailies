@@ -106,13 +106,18 @@ export function createBlobStorage(token: string): VideoStorage {
       await put(FOLDER + key, image, { token, access, contentType, allowOverwrite: true });
     },
 
-    async open(key) {
-      const found = await get(FOLDER + key, { token, access, useCache: false });
+    async open(key, range) {
+      const headers = range ? { Range: range } : undefined;
+      const found = await get(FOLDER + key, { token, access, useCache: false, headers });
       if (!found?.stream) return null;
+      const part = found.headers.get("content-range");
       return new Response(found.stream, {
+        status: part ? 206 : 200,
         headers: {
+          "Accept-Ranges": "bytes",
           "Content-Type": found.blob.contentType,
           "Content-Length": String(found.blob.size),
+          ...(part && { "Content-Range": part }),
         },
       });
     },

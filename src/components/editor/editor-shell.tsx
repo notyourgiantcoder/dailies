@@ -395,10 +395,10 @@ export function EditorShell({
 
       {playback && (
         <Timeline
+          recording={recording}
           edit={edit}
           change={change}
           clips={clips}
-          durationMs={durationMs}
           playback={playback}
           selection={selection}
           onSelect={setSelection}

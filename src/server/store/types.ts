@@ -9,7 +9,13 @@ export type StoredRecording = Omit<Recording, "tracks"> & {
 export type RecordingChanges = Partial<
   Pick<
     StoredRecording,
-    "title" | "edit" | "status" | "durationMs" | "cameraOffsetMs" | "sharedVersion"
+    | "title"
+    | "edit"
+    | "status"
+    | "durationMs"
+    | "cameraOffsetMs"
+    | "sharedVersion"
+    | "posterVersion"
   >
 >;
 

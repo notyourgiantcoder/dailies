@@ -17,7 +17,7 @@ export function CrashDemo() {
         {isOpen && (
           <span className="tab-in flex h-10 items-center gap-3 rounded-t-xl bg-panel pr-2 pl-4 text-sm font-medium">
             {step === "recording" && <span className="size-2 animate-pulse rounded-full bg-live" />}
-            Dailies
+            Blimp
             <button
               type="button"
               aria-label="Close the example tab"
@@ -47,7 +47,7 @@ export function CrashDemo() {
           <>
             <p className="display text-3xl">Gone. Or is it?</p>
             <Button variant="solid" onClick={() => setStep("returned")}>
-              Open Dailies again
+              Open Blimp again
             </Button>
           </>
         )}
