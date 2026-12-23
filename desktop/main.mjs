@@ -24,7 +24,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const BASE = new URL(
   process.argv.find((arg) => arg.startsWith("--url="))?.slice(6) ??
     process.env.DAILIES_URL ??
-    (app.isPackaged ? "https://dailies-swart.vercel.app" : "http://localhost:3000"),
+    (app.isPackaged ? "https://getblimp.vercel.app" : "http://localhost:3000"),
 );
 const page = (pathname) => new URL(pathname, BASE).href;
 const isOurs = (url) => {

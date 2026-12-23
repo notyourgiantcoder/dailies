@@ -1,6 +1,6 @@
 /** Where Blimp lives in public: the code, the desktop downloads and the hosted site. */
 export const REPO_URL = "https://github.com/notyourgiantcoder/dailies";
-export const SITE_URL = "https://dailies-swart.vercel.app";
+export const SITE_URL = "https://getblimp.vercel.app";
 
 const latest = `${REPO_URL}/releases/latest/download`;
 

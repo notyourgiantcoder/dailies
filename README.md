@@ -12,7 +12,7 @@ The name comes from film sets, where a blimp is the quiet case around a camera.
 ## Get Blimp
 
 Recording happens in the desktop app, which records any app. Links and editing live at
-https://dailies-swart.vercel.app. Download it for
+https://getblimp.vercel.app. Download it for
 [Windows](https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-Setup.exe) ·
 [Mac, Apple silicon](https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-mac-arm64.dmg) ·
 [Mac, Intel](https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-mac-x64.dmg) ·
@@ -26,7 +26,7 @@ right version, installs it and opens it. Then you sign in and choose your Google
 bucket for the videos. Links run through the hosted site, so they work for anyone.
 
 ```text
-Install and open Blimp, a free screen recorder, on this computer. Don't clone the repo or install Node: just download the ready-made app. Share links run through https://dailies-swart.vercel.app, so they work for anyone. When it opens, I sign in with my browser and choose where my videos are kept: my Google Drive, or an S3-compatible bucket (Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO). If I want a bucket, help me make one and a key that can only reach it.
+Install and open Blimp, a free screen recorder, on this computer. Don't clone the repo or install Node: just download the ready-made app. Share links run through https://getblimp.vercel.app, so they work for anyone. When it opens, I sign in with my browser and choose where my videos are kept: my Google Drive, or an S3-compatible bucket (Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO). If I want a bucket, help me make one and a key that can only reach it.
 
 1. Work out my operating system and processor (Windows, macOS on Apple silicon or Intel, or Linux).
 2. Download the matching file from the latest release of https://github.com/notyourgiantcoder/dailies:
