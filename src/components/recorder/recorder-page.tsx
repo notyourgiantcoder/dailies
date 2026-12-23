@@ -3,12 +3,14 @@
 import {
   Camera,
   CameraOff,
+  Library,
   Mic,
   MicOff,
   Monitor,
   MonitorOff,
   PanelBottom,
   PanelTop,
+  Video,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useSyncExternalStore } from "react";
@@ -81,7 +83,7 @@ export function RecorderPage({ canSave }: { canSave: boolean }) {
       <Room
         actions={
           <ButtonLink href="/library" variant="outline">
-            Library
+            <Library /> Library
           </ButtonLink>
         }
       >
@@ -152,7 +154,7 @@ export function RecorderPage({ canSave }: { canSave: boolean }) {
               disabled={!canSave || (!wantsScreen && !options.camera)}
               onClick={() => recorder.start({ ...options, screen: wantsScreen }, backdrop)}
             >
-              <span className="size-2.5 rounded-full bg-live" /> Start recording
+              <Video /> Start recording
             </Button>
           </div>
           <p
@@ -231,7 +233,11 @@ function Screen({
   if (state.phase === "countdown") {
     return (
       <div className={`${panel} items-center`}>
-        <p aria-live="assertive" className="display text-[clamp(8rem,24vw,18rem)] tabular-nums">
+        <p
+          key={state.secondsLeft}
+          aria-live="assertive"
+          className="focus-in display text-[clamp(8rem,24vw,18rem)] tabular-nums"
+        >
           {state.secondsLeft}
         </p>
       </div>

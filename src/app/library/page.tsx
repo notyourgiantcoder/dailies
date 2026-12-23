@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Video } from "lucide-react";
 import { LibraryList } from "@/components/library/library-list";
 import { ButtonLink } from "@/components/ui/button";
 import { Room } from "@/components/ui/room";
@@ -11,7 +12,7 @@ export default async function Page() {
     <Room
       actions={
         <ButtonLink href="/record" variant="solid">
-          New recording
+          <Video /> New recording
         </ButtonLink>
       }
     >

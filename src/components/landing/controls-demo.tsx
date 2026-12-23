@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelBottom, PanelTop, Pause, Play } from "lucide-react";
+import { AudioLines, PanelBottom, PanelTop, Pause, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ControlStyle } from "@/components/recorder/use-control-style";
 import { IconButton } from "@/components/ui/button";
@@ -36,12 +36,13 @@ export function ControlsDemo() {
         </div>
         <div
           key={style}
-          className={`absolute left-1/2 flex h-11 -translate-x-1/2 items-center gap-2 pr-1 pl-4 ${place}`}
+          className={`absolute left-1/2 flex h-11 -translate-x-1/2 items-center gap-2 pr-1 pl-4 ${place} ${style === "notch" ? "drop-in" : "rise-in"}`}
         >
           <span
             className={`size-2.5 rounded-full ${isPaused ? "bg-soft" : "animate-pulse bg-live"}`}
           />
           <span className="min-w-10 font-semibold tabular-nums">{formatTime(seconds * 1000)}</span>
+          <AudioLines className={`size-5 ${isPaused ? "opacity-40" : "sound"}`} />
           <IconButton
             label={isPaused ? "Resume the example" : "Pause the example"}
             onClick={() => setIsPaused(!isPaused)}

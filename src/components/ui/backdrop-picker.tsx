@@ -17,6 +17,7 @@ export function BackdropPicker({
             key={id}
             type="button"
             role="radio"
+            data-demo={id}
             aria-checked={id === value}
             aria-label={BACKDROPS[id].name}
             title={BACKDROPS[id].name}

@@ -5,7 +5,7 @@ export function LensBackground() {
       <div className="absolute inset-x-0 top-0 h-[84rem] bg-[linear-gradient(to_bottom,transparent_8%,var(--haze)_32%,#c9bbfa_62%,var(--haze)_84%,transparent)]" />
       <svg
         viewBox="-700 -700 1400 1400"
-        className="absolute top-[23rem] left-1/2 w-[86rem] -translate-x-1/2 [mask-image:linear-gradient(black_50%,transparent_66%)] sm:top-[19rem]"
+        className="lens-open absolute top-[23rem] left-1/2 w-[86rem] -translate-x-1/2 [mask-image:linear-gradient(black_50%,transparent_66%)] sm:top-[19rem]"
       >
         <defs>
           <radialGradient id="glass">
@@ -27,6 +27,7 @@ export function LensBackground() {
         ))}
         <circle r="420" fill="url(#glass)" />
         <circle
+          className="lens-turn"
           r="398"
           fill="none"
           stroke="var(--accent)"

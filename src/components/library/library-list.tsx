@@ -21,9 +21,10 @@ export function LibraryList({ initial }: { initial: Recording[] }) {
   }
   return (
     <ul className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-      {recordings.map((recording) => (
+      {recordings.map((recording, index) => (
         <LibraryItem
           key={recording.id}
+          index={index}
           recording={recording}
           onDeleted={() => setRecordings((all) => all.filter(({ id }) => id !== recording.id))}
         />
@@ -32,11 +33,22 @@ export function LibraryList({ initial }: { initial: Recording[] }) {
   );
 }
 
-function LibraryItem({ recording, onDeleted }: { recording: Recording; onDeleted: () => void }) {
+function LibraryItem({
+  recording,
+  index,
+  onDeleted,
+}: {
+  recording: Recording;
+  index: number;
+  onDeleted: () => void;
+}) {
   const { startMs, endMs } = playableRange(recording.edit.trim, recording.durationMs);
   const posterTrack = recording.tracks.screen ? "screen" : "camera";
   return (
-    <li>
+    <li
+      style={{ "--delay": `${Math.min(index, 8) * 70}ms` } as React.CSSProperties}
+      className="focus-in"
+    >
       <Link href={sharePath(recording.id)} className="group block rounded-2xl">
         <div
           style={backdropStyle(recording.edit.backdrop)}

@@ -7,12 +7,15 @@ export function Room({
   actions,
   background = <div className="room fixed inset-0 -z-10" />,
   hideBarOnPhones = false,
+  hasIntro = false,
   children,
 }: {
   background?: ReactNode;
   actions?: ReactNode;
   /** Makes way for the recording notch, which needs the whole width. */
   hideBarOnPhones?: boolean;
+  /** The logo starts in the middle of the screen, then takes its place. */
+  hasIntro?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -22,10 +25,12 @@ export function Room({
         className={`flex items-center justify-between gap-4 px-4 py-4 sm:px-7 ${hideBarOnPhones ? "max-sm:invisible" : ""}`}
       >
         <Link href="/" className="display flex items-center gap-2.5 rounded-sm text-lg">
-          <Mark className="size-8" />
-          Dailies
+          <Mark className={`size-8 ${hasIntro ? "mark-intro" : ""}`} />
+          <span className={hasIntro ? "intro-late" : ""}>Dailies</span>
         </Link>
-        <nav className="flex items-center gap-1.5 sm:gap-2">{actions}</nav>
+        <nav className={`flex items-center gap-1.5 sm:gap-2 ${hasIntro ? "intro-late" : ""}`}>
+          {actions}
+        </nav>
       </header>
       {children}
     </div>

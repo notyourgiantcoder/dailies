@@ -21,6 +21,7 @@ export function Choices<T extends string>({
           key={option.value}
           type="button"
           role="radio"
+          data-demo={option.value}
           aria-checked={option.value === value}
           aria-label={option.label}
           title={option.label}
