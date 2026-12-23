@@ -5,6 +5,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
+import { TRACK_KINDS, IMAGE_KINDS } from "@/lib/recording";
 import { localDataDir } from "../config";
 import type { VideoStorage } from "./types";
 
@@ -12,8 +13,9 @@ const mediaDir = path.join(localDataDir, "media");
 const partsDir = (key: string) => path.join(mediaDir, `${key}.parts`);
 const videoFile = (key: string) => path.join(mediaDir, key);
 
-/** Keys look like "<recording id>/<track>"; anything else could escape the folder. */
-export const isSafeKey = (key: string) => /^[\w-]+\/(screen|camera)$/.test(key);
+/** Keys look like "<recording id>/<kind>"; anything else could escape the folder. */
+const SAFE_KEY = new RegExp(`^[\\w-]+/(${[...TRACK_KINDS, ...IMAGE_KINDS].join("|")})$`);
+export const isSafeKey = (key: string) => SAFE_KEY.test(key);
 
 export const localStorage: VideoStorage = {
   hasRoom: async () => true,
@@ -43,6 +45,13 @@ export const localStorage: VideoStorage = {
   },
 
   playbackUrl: async (key) => `/api/dev-storage/${key}`,
+
+  async saveImage(key, image) {
+    await fs.mkdir(path.dirname(videoFile(key)), { recursive: true });
+    await fs.writeFile(videoFile(key), Buffer.from(image));
+  },
+
+  open: (key) => readVideo(key, null).catch(() => null),
 
   async remove(key) {
     await fs.rm(path.dirname(videoFile(key)), { recursive: true, force: true });

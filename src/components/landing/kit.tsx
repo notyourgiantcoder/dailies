@@ -1,13 +1,16 @@
 import {
   AppWindow,
   AudioLines,
+  Camera,
+  Clapperboard,
+  Download,
   EyeOff,
   Gauge,
-  LayoutTemplate,
+  Image,
   type LucideIcon,
+  PenTool,
   PictureInPicture2,
   Scissors,
-  Sparkles,
   ZoomIn,
 } from "lucide-react";
 
@@ -18,6 +21,41 @@ const KIT: { icon: LucideIcon; name: string; detail: string }[] = [
     detail: "Share only what you mean to, or skip it and film yourself.",
   },
   {
+    icon: Camera,
+    name: "Screenshots too.",
+    detail: "Capture, drop or paste one, then give it the same treatment as a video.",
+  },
+  {
+    icon: Image,
+    name: "Backgrounds with some life.",
+    detail: "Two dozen wallpapers, any colour or gradient, or a picture of your own.",
+  },
+  {
+    icon: Scissors,
+    name: "Cut, trim, speed up.",
+    detail: "Split anywhere and drop the slow bits. Drag an edge to bring them back.",
+  },
+  {
+    icon: ZoomIn,
+    name: "Zoom in on the detail.",
+    detail: "Click the timeline, then drag a frame around what people should look at.",
+  },
+  {
+    icon: Clapperboard,
+    name: "Scenes.",
+    detail: "Fill the frame with your face for a moment, then go back to the screen.",
+  },
+  {
+    icon: PenTool,
+    name: "Point and hide.",
+    detail: "Arrows, shapes, words and highlights, plus blur for what isn't for everyone.",
+  },
+  {
+    icon: Download,
+    name: "MP4 and GIF.",
+    detail: "The link never needs an export, but the file is there when you do.",
+  },
+  {
     icon: AudioLines,
     name: "Your voice, plus the tab's sound.",
     detail: "A small meter moves as you speak, so a muted mic shows up early.",
@@ -26,26 +64,6 @@ const KIT: { icon: LucideIcon; name: string; detail: string }[] = [
     icon: PictureInPicture2,
     name: "Controls that float.",
     detail: "Pause and stop from a small window above your other apps, in Chrome and Edge.",
-  },
-  {
-    icon: LayoutTemplate,
-    name: "Four layouts.",
-    detail: "Bubble, side by side, just the screen or just you. Swap them after recording.",
-  },
-  {
-    icon: ZoomIn,
-    name: "Zoom in on the detail.",
-    detail: "Click the timeline, then click the spot people should look at.",
-  },
-  {
-    icon: Scissors,
-    name: "Trim the awkward ends.",
-    detail: "Drag either handle inwards. Drag it back if you went too far.",
-  },
-  {
-    icon: Sparkles,
-    name: "Nothing to export.",
-    detail: "Edits reach the same link a moment after you make them.",
   },
   {
     icon: Gauge,

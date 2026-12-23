@@ -1,7 +1,7 @@
 import { Monitor, UserRound } from "lucide-react";
-import { BOX, layoutBoxes } from "@/components/player/layout";
 import { type BackdropId, backdropStyle } from "@/lib/backdrops";
-import { DEFAULT_EDIT } from "@/lib/recording";
+import { DEFAULT_EDIT } from "@/lib/edit";
+import { BOX, boxStyles } from "@/render/css";
 import { LiveVideo } from "./live-video";
 
 const RATIOS = { screen: 16 / 9, camera: 16 / 9 };
@@ -19,7 +19,7 @@ export function SetupPreview({
   camera: MediaStream | null;
 }) {
   const layout = hasScreen ? (hasCamera ? "both" : "screen") : "camera";
-  const boxes = layoutBoxes(layout, DEFAULT_EDIT, RATIOS);
+  const boxes = boxStyles(layout, DEFAULT_EDIT, RATIOS);
   return (
     <div
       style={backdropStyle(backdrop)}

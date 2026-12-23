@@ -6,17 +6,22 @@ import { useState } from "react";
 import { AlertDialog } from "radix-ui";
 import { Button, IconButton } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
-import { api, mediaPath, sharePath } from "@/lib/api";
-import { backdropStyle } from "@/lib/backdrops";
+import { backgroundPath, usePicture } from "@/components/player/use-picture";
+import { BackgroundSwatch } from "@/components/ui/background-swatch";
+import { api, imagePath, mediaPath, sharePath } from "@/lib/api";
 import { formatDate, formatTime } from "@/lib/format";
 import type { Recording } from "@/lib/recording";
-import { playableRange } from "@/lib/timeline";
+import { clipsOf, totalLength } from "@/lib/timeline";
+
+const POSTER = "max-h-[80%] max-w-[84%] rounded-md shadow-lg";
 
 export function LibraryList({ initial }: { initial: Recording[] }) {
   const [recordings, setRecordings] = useState(initial);
   if (recordings.length === 0) {
     return (
-      <p className="mt-4 text-lg">Nothing here yet. Recordings you make show up on this page.</p>
+      <p className="mt-4 text-lg">
+        Nothing here yet. Recordings and screenshots you make show up on this page.
+      </p>
     );
   }
   return (
@@ -42,28 +47,44 @@ function LibraryItem({
   index: number;
   onDeleted: () => void;
 }) {
-  const { startMs, endMs } = playableRange(recording.edit.trim, recording.durationMs);
+  const { id, kind, edit, sharedVersion } = recording;
+  const isScreenshot = kind === "screenshot";
+  const clips = clipsOf(edit.clips, recording.durationMs);
   const posterTrack = recording.tracks.screen ? "screen" : "camera";
+  const own = usePicture(backgroundPath(id, edit));
   return (
     <li
       style={{ "--delay": `${Math.min(index, 8) * 70}ms` } as React.CSSProperties}
       className="focus-in"
     >
       <Link href={sharePath(recording.id)} className="group block rounded-2xl">
-        <div
-          style={backdropStyle(recording.edit.backdrop)}
-          className="set relative grid aspect-video place-items-center overflow-hidden rounded-2xl"
-        >
-          <video
-            src={`${mediaPath(recording.id, posterTrack)}#t=${(startMs + 100) / 1000}`}
-            preload="metadata"
-            muted
-            playsInline
-            tabIndex={-1}
-            className="max-h-[80%] max-w-[84%] rounded-md shadow-lg transition-transform duration-300 group-hover:scale-[1.03]"
+        <div className="relative grid aspect-video place-items-center overflow-hidden rounded-2xl">
+          <BackgroundSwatch
+            background={edit.background}
+            picture={own}
+            ratio={16 / 9}
+            className="absolute inset-0"
           />
+          {isScreenshot ? (
+            // eslint-disable-next-line @next/next/no-img-element -- private, so it can't be optimised
+            <img
+              src={sharedVersion ? imagePath(id, "final", sharedVersion) : imagePath(id, "screen")}
+              alt=""
+              loading="lazy"
+              className={`absolute m-auto transition-transform duration-300 group-hover:scale-[1.03] ${sharedVersion ? "size-full object-cover" : `${POSTER} inset-0`}`}
+            />
+          ) : (
+            <video
+              src={`${mediaPath(id, posterTrack)}#t=${(clips[0].startMs + 100) / 1000}`}
+              preload="metadata"
+              muted
+              playsInline
+              tabIndex={-1}
+              className={`relative transition-transform duration-300 group-hover:scale-[1.03] ${POSTER}`}
+            />
+          )}
           <span className="absolute right-2.5 bottom-2.5 rounded-md bg-panel px-1.5 py-0.5 text-sm font-medium tabular-nums">
-            {formatTime(endMs - startMs)}
+            {isScreenshot ? "Screenshot" : formatTime(totalLength(clips))}
           </span>
         </div>
         <h2 className="mt-3 truncate text-lg font-semibold">{recording.title}</h2>
@@ -71,7 +92,7 @@ function LibraryItem({
       <div className="-mr-2 flex items-center justify-between">
         <span className="text-sm">{formatDate(recording.createdAt)}</span>
         <span className="flex">
-          <CopyLinkButton recordingId={recording.id} />
+          {(!isScreenshot || sharedVersion) && <CopyLinkButton recordingId={recording.id} />}
           <DeleteButton recording={recording} onDeleted={onDeleted} />
         </span>
       </div>
@@ -103,8 +124,8 @@ function DeleteButton({ recording, onDeleted }: { recording: Recording; onDelete
             Delete “{recording.title}”?
           </AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-soft">
-            The video and its comments are removed for everyone, and the link stops working. You
-            can&apos;t undo this.
+            {recording.kind === "screenshot" ? "The picture is" : "The video and its comments are"}{" "}
+            removed for everyone, and the link stops working. You can&apos;t undo this.
           </AlertDialog.Description>
           {error && (
             <p role="alert" className="mt-3 font-medium">

@@ -1,13 +1,12 @@
 "use client";
 
 import { MousePointer2, Pause, Play, ZoomIn, ZoomOut } from "lucide-react";
-import { type SyntheticEvent, useRef, useState } from "react";
-import { BOX, GLIDE, layoutBoxes } from "@/components/player/layout";
-import { useCameraDrag } from "@/components/player/use-camera-drag";
-import { LAYOUTS, SHAPES } from "@/components/studio/options";
+import { type PointerEvent, type SyntheticEvent, useRef, useState } from "react";
+import { LAYOUTS, SHAPES } from "@/components/editor/options";
 import { IconButton } from "@/components/ui/button";
 import type { Option } from "@/components/ui/choices";
 import { FoldChoices, useFold } from "@/components/ui/fold";
+import { startDrag } from "@/components/ui/start-drag";
 import {
   BACKDROP_IDS,
   BACKDROPS,
@@ -15,15 +14,16 @@ import {
   backdropStyle,
   DEFAULT_BACKDROP,
 } from "@/lib/backdrops";
-import { DEFAULT_EDIT, type Edit } from "@/lib/recording";
-import { zoomTransform } from "@/lib/timeline";
+import { DEFAULT_EDIT, type Edit } from "@/lib/edit";
+import { clamp } from "@/lib/timeline";
+import { BOX, boxStyles, GLIDE } from "@/render/css";
+import { cameraLimits } from "@/render/geometry";
 import { SampleCamera, SampleScreen } from "./sample-recording";
 import { useAutopilot } from "./use-autopilot";
 
 const RATIOS = { screen: 16 / 9.4, camera: 16 / 9 };
 /** Lands on the violet "Doors open" row. */
-const ZOOM = { scale: 1.9, x: 0.42, y: 0.84 };
-const NO_ZOOM = { scale: 1, x: 0.5, y: 0.5 };
+const ZOOM = "translate(-29.8%, -90%) scale(1.9)";
 
 const BACKDROP_OPTIONS: Option<BackdropId>[] = BACKDROP_IDS.map((id) => ({
   value: id,
@@ -45,17 +45,25 @@ export function StudioDemo() {
     setEdit((current) => ({ ...current, camera: { ...current.camera, ...camera } }));
 
   const isBubble = edit.layout === "both";
-  const { isDragging, onPointerDown } = useCameraDrag(
-    stage,
-    edit.camera,
-    isBubble
-      ? (x, y) => {
-          setCamera({ x, y });
-          setHasDragged(true);
-        }
-      : undefined,
-  );
-  const boxes = layoutBoxes(edit.layout, edit, RATIOS);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragCamera = (event: PointerEvent<HTMLElement>) => {
+    const box = stage.current?.getBoundingClientRect();
+    if (!box || !isBubble) return;
+    const { x, y } = edit.camera;
+    const limits = cameraLimits(edit.camera, box);
+    setIsDragging(true);
+    startDrag(event, {
+      onMove: (dx, dy) => {
+        setCamera({
+          x: clamp(x + dx / box.width, limits.minX, limits.maxX),
+          y: clamp(y + dy / box.height, limits.minY, limits.maxY),
+        });
+        setHasDragged(true);
+      },
+      onEnd: () => setIsDragging(false),
+    });
+  };
+  const boxes = boxStyles(edit.layout, edit, RATIOS);
 
   const setLayout = (layout: Edit["layout"]) => setEdit((current) => ({ ...current, layout }));
   const pick = (choose: () => void) => () => {
@@ -103,7 +111,7 @@ export function StudioDemo() {
       >
         <div style={boxes.screen} className={`${BOX} ${GLIDE}`}>
           <div
-            style={{ transform: zoomTransform(isZoomed ? ZOOM : NO_ZOOM) }}
+            style={{ transform: isZoomed ? ZOOM : "translate(0%, 0%) scale(1)" }}
             className="size-full origin-top-left transition-transform duration-700 ease-[cubic-bezier(0.3,0,0.1,1)]"
           >
             <SampleScreen />
@@ -112,7 +120,7 @@ export function StudioDemo() {
         <div
           style={boxes.camera}
           data-demo="camera-bubble"
-          onPointerDown={onPointerDown}
+          onPointerDown={dragCamera}
           className={`${BOX} ${isDragging ? "" : GLIDE} ${
             isBubble ? "cursor-grab touch-none active:cursor-grabbing" : ""
           }`}

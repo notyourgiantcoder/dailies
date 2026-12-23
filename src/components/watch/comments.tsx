@@ -6,8 +6,9 @@ import { usePlaybackState } from "@/components/player/use-playback";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { formatTime } from "@/lib/format";
+import type { Clip } from "@/lib/edit";
 import type { Comment } from "@/lib/recording";
-import type { Range } from "@/lib/timeline";
+import { toWatched } from "@/lib/timeline";
 
 const NAME_KEY = "dailies:name";
 
@@ -32,13 +33,13 @@ export function Comments({
   comments,
   onAdded,
   playback,
-  range,
+  clips,
 }: {
   recordingId: string;
   comments: Comment[];
   onAdded: (comment: Comment) => void;
   playback: Playback;
-  range: Range;
+  clips: Clip[];
 }) {
   const { timeMs } = usePlaybackState(playback);
 
@@ -61,7 +62,7 @@ export function Comments({
                 <span className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="truncate font-semibold">{comment.author}</span>
                   <span className="tabular-nums underline underline-offset-2">
-                    {formatTime(comment.atMs - range.startMs)}
+                    {formatTime(toWatched(clips, comment.atMs))}
                   </span>
                 </span>
                 <span className="mt-0.5 block break-words whitespace-pre-wrap">{comment.body}</span>
@@ -71,7 +72,7 @@ export function Comments({
         </ol>
       )}
       <CommentForm
-        atLabel={formatTime(timeMs - range.startMs)}
+        atLabel={formatTime(toWatched(clips, timeMs))}
         onSubmit={async (author, body) =>
           onAdded(await api.addComment(recordingId, { author, body, atMs: timeMs }))
         }

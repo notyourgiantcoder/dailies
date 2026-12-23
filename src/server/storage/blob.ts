@@ -3,11 +3,13 @@ import {
   completeMultipartUpload,
   createMultipartUpload,
   del,
+  get,
   head,
   type IssuedSignedToken,
   issueSignedToken,
   list,
   presignUrl,
+  put,
 } from "@vercel/blob";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
 import { MAX_PARTS, PART_SIZE } from "@/lib/recording";
@@ -98,6 +100,21 @@ export function createBlobStorage(token: string): VideoStorage {
         validUntil: Date.now() + 6 * HOUR_MS,
       });
       return presignedUrl;
+    },
+
+    async saveImage(key, image, contentType) {
+      await put(FOLDER + key, image, { token, access, contentType, allowOverwrite: true });
+    },
+
+    async open(key) {
+      const found = await get(FOLDER + key, { token, access, useCache: false });
+      if (!found?.stream) return null;
+      return new Response(found.stream, {
+        headers: {
+          "Content-Type": found.blob.contentType,
+          "Content-Length": String(found.blob.size),
+        },
+      });
     },
 
     remove: (key) => del(FOLDER + key, { token }),

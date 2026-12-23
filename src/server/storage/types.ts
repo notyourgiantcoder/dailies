@@ -1,6 +1,6 @@
 import type { UploadedPart, UploadTarget } from "@/lib/recording";
 
-/** Holds the video files. Browsers send parts straight to it, never through our API. */
+/** Holds videos and pictures. Browsers send video parts straight to it, never through our API. */
 export interface VideoStorage {
   /** False when there isn't space for one more recording. */
   hasRoom(): Promise<boolean>;
@@ -9,5 +9,9 @@ export interface VideoStorage {
   /** Joins the parts. Returns false when nothing was uploaded. */
   finishUpload(key: string, uploadId: string, parts: UploadedPart[]): Promise<boolean>;
   playbackUrl(key: string): Promise<string>;
+  /** Pictures are small enough to pass through us in one piece. */
+  saveImage(key: string, image: ArrayBuffer, mimeType: string): Promise<void>;
+  /** The whole file, for exports and pictures, which need it from our own address. */
+  open(key: string): Promise<Response | null>;
   remove(key: string): Promise<void>;
 }

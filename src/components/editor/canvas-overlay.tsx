@@ -1,0 +1,293 @@
+"use client";
+
+import { nanoid } from "nanoid";
+import { type CSSProperties, type PointerEvent, useMemo, useRef } from "react";
+import { startDrag } from "@/components/ui/start-drag";
+import type { Edit, Mark, MarkType, Zoom } from "@/lib/edit";
+import { clamp, type Range } from "@/lib/timeline";
+import { newCanvas } from "@/render/blur";
+import { cameraLimits, type Rect, type Size } from "@/render/geometry";
+import { placeMark, textBox, upright } from "@/render/marks";
+import type { Frame } from "@/render/scene";
+import { markName } from "./options";
+import { type Select, type Selection, updateItem } from "./selection";
+import type { ChangeEdit } from "./use-editor";
+
+const SMALLEST_DRAG = 6;
+
+const at = ({ x, y, width, height }: Rect): CSSProperties => ({
+  left: x,
+  top: y,
+  width,
+  height,
+});
+
+/** New marks start out looking right for their type. */
+const NEW_MARK: Record<MarkType, Pick<Mark, "color" | "strength" | "isFilled" | "text">> = {
+  arrow: { color: "#ff4d5e", strength: 0.45, isFilled: false, text: "" },
+  box: { color: "#ff4d5e", strength: 0.3, isFilled: false, text: "" },
+  ellipse: { color: "#ff4d5e", strength: 0.3, isFilled: false, text: "" },
+  text: { color: "#6b43e0", strength: 0.5, isFilled: true, text: "Your text" },
+  blur: { color: "#110d1c", strength: 0.5, isFilled: false, text: "" },
+  pixelate: { color: "#110d1c", strength: 0.4, isFilled: false, text: "" },
+  spotlight: { color: "#110d1c", strength: 0.5, isFilled: false, text: "" },
+};
+const TEXT_HEIGHT = 0.07;
+
+type Props = {
+  size: Size;
+  frame: Frame;
+  edit: Edit;
+  change: ChangeEdit;
+  selection: Selection;
+  onSelect: Select;
+  /** The mark being drawn, if any. */
+  tool: MarkType | null;
+  onDrawn: () => void;
+  /** When a new mark shows. Screenshots have no time, so theirs is ignored. */
+  newMarkTime: Range;
+  /** Marks that can be seen right now. */
+  marks: Mark[];
+};
+
+/** Everything you can grab on the canvas. The picture itself is drawn underneath. */
+export function CanvasOverlay(props: Props) {
+  const { size, frame, edit, change, selection, onSelect, tool, onDrawn, newMarkTime } = props;
+  const root = useRef<HTMLDivElement>(null);
+  const zoom =
+    selection?.list === "zooms" ? edit.zooms.find(({ id }) => id === selection.id) : undefined;
+
+  const drawMark = (event: PointerEvent<HTMLElement>) => {
+    if (!tool || event.button !== 0) return;
+    const box = root.current!.getBoundingClientRect();
+    const { picture } = frame;
+    const x = (event.clientX - box.left - picture.x) / picture.width;
+    const y = (event.clientY - box.top - picture.y) / picture.height;
+    const mark: Mark = {
+      id: nanoid(8),
+      type: tool,
+      x: clamp(x, -1, 2),
+      y: clamp(y, -1, 2),
+      width: 0,
+      height: 0,
+      ...NEW_MARK[tool],
+      ...newMarkTime,
+    };
+    const place = (changes: Partial<Mark>) => {
+      change((current) => {
+        const others = current.marks.filter(({ id }) => id !== mark.id);
+        return { ...current, marks: [...others, { ...mark, ...changes }] };
+      });
+      onSelect({ list: "marks", id: mark.id });
+    };
+    if (tool === "text") {
+      // Otherwise this press would take the cursor out of the box that is about to open.
+      event.preventDefault();
+      place({ y: mark.y - TEXT_HEIGHT / 2, width: 0.2, height: TEXT_HEIGHT });
+      return onDrawn();
+    }
+    startDrag(event, {
+      onMove: (dx, dy) => {
+        if (Math.hypot(dx, dy) < SMALLEST_DRAG) return;
+        place({
+          width: clamp(dx / picture.width, -3, 3),
+          height: clamp(dy / picture.height, -3, 3),
+        });
+      },
+      onEnd: onDrawn,
+    });
+  };
+
+  return (
+    <div
+      ref={root}
+      onPointerDown={(event) => {
+        if (tool) drawMark(event);
+        else if (event.target === event.currentTarget) onSelect(null);
+      }}
+      className={`absolute inset-0 overflow-hidden ${tool ? "cursor-crosshair touch-none [&_*]:pointer-events-none" : ""}`}
+    >
+      <CameraHandle size={size} frame={frame} edit={edit} change={change} />
+      {props.marks.map((mark) => (
+        <MarkHandle
+          key={mark.id}
+          mark={mark}
+          picture={frame.picture}
+          isSelected={selection?.id === mark.id}
+          onSelect={() => onSelect({ list: "marks", id: mark.id })}
+          onChange={(changes) => change((c) => updateItem(c, "marks", mark.id, changes))}
+        />
+      ))}
+      {zoom && (
+        <ZoomHandle
+          zoom={zoom}
+          view={frame.view}
+          onChange={(changes) => change((c) => updateItem(c, "zooms", zoom.id, changes))}
+        />
+      )}
+    </div>
+  );
+}
+
+function CameraHandle({
+  size,
+  frame,
+  edit,
+  change,
+}: Pick<Props, "size" | "frame" | "edit" | "change">) {
+  const box = frame.boxes.camera;
+  const { camera } = edit;
+  const isBubble = frame.main === "screen" && box.opacity === 1 && box.width < size.width * 0.5;
+  if (!isBubble || edit.layout !== "both") return null;
+  const limits = cameraLimits(camera, size);
+
+  return (
+    <div
+      data-testid="camera-handle"
+      style={{ ...at(box), borderRadius: box.radius }}
+      onPointerDown={(event) =>
+        startDrag(event, {
+          onMove: (dx, dy) =>
+            change((current) => ({
+              ...current,
+              camera: {
+                ...current.camera,
+                x: clamp(camera.x + dx / size.width, limits.minX, limits.maxX),
+                y: clamp(camera.y + dy / size.height, limits.minY, limits.maxY),
+              },
+            })),
+        })
+      }
+      className="absolute cursor-grab touch-none ring-accent transition-shadow hover:ring-[2.5px] active:cursor-grabbing"
+    />
+  );
+}
+
+const CORNERS = [
+  { x: 0, y: 0, cursor: "cursor-nwse-resize" },
+  { x: 1, y: 0, cursor: "cursor-nesw-resize" },
+  { x: 0, y: 1, cursor: "cursor-nesw-resize" },
+  { x: 1, y: 1, cursor: "cursor-nwse-resize" },
+];
+
+function MarkHandle({
+  mark,
+  picture,
+  isSelected,
+  onSelect,
+  onChange,
+}: {
+  mark: Mark;
+  picture: Rect;
+  isSelected: boolean;
+  onSelect: () => void;
+  onChange: (changes: Partial<Mark>) => void;
+}) {
+  const ruler = useMemo(() => newCanvas({ width: 1, height: 1 }).ctx, []);
+  const { type } = mark;
+  const placed = type === "text" ? textBox(ruler, mark, picture).box : placeMark(mark, picture);
+  const box = upright(placed);
+  const corners =
+    type === "text" ? CORNERS.slice(3) : type === "arrow" ? [CORNERS[0], CORNERS[3]] : CORNERS;
+
+  const move = (event: PointerEvent<HTMLElement>) => {
+    onSelect();
+    startDrag(event, {
+      onMove: (dx, dy) =>
+        onChange({
+          x: clamp(mark.x + dx / picture.width, -1, 2),
+          y: clamp(mark.y + dy / picture.height, -1, 2),
+        }),
+    });
+  };
+
+  const resize = (event: PointerEvent<HTMLElement>, corner: (typeof CORNERS)[number]) =>
+    startDrag(event, {
+      onMove: (dx, dy) => {
+        if (type === "text") {
+          const scale = Math.max(0.15, (box.height + dy) / box.height);
+          return onChange({ height: clamp(mark.height * scale, 0.01, 1) });
+        }
+        const [x, y] = [dx / picture.width, dy / picture.height];
+        onChange({
+          ...(corner.x === 0
+            ? { x: mark.x + x, width: mark.width - x }
+            : { width: mark.width + x }),
+          ...(corner.y === 0
+            ? { y: mark.y + y, height: mark.height - y }
+            : { height: mark.height + y }),
+        });
+      },
+    });
+
+  return (
+    <>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={`${markName(type)}${mark.type === "text" ? `: ${mark.text}` : ""}`}
+        aria-pressed={isSelected}
+        style={{ ...at(box), padding: 8, margin: -8, boxSizing: "content-box" }}
+        onPointerDown={move}
+        onKeyDown={(event) => event.key === "Enter" && onSelect()}
+        className="group absolute cursor-move touch-none"
+      >
+        <span
+          className={`block size-full rounded-sm outline-offset-4 outline-accent group-hover:outline-2 ${
+            isSelected && type !== "arrow" ? "outline-2 outline-solid" : ""
+          }`}
+        />
+      </div>
+      {isSelected &&
+        corners.map((corner) => (
+          <span
+            key={`${corner.x}${corner.y}`}
+            style={{
+              left: placed.x + placed.width * corner.x,
+              top: placed.y + placed.height * corner.y,
+            }}
+            onPointerDown={(event) => resize(event, corner)}
+            className={`absolute size-3.5 -translate-1/2 touch-none rounded-full border-2 border-accent bg-white shadow-sm ${corner.cursor}`}
+          />
+        ))}
+    </>
+  );
+}
+
+/** Frames what the zoom will show, on top of the whole picture. */
+function ZoomHandle({
+  zoom,
+  view,
+  onChange,
+}: {
+  zoom: Zoom;
+  view: Rect;
+  onChange: (changes: Partial<Zoom>) => void;
+}) {
+  const half = 0.5 / zoom.scale;
+  const x = clamp(zoom.x, half, 1 - half);
+  const y = clamp(zoom.y, half, 1 - half);
+  return (
+    <div style={at(view)} className="absolute overflow-hidden rounded-sm">
+      <div
+        data-testid="zoom-handle"
+        style={{
+          left: `${(x - half) * 100}%`,
+          top: `${(y - half) * 100}%`,
+          width: `${half * 200}%`,
+          height: `${half * 200}%`,
+        }}
+        onPointerDown={(event) =>
+          startDrag(event, {
+            onMove: (dx, dy) =>
+              onChange({
+                x: clamp(x + dx / view.width, half, 1 - half),
+                y: clamp(y + dy / view.height, half, 1 - half),
+              }),
+          })
+        }
+        className="absolute cursor-grab touch-none rounded-lg border-[2.5px] border-accent shadow-[0_0_0_200rem_rgb(17_13_28/0.45)] active:cursor-grabbing"
+      />
+    </div>
+  );
+}

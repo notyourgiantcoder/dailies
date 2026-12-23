@@ -18,12 +18,19 @@ export function startDrag(event: PointerEvent<HTMLElement>, { onMove, onEnd }: D
 
   const move = (next: globalThis.PointerEvent) =>
     onMove(next.clientX - clientX, next.clientY - clientY);
+  // Selected text nearby would make the browser start its own drag and cancel ours.
+  const prevent = (native: Event) => native.preventDefault();
   const end = () => {
+    document.removeEventListener("dragstart", prevent);
+    document.removeEventListener("selectstart", prevent);
     element.removeEventListener("pointermove", move);
     element.removeEventListener("pointerup", end);
     element.removeEventListener("pointercancel", end);
     onEnd?.();
   };
+  getSelection()?.removeAllRanges();
+  document.addEventListener("dragstart", prevent);
+  document.addEventListener("selectstart", prevent);
   element.addEventListener("pointermove", move);
   element.addEventListener("pointerup", end);
   element.addEventListener("pointercancel", end);

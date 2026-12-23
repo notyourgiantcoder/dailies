@@ -4,6 +4,11 @@ import { canSaveRecordings } from "@/server/config";
 
 export const metadata: Metadata = { title: "Record" };
 
-export default function Page() {
-  return <RecorderPage canSave={canSaveRecordings} />;
+type Props = { searchParams: Promise<{ screenshot?: string }> };
+
+export default async function Page({ searchParams }: Props) {
+  const { screenshot } = await searchParams;
+  return (
+    <RecorderPage canSave={canSaveRecordings} startWithScreenshot={screenshot !== undefined} />
+  );
 }

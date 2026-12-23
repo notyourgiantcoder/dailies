@@ -1,0 +1,32 @@
+@layer components {
+  .field {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 0.7rem;
+    background: var(--panel);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9375rem;
+  }
+  select.field {
+    appearance: none;
+    cursor: pointer;
+    padding-right: 2.25rem;
+    background: var(--panel)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235b5669' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")
+      no-repeat right 0.75rem center;
+  }
+  .field::placeholder {
+    color: var(--soft);
+  }
+
+  /* A quiet scrollbar, for systems that always show one. */
+  .scroll-slim {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+
+  /* The parts of a video that were cut, still there to be brought back. */
+  .cut-away {
+    background: repeating-linear-gradient(-45deg, var(--hover) 0 6px, transparent 6px 12px);
+  }
+}

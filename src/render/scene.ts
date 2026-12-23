@@ -1,0 +1,274 @@
+import { type Crop, type Edit, FULL_CROP, type Layout } from "@/lib/edit";
+import {
+  clamp,
+  isShowing,
+  layoutAt,
+  NO_ZOOM,
+  opacityAt,
+  zoomAt,
+  type ZoomFrame,
+} from "@/lib/timeline";
+import { createBackgroundCache, type Picture } from "./background";
+import {
+  below,
+  type Box,
+  type Boxes,
+  coverCrop,
+  layoutBoxes,
+  longSide,
+  mixBoxes,
+  pictureRect,
+  type Rect,
+  type Size,
+} from "./geometry";
+import { changesPicture, drawMark, drawPictureMarks } from "./marks";
+import type { Ctx } from "./wallpapers";
+
+export type Sources = { screen?: Picture; camera?: Picture; background?: Picture };
+
+/** One moment, fully worked out: what goes where, before anything is drawn. */
+export type Frame = {
+  stage: Size;
+  /** Null for a screenshot, where every mark always shows. */
+  timeMs: number | null;
+  boxes: Boxes;
+  zoom: ZoomFrame;
+  /** The video that fills the frame. Zooms and marks belong to it. */
+  main: "screen" | "camera";
+  /** The part of the frame that shows the main video. */
+  view: Rect;
+  crops: { screen: Crop; camera: Crop };
+  /** Where the whole main picture lies. Marks are placed against this. */
+  picture: Rect;
+};
+
+const ratioOf = ({ width, height }: Size) => width / height;
+
+export type Ratio = { screen?: number; camera?: number };
+export const ratiosOf = ({ screen, camera }: Sources): Ratio => ({
+  screen: screen && ratioOf(screen),
+  camera: camera && ratioOf(camera),
+});
+
+export function planFrame(
+  edit: Edit,
+  stage: Size,
+  raw: Ratio,
+  timeMs: number | null,
+  { ignoreZoom = false } = {},
+): Frame {
+  const only: Layout | null = !raw.screen ? "camera" : !raw.camera ? "screen" : null;
+  const screenRatio = raw.screen ?? 16 / 9;
+  const cameraRatio = raw.camera ?? 16 / 9;
+  const cropRatio = edit.crop.width / edit.crop.height;
+  const ratios = {
+    screen: screenRatio * (raw.screen ? cropRatio : 1),
+    camera: cameraRatio * (raw.screen ? 1 : cropRatio),
+  };
+
+  const { from, to, progress } = only
+    ? { from: only, to: only, progress: 1 }
+    : layoutAt(edit.scenes, edit.layout, timeMs ?? 0);
+  const end = layoutBoxes(to, edit, ratios, stage);
+  const boxes =
+    progress < 1 ? mixBoxes(layoutBoxes(from, edit, ratios, stage), end, progress) : end;
+
+  const zoom = timeMs === null || ignoreZoom ? NO_ZOOM : zoomAt(edit.zooms, timeMs);
+  if (to === "both" && edit.camera.shrinksOnZoom) {
+    boxes.camera = shrink(boxes.camera, 1 - 0.32 * clamp(zoom.scale - 1, 0, 1), edit.camera);
+  }
+  return finishFrame({
+    edit,
+    stage,
+    raw,
+    timeMs,
+    boxes,
+    zoom,
+    main: to === "camera" ? "camera" : "screen",
+  });
+}
+
+/** Works out the parts that follow from the boxes. Also used while boxes glide in the editor. */
+export function finishFrame({
+  edit,
+  stage,
+  raw,
+  timeMs,
+  boxes,
+  zoom,
+  main,
+}: Pick<Frame, "stage" | "timeMs" | "boxes" | "zoom" | "main"> & {
+  edit: Edit;
+  raw: Ratio;
+}): Frame {
+  const view = main === "screen" ? below(boxes.screen, boxes.bar) : boxes.camera;
+  const cameraCrop = raw.screen
+    ? coverCrop(raw.camera ?? 16 / 9, ratioOf(boxes.camera))
+    : edit.crop;
+  const crops = { screen: raw.screen ? edit.crop : FULL_CROP, camera: cameraCrop };
+  return {
+    stage,
+    timeMs,
+    boxes,
+    zoom,
+    main,
+    view,
+    crops,
+    picture: pictureRect(view, crops[main], zoom),
+  };
+}
+
+const shrink = (box: Box, by: number, { x, y }: { x: number; y: number }): Box => ({
+  ...box,
+  // Shrinks towards the edge it is nearest, so it doesn't drift inwards.
+  x: box.x + box.width * (1 - by) * x,
+  y: box.y + box.height * (1 - by) * y,
+  width: box.width * by,
+  height: box.height * by,
+  radius: box.radius * by,
+});
+
+/**
+ * Draws moments of a recording or screenshot. The player, both editors and
+ * exports all use this, so what you see is always what you get.
+ */
+export function createSceneRenderer() {
+  const backgroundFor = createBackgroundCache();
+
+  /** `isSolid` skips fades, so a mark can be seen while it is being edited. */
+  return function draw(
+    ctx: Ctx,
+    edit: Edit,
+    sources: Sources,
+    frame: Frame,
+    { isSolid = false } = {},
+  ) {
+    const { stage, boxes, main, view, picture, timeMs } = frame;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(
+      backgroundFor(edit.background, stage, edit.backgroundBlur, sources.background),
+      0,
+      0,
+    );
+
+    // Marks made for the screen would hide the wrong things on a face.
+    const isOnTarget = main === "screen" || !sources.screen;
+    const showing = edit.marks.filter((mark) => timeMs === null || isShowing(mark, timeMs));
+    const pictureMarks = isOnTarget ? showing.filter((mark) => changesPicture(mark.type)) : [];
+
+    const drawScreen = () => {
+      if (!sources.screen || boxes.screen.opacity <= 0) return;
+      const box = boxes.screen;
+      framed(ctx, box, edit.frame.shadow, stage, () => {
+        if (boxes.bar > 0) drawWindowBar(ctx, box, boxes.bar, edit.frame);
+        const area = below(box, boxes.bar);
+        const zoom = main === "screen" ? frame.zoom : NO_ZOOM;
+        drawPicture(ctx, sources.screen!, pictureRect(area, frame.crops.screen, zoom), area);
+        if (main === "screen") drawPictureMarks(ctx, pictureMarks, picture, view);
+      });
+      drawBorder(ctx, box, edit, stage);
+    };
+    const drawCamera = () => {
+      if (!sources.camera || boxes.camera.opacity <= 0) return;
+      const box = boxes.camera;
+      const isMain = main === "camera";
+      framed(ctx, box, isMain ? edit.frame.shadow : edit.camera.shadow, stage, () => {
+        const rect = pictureRect(box, frame.crops.camera, isMain ? frame.zoom : NO_ZOOM);
+        drawPicture(ctx, sources.camera!, rect, box, edit.camera.isMirrored);
+        if (isMain) drawPictureMarks(ctx, pictureMarks, picture, view);
+      });
+      if (isMain) drawBorder(ctx, box, edit, stage);
+    };
+
+    drawScreen();
+    drawCamera();
+    for (const mark of showing) {
+      drawMark(ctx, mark, picture, timeMs === null || isSolid ? 1 : opacityAt(mark, timeMs));
+    }
+  };
+}
+
+/** Casts a shadow, then draws inside a rounded box. */
+function framed(ctx: Ctx, box: Box, shadow: number, stage: Size, paint: () => void) {
+  const unit = longSide(stage);
+  ctx.save();
+  ctx.globalAlpha = clamp(box.opacity, 0, 1);
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.width, box.height, box.radius);
+  if (shadow > 0) {
+    ctx.save();
+    ctx.shadowColor = `rgb(10 4 30 / ${0.5 * shadow})`;
+    ctx.shadowBlur = 0.045 * shadow * unit;
+    ctx.shadowOffsetY = 0.012 * shadow * unit;
+    ctx.fillStyle = "#000";
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.clip();
+  paint();
+  ctx.restore();
+}
+
+function drawPicture(ctx: Ctx, { image }: Picture, rect: Rect, area: Rect, isMirrored = false) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(area.x, area.y, area.width, area.height);
+  ctx.clip();
+  if (isMirrored) {
+    ctx.translate(area.x * 2 + area.width, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(image, rect.x, rect.y, rect.width, rect.height);
+  ctx.restore();
+}
+
+function drawBorder(ctx: Ctx, box: Box, { frame: { border } }: Edit, stage: Size) {
+  const width = border.width * longSide(stage);
+  if (width <= 0 || border.opacity <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = border.opacity * box.opacity;
+  ctx.strokeStyle = border.color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.roundRect(
+    box.x - width / 2,
+    box.y - width / 2,
+    box.width + width,
+    box.height + width,
+    box.radius + width / 2,
+  );
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawWindowBar(ctx: Ctx, box: Rect, height: number, frame: Edit["frame"]) {
+  ctx.fillStyle = "#f3f0fa";
+  ctx.fillRect(box.x, box.y, box.width, height + 1);
+  const middle = box.y + height / 2;
+  ctx.fillStyle = "#cfc6e6";
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.arc(box.x + height * (0.72 + i * 0.52), middle, height * 0.155, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (frame.window !== "browser") return;
+
+  const width = Math.min(box.width * 0.5, box.width - height * 5);
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.roundRect(
+    box.x + (box.width - width) / 2,
+    middle - height * 0.31,
+    width,
+    height * 0.62,
+    height * 0.2,
+  );
+  ctx.fill();
+  if (!frame.address) return;
+  ctx.fillStyle = "#5b5669";
+  ctx.font = `500 ${height * 0.38}px "Instrument Sans Variable", system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(frame.address, box.x + box.width / 2, middle + height * 0.02, width - height * 0.6);
+  ctx.textAlign = "start";
+}

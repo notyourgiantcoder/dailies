@@ -1,89 +1,181 @@
-import type { Edit, Zoom } from "./recording";
+import type { Clip, Layout, Scene, Span, Zoom } from "./edit";
 
-/** Pure time and zoom maths, shared by the player and Studio. */
+/**
+ * Pure time maths, shared by the player, the editor and exports.
+ *
+ * "Source" time is a moment in the original recording. "Watched" time is where
+ * that moment lands once cuts and speed changes are applied. Everything is
+ * saved in source time.
+ */
 
-export const MIN_ZOOM_MS = 1000;
-export const MIN_TRIMMED_MS = 1000;
+export const MIN_SPAN_MS = 500;
 const ZOOM_RAMP_MS = 700;
+const SCENE_RAMP_MS = 500;
 
 export type Range = { startMs: number; endMs: number };
 export type ZoomFrame = { scale: number; x: number; y: number };
+export const NO_ZOOM: ZoomFrame = { scale: 1, x: 0.5, y: 0.5 };
 
 export const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
 
-/** The part of the video that plays, kept inside the video's real length. */
-export function playableRange(trim: Edit["trim"], durationMs: number): Range {
-  const endMs = clamp(trim.endMs ?? durationMs, 0, durationMs);
-  return { startMs: clamp(trim.startMs, 0, endMs), endMs };
+/** Starts and lands gently. */
+export const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+
+/* Clips */
+
+/** The kept parts, inside the video's real length. Never empty. */
+export function clipsOf(clips: Clip[], durationMs: number): Clip[] {
+  const kept = clips
+    .map((clip) => ({ ...clip, endMs: Math.min(clip.endMs, durationMs) }))
+    .filter((clip) => clip.endMs > clip.startMs)
+    .sort((a, b) => a.startMs - b.startMs);
+  return kept.length > 0 ? kept : [{ id: "all", startMs: 0, endMs: durationMs, speed: 1 }];
 }
 
-/** Moves one trim handle without letting it cross the other. */
-export function moveTrim(
-  range: Range,
-  edge: "start" | "end",
-  ms: number,
-  durationMs: number,
-): Range {
-  const gap = Math.min(MIN_TRIMMED_MS, durationMs);
-  return edge === "start"
-    ? { ...range, startMs: clamp(ms, 0, range.endMs - gap) }
-    : { ...range, endMs: clamp(ms, range.startMs + gap, durationMs) };
+const watchedLength = (clip: Clip) => (clip.endMs - clip.startMs) / clip.speed;
+export const totalLength = (clips: Clip[]) =>
+  clips.reduce((sum, clip) => sum + watchedLength(clip), 0);
+
+/** Where a source moment lands when watching. Moments that were cut land on the cut. */
+export function toWatched(clips: Clip[], sourceMs: number) {
+  let watched = 0;
+  for (const clip of clips) {
+    if (sourceMs <= clip.startMs) break;
+    if (sourceMs < clip.endMs) return watched + (sourceMs - clip.startMs) / clip.speed;
+    watched += watchedLength(clip);
+  }
+  return watched;
 }
 
-const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
-
-/** How far the video is zoomed at a moment, easing in and out of each zoom. */
-export function zoomAt(zooms: Zoom[], ms: number): ZoomFrame {
-  const zoom = zooms.find((z) => ms >= z.startMs && ms < z.endMs);
-  if (!zoom) return { scale: 1, x: 0.5, y: 0.5 };
-
-  const ramp = Math.min(ZOOM_RAMP_MS, (zoom.endMs - zoom.startMs) / 2);
-  const distanceFromEdge = Math.min(ms - zoom.startMs, zoom.endMs - ms);
-  const progress = ease(clamp(distanceFromEdge / ramp, 0, 1));
-  return { scale: 1 + (zoom.scale - 1) * progress, x: zoom.x, y: zoom.y };
+export function toSource(clips: Clip[], watchedMs: number) {
+  let left = Math.max(0, watchedMs);
+  for (const clip of clips) {
+    const length = watchedLength(clip);
+    if (left < length) return clip.startMs + left * clip.speed;
+    left -= length;
+  }
+  return clips[clips.length - 1].endMs;
 }
 
-/** Centres the focal point, stopping where the video's edge would show. */
-export function zoomTransform({ scale, x, y }: ZoomFrame) {
-  const shift = (focus: number) => clamp(0.5 - focus * scale, 1 - scale, 0) * 100;
-  return `translate(${shift(x).toFixed(3)}%, ${shift(y).toFixed(3)}%) scale(${scale.toFixed(4)})`;
+/** The clip playing at a source moment, or the next one if that moment was cut. */
+export const clipFrom = (clips: Clip[], sourceMs: number) =>
+  clips.find((clip) => sourceMs < clip.endMs);
+
+/** The closest moment that wasn't cut. */
+export function nearestKept(clips: Clip[], sourceMs: number) {
+  const inside = clips.map((clip) => clamp(sourceMs, clip.startMs, clip.endMs));
+  return inside.reduce((best, ms) =>
+    Math.abs(ms - sourceMs) < Math.abs(best - sourceMs) ? ms : best,
+  );
 }
 
-/** The empty stretch of timeline around a moment, ignoring one zoom if asked. */
-export function gapAround(zooms: Zoom[], ms: number, durationMs: number, ignoreId?: string): Range {
+export function splitClip(clips: Clip[], sourceMs: number, newId: string): Clip[] {
+  return clips.flatMap((clip) => {
+    const isInside = sourceMs - clip.startMs >= MIN_SPAN_MS && clip.endMs - sourceMs >= MIN_SPAN_MS;
+    if (!isInside) return [clip];
+    return [
+      { ...clip, endMs: sourceMs },
+      { ...clip, id: newId, startMs: sourceMs },
+    ];
+  });
+}
+
+/* Spans: zooms, scenes, marks and clips all sit on the timeline the same way. */
+
+/** The empty stretch around a moment. Empty itself when the moment is taken. */
+export function gapAround(spans: Span[], ms: number, durationMs: number, ignoreId?: string): Range {
   let startMs = 0;
   let endMs = durationMs;
-  for (const zoom of zooms) {
-    if (zoom.id === ignoreId) continue;
-    if (zoom.endMs <= ms) startMs = Math.max(startMs, zoom.endMs);
-    else if (zoom.startMs >= ms) endMs = Math.min(endMs, zoom.startMs);
+  for (const span of spans) {
+    if (span.id === ignoreId) continue;
+    if (span.endMs <= ms) startMs = Math.max(startMs, span.endMs);
+    else if (span.startMs >= ms) endMs = Math.min(endMs, span.startMs);
     else return { startMs: ms, endMs: ms };
   }
   return { startMs, endMs };
 }
 
-/** Moves or resizes a zoom while keeping it clear of its neighbours. */
-export function adjustZoom(
-  zooms: Zoom[],
-  id: string,
-  part: "start" | "end" | "body",
-  deltaMs: number,
-  durationMs: number,
-): Zoom[] {
-  const zoom = zooms.find((z) => z.id === id);
-  if (!zoom) return zooms;
+/** Room for a new span centred on a moment, or null if it won't fit. */
+export function placeSpan(spans: Span[], atMs: number, lengthMs: number, durationMs: number) {
+  const gap = gapAround(spans, atMs, durationMs);
+  const length = Math.min(lengthMs, gap.endMs - gap.startMs);
+  if (length < Math.min(MIN_SPAN_MS, durationMs)) return null;
+  const startMs = clamp(atMs - length / 2, gap.startMs, gap.endMs - length);
+  return { startMs, endMs: startMs + length };
+}
 
-  const gap = gapAround(zooms, (zoom.startMs + zoom.endMs) / 2, durationMs, id);
-  const length = zoom.endMs - zoom.startMs;
-  let { startMs, endMs } = zoom;
+export type SpanPart = "start" | "end" | "body";
+
+/** Moves or resizes one span inside the space it has. */
+export function adjustSpan<T extends Span>(
+  span: T,
+  part: SpanPart,
+  deltaMs: number,
+  room: Range,
+): T {
+  const length = span.endMs - span.startMs;
+  const shortest = Math.min(MIN_SPAN_MS, length);
+  let { startMs, endMs } = span;
   if (part === "body") {
-    startMs = clamp(startMs + deltaMs, gap.startMs, gap.endMs - length);
+    startMs = clamp(startMs + deltaMs, room.startMs, room.endMs - length);
     endMs = startMs + length;
   } else if (part === "start") {
-    startMs = clamp(startMs + deltaMs, gap.startMs, endMs - MIN_ZOOM_MS);
+    startMs = clamp(startMs + deltaMs, room.startMs, endMs - shortest);
   } else {
-    endMs = clamp(endMs + deltaMs, startMs + MIN_ZOOM_MS, gap.endMs);
+    endMs = clamp(endMs + deltaMs, startMs + shortest, room.endMs);
   }
-  return zooms.map((z) => (z.id === id ? { ...z, startMs, endMs } : z));
+  return { ...span, startMs, endMs };
 }
+
+/** Stacks overlapping spans into as few rows as possible. */
+export function stackSpans<T extends Span>(spans: T[]): T[][] {
+  const rows: T[][] = [];
+  for (const span of [...spans].sort((a, b) => a.startMs - b.startMs)) {
+    const row = rows.find((candidate) => candidate[candidate.length - 1].endMs <= span.startMs);
+    if (row) row.push(span);
+    else rows.push([span]);
+  }
+  return rows;
+}
+
+/* What the picture is doing at a moment */
+
+/** 0 at the edges of a span and 1 in the middle, easing between. */
+function strengthAt(span: Span, ms: number, rampMs: number) {
+  const ramp = Math.min(rampMs, (span.endMs - span.startMs) / 2);
+  return ease(clamp(Math.min(ms - span.startMs, span.endMs - ms) / ramp, 0, 1));
+}
+
+const covers = (span: Span, ms: number) => ms >= span.startMs && ms < span.endMs;
+
+export function zoomAt(zooms: Zoom[], ms: number): ZoomFrame {
+  const zoom = zooms.find((span) => covers(span, ms));
+  if (!zoom) return NO_ZOOM;
+  const scale = 1 + (zoom.scale - 1) * strengthAt(zoom, ms, ZOOM_RAMP_MS);
+  return { scale, x: zoom.x, y: zoom.y };
+}
+
+/** Which layout is showing, and how far along the change to the next one is. */
+export function layoutAt(scenes: Scene[], usual: Layout, ms: number) {
+  const scene = scenes.find((span) => covers(span, ms));
+  if (scene) {
+    const before = scenes.find((other) => Math.abs(other.endMs - scene.startMs) < 1);
+    const ramp = Math.min(SCENE_RAMP_MS, scene.endMs - scene.startMs);
+    // Nothing comes before the first frame, so there is nothing to change from.
+    const progress = scene.startMs === 0 ? 1 : ease(clamp((ms - scene.startMs) / ramp, 0, 1));
+    return { from: before?.layout ?? usual, to: scene.layout, progress };
+  }
+  const last = scenes.find((span) => ms >= span.endMs && ms < span.endMs + SCENE_RAMP_MS);
+  if (last)
+    return { from: last.layout, to: usual, progress: ease((ms - last.endMs) / SCENE_RAMP_MS) };
+  return { from: usual, to: usual, progress: 1 };
+}
+
+/** Fades a mark in and out, except at the very start, where there's nothing to fade from. */
+export function opacityAt(span: Span, ms: number, fadeMs = 200) {
+  if (!covers(span, ms)) return 0;
+  return span.startMs === 0 && ms < fadeMs ? 1 : strengthAt(span, ms, fadeMs);
+}
+
+export const isShowing = covers;

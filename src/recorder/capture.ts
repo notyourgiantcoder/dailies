@@ -38,7 +38,7 @@ type DisplayOptions = DisplayMediaStreamOptions & {
 export const canShareScreen = () =>
   typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia);
 
-function openScreen() {
+export function openScreen({ withSound = true } = {}) {
   const options: DisplayOptions = {
     video: {
       displaySurface: "window",
@@ -46,10 +46,10 @@ function openScreen() {
       height: { max: 1440 },
       frameRate: { ideal: 30, max: 30 },
     },
-    audio: true,
+    audio: withSound,
     selfBrowserSurface: "exclude",
     surfaceSwitching: "include",
-    systemAudio: "include",
+    systemAudio: withSound ? "include" : "exclude",
   };
   return navigator.mediaDevices.getDisplayMedia(options).catch((error: DOMException) => {
     throw error.name === "NotAllowedError"

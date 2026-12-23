@@ -1,115 +1,197 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mediaPath } from "@/lib/api";
-import type { Edit, Recording } from "@/lib/recording";
-import { zoomAt, zoomTransform } from "@/lib/timeline";
-import { BOX, GLIDE, layoutBoxes } from "./layout";
+import type { Edit } from "@/lib/edit";
+import type { Recording } from "@/lib/recording";
+import type { Picture } from "@/render/background";
+import { type Boxes, mixBoxes, type Size, stageRatio } from "@/render/geometry";
+import {
+  createSceneRenderer,
+  finishFrame,
+  type Frame,
+  planFrame,
+  type Ratio,
+  ratiosOf,
+  type Sources,
+} from "@/render/scene";
 import type { Playback } from "./playback";
-import { useCameraDrag } from "./use-camera-drag";
+import { backgroundPath, usePicture } from "./use-picture";
+import { useSize } from "./use-size";
 
+const MAX_PIXELS_WIDE = 2560;
+const GLIDE_MS = 450;
+const GLIDE_STEP = 0.28;
+
+/** Fills its parent, which should have the stage's shape. `children` get what's needed to sit on top. */
 type StageProps = {
   recording: Recording;
   edit: Edit;
-  playback: Playback;
-  /** Lets the camera be dragged. */
-  onMoveCamera?: (x: number, y: number) => void;
-  /** Set while a zoom is selected: clicking the video picks where it zooms. */
-  onPickFocus?: (x: number, y: number) => void;
+  /** Missing for a screenshot. */
+  playback?: Playback;
+  isEditing?: boolean;
+  /** Shows the whole picture while someone picks where to zoom. */
+  ignoreZoom?: boolean;
+  onRatio: (ratio: Ratio) => void;
+  children?: (size: Size) => ReactNode;
+  still?: Picture;
 };
 
-/** Draws the recording with its edits applied. Used for watching and for editing. */
-export function Stage({ recording, edit, playback, onMoveCamera, onPickFocus }: StageProps) {
+/** Draws a recording with its edits applied. Used for watching and for editing. */
+export function Stage({
+  recording,
+  edit,
+  playback,
+  isEditing = false,
+  ignoreZoom,
+  onRatio,
+  children,
+  still,
+}: StageProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const screen = useRef<HTMLVideoElement>(null);
+  const camera = useRef<HTMLVideoElement>(null);
+  const size = useSize(root);
+  const [render] = useState(createSceneRenderer);
+  const background = usePicture(backgroundPath(recording.id, edit));
   const hasScreen = Boolean(recording.tracks.screen);
   const hasCamera = Boolean(recording.tracks.camera);
-  const layout = !hasScreen ? "camera" : !hasCamera ? "screen" : edit.layout;
 
-  const stageRef = useRef<HTMLDivElement>(null);
-  const screenRef = useRef<HTMLVideoElement>(null);
-  const cameraRef = useRef<HTMLVideoElement>(null);
-  const [ratios, setRatios] = useState({ screen: 16 / 9, camera: 16 / 9 });
+  // Everything a redraw needs, so drawing never waits for React.
+  const drawn = useRef<{ boxes: Boxes | null; stage: Size | null; glideUntil: number }>({
+    boxes: null,
+    stage: null,
+    glideUntil: 0,
+  });
+  const draw = useMemo(() => {
+    return (timeMs: number | null) => {
+      const ctx = canvas.current?.getContext("2d");
+      if (!ctx) return;
+      const stage = { width: ctx.canvas.width, height: ctx.canvas.height };
+      const last = drawn.current;
+      const isSameSize = last.stage?.width === stage.width && last.stage.height === stage.height;
+      if (!isSameSize) last.boxes = null;
+      // Mid-jump there is no picture for a moment. Keeping the last one avoids a flash.
+      if (isSameSize && [screen.current, camera.current].some(isBetweenPictures)) return;
+      const sources: Sources = {
+        screen: still ?? pictureOf(screen.current),
+        camera: pictureOf(camera.current),
+        background,
+      };
+      const raw = expectedRatios(sources, hasScreen, hasCamera);
+      let frame: Frame = planFrame(edit, stage, raw, timeMs, { ignoreZoom });
+      if (last.boxes && performance.now() < last.glideUntil) {
+        const boxes = mixBoxes(last.boxes, frame.boxes, GLIDE_STEP);
+        frame = finishFrame({ ...frame, edit, raw, boxes });
+      }
+      last.boxes = frame.boxes;
+      last.stage = stage;
+      const isSolid = isEditing && !playback?.getState().isPlaying;
+      render(ctx, edit, sources, frame, { isSolid });
+    };
+  }, [edit, ignoreZoom, background, still, hasScreen, hasCamera, render, isEditing, playback]);
 
   useEffect(() => {
-    const main = screenRef.current ?? cameraRef.current;
+    if (!playback) return;
+    const main = screen.current ?? camera.current;
     if (!main) return;
-    return playback.attach(main, screenRef.current ? cameraRef.current : null);
+    return playback.attach(main, screen.current ? camera.current : null);
   }, [playback]);
 
-  // Written straight to the element: re-rendering React 60 times a second would stutter.
-  useEffect(
-    () =>
-      playback.onFrame((timeMs) => {
-        const zoomed = layout === "camera" ? cameraRef.current : screenRef.current;
-        const other = layout === "camera" ? screenRef.current : cameraRef.current;
-        if (zoomed) zoomed.style.transform = zoomTransform(zoomAt(edit.zooms, timeMs));
-        if (other) other.style.transform = "";
-      }),
-    [playback, edit.zooms, layout],
-  );
+  useEffect(() => playback?.onFrame(draw), [playback, draw]);
 
-  const canDrag = Boolean(onMoveCamera) && layout === "both";
-  const { isDragging, onPointerDown } = useCameraDrag(
-    stageRef,
-    edit.camera,
-    canDrag ? onMoveCamera : undefined,
-  );
+  // After a change, boxes glide to their new places instead of jumping.
+  const lastEdit = useRef(edit);
+  useLayoutEffect(() => {
+    if (lastEdit.current !== edit) drawn.current.glideUntil = performance.now() + GLIDE_MS;
+    lastEdit.current = edit;
+    let request = 0;
+    const tick = () => {
+      draw(playback ? playback.getState().timeMs : null);
+      if (performance.now() < drawn.current.glideUntil) request = requestAnimationFrame(tick);
+    };
+    request = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(request);
+  }, [draw, edit, playback, size]);
 
-  const readRatio = (kind: "screen" | "camera", video: HTMLVideoElement) => {
-    if (!video.videoWidth) return;
-    setRatios((current) => ({ ...current, [kind]: video.videoWidth / video.videoHeight }));
-  };
+  // Words drawn before their font arrives would keep the wrong one.
+  useEffect(() => {
+    void document.fonts
+      .load('650 20px "Instrument Sans Variable"')
+      .then(() => draw(playback ? playback.getState().timeMs : null));
+  }, [draw, playback]);
 
-  const boxes = layoutBoxes(layout, edit, ratios);
-  const video = "size-full origin-top-left object-cover";
+  const density = size ? Math.min(devicePixelRatio, MAX_PIXELS_WIDE / size.width) : 1;
+  const reportRatio = () =>
+    onRatio({
+      screen: hasScreen ? ratioOf(screen.current) : undefined,
+      camera: hasCamera ? ratioOf(camera.current) : undefined,
+    });
+  // Kept out of sight rather than hidden, because browsers stop decoding hidden videos.
+  const video = "pointer-events-none absolute top-0 left-0 size-px opacity-0";
 
   return (
-    <div
-      ref={stageRef}
-      className="relative aspect-video w-full overflow-hidden [container-type:size]"
-    >
-      {hasScreen && (
-        <div
-          style={boxes.screen}
-          className={`${BOX} ${GLIDE} ${onPickFocus ? "cursor-crosshair" : ""}`}
-          onClick={(event) => {
-            if (!onPickFocus) return playback.toggle();
-            const box = event.currentTarget.getBoundingClientRect();
-            onPickFocus(
-              (event.clientX - box.left) / box.width,
-              (event.clientY - box.top) / box.height,
-            );
-          }}
-        >
-          <video
-            ref={screenRef}
-            src={mediaPath(recording.id, "screen")}
-            className={video}
-            preload="auto"
-            playsInline
-            onLoadedMetadata={(event) => readRatio("screen", event.currentTarget)}
-          />
-        </div>
+    <div ref={root} className="absolute inset-0">
+      {playback && hasScreen && (
+        <video
+          ref={screen}
+          src={mediaPath(recording.id, "screen")}
+          className={video}
+          preload="auto"
+          playsInline
+          onLoadedMetadata={reportRatio}
+        />
       )}
-      {hasCamera && (
-        <div
-          style={boxes.camera}
-          onPointerDown={onPointerDown}
-          onClick={canDrag ? undefined : playback.toggle}
-          className={`${BOX} ${isDragging ? "" : GLIDE} ${
-            canDrag ? "cursor-grab touch-none ring-ink hover:ring-2 active:cursor-grabbing" : ""
-          }`}
-        >
-          <video
-            ref={cameraRef}
-            src={mediaPath(recording.id, "camera")}
-            className={video}
-            preload="auto"
-            playsInline
-            muted={hasScreen}
-            onLoadedMetadata={(event) => readRatio("camera", event.currentTarget)}
-          />
-        </div>
+      {playback && hasCamera && (
+        <video
+          ref={camera}
+          src={mediaPath(recording.id, "camera")}
+          className={video}
+          preload="auto"
+          playsInline
+          muted={hasScreen}
+          onLoadedMetadata={reportRatio}
+        />
       )}
+      {size && (
+        <canvas
+          ref={canvas}
+          width={Math.round(size.width * density)}
+          height={Math.round(size.height * density)}
+          role="img"
+          aria-label={recording.title}
+          onClick={playback?.toggle}
+          className="absolute inset-0 size-full"
+        />
+      )}
+      {size && children?.(size)}
     </div>
   );
+}
+
+const isBetweenPictures = (video: HTMLVideoElement | null) =>
+  Boolean(video?.videoWidth) && video!.readyState < 2;
+
+function pictureOf(video: HTMLVideoElement | null): Picture | undefined {
+  if (!video || video.readyState < 2 || !video.videoWidth) return undefined;
+  return { image: video, width: video.videoWidth, height: video.videoHeight };
+}
+
+const ratioOf = (video: HTMLVideoElement | null) =>
+  video?.videoWidth ? video.videoWidth / video.videoHeight : 16 / 9;
+
+/** Assumes a usual shape until a video loads, so the layout doesn't flip about. */
+function expectedRatios(sources: Sources, hasScreen: boolean, hasCamera: boolean): Ratio {
+  const known = ratiosOf(sources);
+  return {
+    screen: hasScreen ? (known.screen ?? 16 / 9) : undefined,
+    camera: hasCamera ? (known.camera ?? 16 / 9) : undefined,
+  };
+}
+
+/** The shape the stage should have for this edit. */
+export function shapeOf(edit: Edit, ratio: Ratio) {
+  const picture = (ratio.screen ?? ratio.camera ?? 16 / 9) * (edit.crop.width / edit.crop.height);
+  return stageRatio(edit, picture);
 }

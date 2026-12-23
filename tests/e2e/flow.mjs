@@ -1,6 +1,7 @@
 // Records, edits and shares a video in real Chrome with fake devices.
 // Usage: npm run build && npm start, then: npm run test:e2e
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
@@ -18,7 +19,9 @@ const browser = await chromium.launch({
   ],
 });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-await context.grantPermissions(["camera", "microphone"], { origin: BASE });
+await context.grantPermissions(["camera", "microphone", "clipboard-read", "clipboard-write"], {
+  origin: BASE,
+});
 const page = await context.newPage();
 const problems = [];
 page.on("pageerror", (error) => problems.push(error.message));
@@ -87,7 +90,7 @@ await page.getByText("Uploaded to the same link").waitFor();
 await pick("Notch or bar");
 await page.getByRole("radio", { name: "Show the bar" }).click();
 step("runs the landing page demos");
-await page.getByRole("link", { name: "See how it works" }).click();
+await page.getByRole("link", { name: "How it works" }).first().click();
 await page.getByRole("tab", { name: "Send", selected: true }).waitFor({ timeout: 12_000 });
 await page.getByRole("tab", { name: "Watch" }).click();
 await page.getByText("Get an answer.").waitFor();
@@ -147,38 +150,95 @@ step("leaves out paused time and private fields");
 
 await page.waitForTimeout(1200);
 await shot("4-studio");
-await page.getByRole("radio", { name: "Cobalt" }).click();
+const edited = async () => {
+  await page.getByText("Saved", { exact: true }).waitFor({ timeout: 5000 });
+  await page.waitForTimeout(1200);
+  return (await read()).edit;
+};
+const drag = async (from, to) => {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.mouse.up();
+};
+const middle = ({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 });
+
+await page.getByRole("radio", { name: "Violet silk" }).click();
+await page.getByRole("tab", { name: "Camera" }).click();
 await page.getByRole("radio", { name: "Rounded square" }).click();
-const videos = page.locator("video");
-const camera = await videos.nth(1).boundingBox();
-await page.mouse.move(camera.x + camera.width / 2, camera.y + camera.height / 2);
-await page.mouse.down();
-await page.mouse.move(400, 420, { steps: 8 });
-await page.mouse.up();
-await page.getByText("Click here to zoom in").waitFor();
-const lane = await page.locator(".cursor-copy").boundingBox();
-await page.mouse.click(lane.x + lane.width * 0.5, lane.y + lane.height / 2);
+await drag(middle(await page.getByTestId("camera-handle").boundingBox()), { x: 330, y: 420 });
+await page.getByText("Click to zoom in at that moment").waitFor();
+const clipAt = page.getByRole("button", { name: /^Clip at/ });
+const lane = await clipAt.first().boundingBox();
+await page.mouse.click(lane.x + lane.width * 0.5, lane.y + 54);
 await page.getByRole("heading", { name: "Zoom" }).waitFor();
-const screen = await videos.nth(0).boundingBox();
-await page.mouse.click(screen.x + screen.width * 0.75, screen.y + screen.height * 0.4);
-await page.getByText("Your link is up to date").waitFor({ timeout: 5000 });
-await page.waitForTimeout(800);
+const zoomFrame = middle(await page.getByTestId("zoom-handle").boundingBox());
+await drag(zoomFrame, { x: zoomFrame.x + 60, y: zoomFrame.y - 40 });
+let edit = await edited();
 await shot("5-edited");
-const { edit } = await read();
-assert.equal(edit.backdrop, "cobalt");
+assert.deepEqual(edit.background, { type: "wallpaper", id: "silk-iris" });
 assert.equal(edit.camera.shape, "rounded");
 assert.ok(edit.camera.x < 0.45, `camera x was ${edit.camera.x}`);
 assert.equal(edit.zooms.length, 1);
-step("saves backdrop, camera and zoom edits to the live link");
+assert.ok(edit.zooms[0].x > 0.5 && edit.zooms[0].y < 0.5);
+step("saves background, camera and zoom edits to the live link");
 
-const trim = await page.getByRole("slider", { name: "Trim start" }).boundingBox();
-await page.mouse.move(trim.x + 6, trim.y + 20);
-await page.mouse.down();
-await page.mouse.move(trim.x + lane.width * 0.2, trim.y + 20, { steps: 5 });
-await page.mouse.up();
-await page.waitForTimeout(1200);
-assert.ok((await read()).edit.trim.startMs > 500);
-step("trims");
+await page.keyboard.press("Escape");
+const trimStart = middle(await page.getByRole("slider", { name: "Clip start" }).boundingBox());
+await drag(trimStart, { x: trimStart.x + lane.width * 0.2, y: trimStart.y });
+await page.mouse.click(lane.x + lane.width * 0.6, lane.y - 16);
+await page.keyboard.press("s");
+await clipAt.nth(1).click();
+await page.getByRole("radio", { name: "2×", exact: true }).click();
+edit = await edited();
+assert.ok(edit.clips[0].startMs > 500);
+assert.deepEqual(
+  edit.clips.map(({ speed }) => speed),
+  [1, 2],
+);
+await page.keyboard.press("Escape");
+await page.getByRole("button", { name: "Undo" }).click();
+assert.equal((await edited()).clips[1].speed, 1);
+await page.getByRole("button", { name: "Redo" }).click();
+step("trims, splits, speeds up and undoes");
+
+await page.getByRole("button", { name: "Back to the start" }).click();
+await page.waitForTimeout(400);
+const tools2 = page.getByRole("toolbar", { name: "Draw on the picture" });
+const canvasBox = await page.locator("canvas[role=img]").boundingBox();
+const at = (x, y) => ({
+  x: canvasBox.x + canvasBox.width * x,
+  y: canvasBox.y + canvasBox.height * y,
+});
+const drawMark = async (name, from, to) => {
+  await tools2.getByRole("button", { name, exact: true }).click();
+  await drag(from, to);
+  await page.waitForTimeout(150);
+};
+await drawMark("Blur", at(0.4, 0.4), at(0.6, 0.5));
+await drawMark("Arrow", at(0.7, 0.2), at(0.6, 0.35));
+await tools2.getByRole("button", { name: "Text", exact: true }).click();
+await page.mouse.click(at(0.62, 0.18).x, at(0.62, 0.18).y);
+await page.keyboard.type("Look here");
+edit = await edited();
+await shot("5b-marks");
+assert.deepEqual(
+  edit.marks.map(({ type }) => type),
+  ["blur", "arrow", "text"],
+);
+assert.equal(edit.marks[2].text, "Look here");
+assert.ok(edit.marks[0].width > 0.15, `blur was ${edit.marks[0].width} wide`);
+step("draws on the video");
+
+await page.getByRole("button", { name: "Export" }).click();
+await page.getByRole("radio", { name: "720p" }).click();
+const download = page.waitForEvent("download", { timeout: 120_000 });
+await page.getByRole("button", { name: "Export MP4" }).click();
+const file = await readFile(await (await download).path());
+assert.equal(file.subarray(4, 8).toString(), "ftyp", "the export should be an MP4");
+assert.ok(file.length > 50_000, `the export was only ${file.length} bytes`);
+await page.getByRole("button", { name: "Close" }).click();
+step(`exports an MP4 (${Math.round(file.length / 1024)} KB)`);
 
 const viewer = await (
   await browser.newContext({ viewport: { width: 1440, height: 900 } })
@@ -193,7 +253,7 @@ const drift = await viewer.evaluate((offset) => {
   const [main, face] = document.querySelectorAll("video");
   return { at: main.currentTime, drift: main.currentTime - offset / 1000 - face.currentTime };
 }, saved.cameraOffsetMs);
-assert.ok(drift.at > 1.5, `stuck at ${drift.at}`);
+assert.ok(drift.at > saved.durationMs / 5000 + 1, `stuck at ${drift.at}`);
 assert.ok(Math.abs(drift.drift) < 0.12, `camera drifted ${drift.drift}s`);
 step(
   `plays for viewers with the camera ${Math.round(Math.abs(drift.drift) * 1000)} ms from the screen`,
@@ -227,6 +287,31 @@ await again.waitForTimeout(800);
 assert.ok(await again.evaluate(() => document.querySelector("video").readyState >= 2));
 step("rescues a recording after the tab is closed");
 
+// A screenshot: capture, hide something, share, then look at it as someone else.
+await again.goto(`${BASE}/record?screenshot`);
+await again.getByRole("button", { name: "Take a screenshot" }).click();
+await again.waitForURL(/\/v\//, { timeout: 15_000 });
+await again.getByRole("toolbar", { name: "Draw on the picture" }).waitFor();
+await again.waitForTimeout(600);
+const shotId = new URL(again.url()).pathname.split("/").pop();
+const media = (kind) => `${BASE}/api/recordings/${shotId}/media/${kind}?direct`;
+await viewer.goto(`${BASE}/v/${shotId}`);
+await viewer.getByText("Not shared yet").waitFor();
+await again.getByRole("button", { name: "Pixelate" }).click();
+const still = await again.locator("canvas[role=img]").boundingBox();
+await again.mouse.move(still.x + still.width * 0.3, still.y + still.height * 0.3);
+await again.mouse.down();
+await again.mouse.move(still.x + still.width * 0.6, still.y + still.height * 0.5, { steps: 6 });
+await again.mouse.up();
+if (SHOTS) await again.screenshot({ path: `${SHOTS}/7b-screenshot.png` });
+await again.getByRole("button", { name: "Share link" }).click();
+await again.getByRole("button", { name: "Link copied" }).waitFor({ timeout: 10_000 });
+await viewer.reload();
+await viewer.getByRole("img", { name: /^Screenshot from/ }).waitFor();
+assert.equal((await viewer.request.get(media("final"))).status(), 200);
+assert.equal((await viewer.request.get(media("screen"))).status(), 403);
+step("shares a screenshot without giving away the original");
+
 await again.goto(`${BASE}/library`);
 await again.waitForTimeout(1200);
 if (SHOTS) await again.screenshot({ path: `${SHOTS}/8-library.png` });
@@ -237,7 +322,7 @@ await again
 await again.getByRole("alertdialog").waitFor();
 await again.getByRole("button", { name: "Delete", exact: true }).click();
 await again.getByRole("alertdialog").waitFor({ state: "detached" });
-assert.equal(await again.getByRole("listitem").count(), 1);
+assert.equal(await again.getByRole("listitem").count(), 2);
 step("lists and deletes recordings");
 
 await browser.close();

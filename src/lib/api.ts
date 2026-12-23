@@ -1,5 +1,14 @@
 import type { BackdropId } from "./backdrops";
-import type { Comment, Edit, Recording, TrackKind, UploadedParts, UploadTarget } from "./recording";
+import type { Edit } from "./edit";
+import type {
+  Comment,
+  ImageKind,
+  MediaKind,
+  Recording,
+  TrackKind,
+  UploadedParts,
+  UploadTarget,
+} from "./recording";
 
 /** Typed calls from the browser to our own API. */
 
@@ -13,10 +22,12 @@ export class ApiError extends Error {
 }
 
 async function send(method: string, path: string, body?: unknown) {
-  const response = await fetch(`/api/recordings${path}`, {
+  const isImage = body instanceof Blob;
+  const response = await fetch(`/api${path}`, {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers:
+      body === undefined ? undefined : { "Content-Type": isImage ? body.type : "application/json" },
+    body: body === undefined || isImage ? body : JSON.stringify(body),
   });
   if (!response.ok) {
     const failure = await response.json().catch(() => null);
@@ -29,28 +40,38 @@ export const api = {
   createRecording: async (input: {
     tracks: Partial<Record<TrackKind, string>>;
     backdrop: BackdropId;
-  }): Promise<Recording> => (await send("POST", "", input)).json(),
+  }): Promise<Recording> => (await send("POST", "/recordings", input)).json(),
 
-  getRecording: async (id: string): Promise<Recording> => (await send("GET", `/${id}`)).json(),
+  getRecording: async (id: string): Promise<Recording> =>
+    (await send("GET", `/recordings/${id}`)).json(),
 
   signPart: async (id: string, track: TrackKind, partNumber: number): Promise<UploadTarget> =>
-    (await send("POST", `/${id}/parts`, { track, partNumber })).json(),
+    (await send("POST", `/recordings/${id}/parts`, { track, partNumber })).json(),
 
   completeRecording: async (
     id: string,
     input: { durationMs: number; cameraOffsetMs: number; parts: UploadedParts },
-  ): Promise<Recording> => (await send("POST", `/${id}/complete`, input)).json(),
+  ): Promise<Recording> => (await send("POST", `/recordings/${id}/complete`, input)).json(),
 
   updateRecording: (id: string, changes: { title?: string; edit?: Edit }) =>
-    send("PATCH", `/${id}`, changes),
+    send("PATCH", `/recordings/${id}`, changes),
 
-  deleteRecording: (id: string) => send("DELETE", `/${id}`),
+  deleteRecording: (id: string) => send("DELETE", `/recordings/${id}`),
 
   addComment: async (
     id: string,
     input: { author: string; body: string; atMs: number },
-  ): Promise<Comment> => (await send("POST", `/${id}/comments`, input)).json(),
+  ): Promise<Comment> => (await send("POST", `/recordings/${id}/comments`, input)).json(),
+
+  createScreenshot: async (image: Blob): Promise<Recording> =>
+    (await send("POST", "/screenshots", image)).json(),
+
+  saveImage: async (id: string, kind: ImageKind, image: Blob): Promise<{ version: string }> =>
+    (await send("PUT", `/recordings/${id}/images/${kind}`, image)).json(),
 };
 
-export const mediaPath = (id: string, track: TrackKind) => `/api/recordings/${id}/media/${track}`;
+export const mediaPath = (id: string, kind: MediaKind) => `/api/recordings/${id}/media/${kind}`;
+/** Pictures change address with every version, so browsers can keep them for good. */
+export const imagePath = (id: string, kind: MediaKind, version = "original") =>
+  `${mediaPath(id, kind)}?direct&v=${version}`;
 export const sharePath = (id: string) => `/v/${id}`;

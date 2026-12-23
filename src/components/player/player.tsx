@@ -1,12 +1,15 @@
 "use client";
 
 import { Maximize, Pause, Play, Volume2, VolumeX } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/button";
-import { backdropStyle, type BackdropId } from "@/lib/backdrops";
+import type { Clip, Edit } from "@/lib/edit";
 import { formatTime } from "@/lib/format";
-import type { Range } from "@/lib/timeline";
+import type { Recording } from "@/lib/recording";
+import { totalLength, toWatched } from "@/lib/timeline";
+import type { Ratio } from "@/render/scene";
 import type { Playback } from "./playback";
+import { shapeOf, Stage } from "./stage";
 import { usePlaybackState } from "./use-playback";
 
 const RATES = [1, 1.25, 1.5, 2, 0.75];
@@ -14,18 +17,20 @@ const SKIP_MS = 5000;
 
 /** The stage plus its controls, keyboard shortcuts and full screen. */
 export function Player({
+  recording,
+  edit,
   playback,
-  range,
-  backdrop,
-  stage,
-  timeline,
+  clips,
+  scrubber,
 }: {
+  recording: Recording;
+  edit: Edit;
   playback: Playback;
-  range: Range;
-  backdrop: BackdropId;
-  stage: ReactNode;
-  timeline: ReactNode;
+  clips: Clip[];
+  scrubber: ReactNode;
 }) {
+  const [ratio, setRatio] = useState<Ratio>({});
+  const shape = shapeOf(edit, ratio);
   const container = useRef<HTMLDivElement>(null);
   const { isPlaying, isMuted, rate, timeMs } = usePlaybackState(playback);
 
@@ -61,21 +66,22 @@ export function Player({
       onKeyDown={onKeyDown}
       aria-label="Video player"
       role="group"
-      className="player mat group/player overflow-hidden text-ink focus-visible:outline-none [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center [&:fullscreen]:rounded-none"
+      style={{ "--shape": shape } as React.CSSProperties}
+      className="player mat group/player mx-auto w-full max-w-[max(22rem,calc((100dvh-19rem)*var(--shape)))] overflow-hidden text-ink focus-visible:outline-none [&:fullscreen]:flex [&:fullscreen]:max-w-none [&:fullscreen]:flex-col [&:fullscreen]:justify-center [&:fullscreen]:rounded-none"
     >
       <div
-        style={backdropStyle(backdrop)}
-        className="set relative mx-auto w-full group-[:fullscreen]/player:max-w-[calc((100dvh-7rem)*16/9)]"
+        style={{ aspectRatio: shape }}
+        className="relative mx-auto w-full max-w-[calc((100dvh-7rem)*var(--shape))] overflow-hidden"
       >
-        {stage}
+        <Stage recording={recording} edit={edit} playback={playback} onRatio={setRatio} />
       </div>
-      <div className="mx-auto w-full p-3 group-[:fullscreen]/player:max-w-[calc((100dvh-7rem)*16/9)]">
-        {timeline}
+      <div className="mx-auto w-full max-w-[max(22rem,calc((100dvh-7rem)*var(--shape)))] p-3">
+        {scrubber}
         <div className="mt-1 flex items-center gap-1">
           <IconButton
             label={isPlaying ? "Pause" : "Play"}
             onClick={playback.toggle}
-            className="bg-accent text-on-accent hover:bg-accent-strong"
+            className="bg-accent text-on-accent hover:!bg-accent-strong"
           >
             {isPlaying ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
           </IconButton>
@@ -83,7 +89,7 @@ export function Player({
             {isMuted ? <VolumeX /> : <Volume2 />}
           </IconButton>
           <span className="px-2 text-sm font-medium tabular-nums">
-            {formatTime(timeMs - range.startMs)} / {formatTime(range.endMs - range.startMs)}
+            {formatTime(toWatched(clips, timeMs))} / {formatTime(totalLength(clips))}
           </span>
           <span className="flex-1" />
           <button

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { ScreenshotEditor } from "@/components/screenshot/screenshot-editor";
+import { ScreenshotPage } from "@/components/screenshot/screenshot-page";
 import { WaitingPage } from "@/components/watch/waiting-page";
 import { WatchPage } from "@/components/watch/watch-page";
 import { getRecording, listComments } from "@/server/recordings";
@@ -25,6 +27,14 @@ export default async function Page({ params, searchParams }: Props) {
 
   const { recording, isOwner } = found;
   if (recording.status !== "ready") return <WaitingPage />;
+  if (recording.kind === "screenshot") {
+    // Nothing to watch, so its owner goes back to editing.
+    return isOwner ? (
+      <ScreenshotEditor recording={recording} />
+    ) : (
+      <ScreenshotPage recording={recording} />
+    );
+  }
   return (
     <WatchPage
       recording={recording}

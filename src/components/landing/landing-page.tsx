@@ -1,4 +1,4 @@
-import { ArrowDown, ChevronDown, Library, Video } from "lucide-react";
+import { Camera, ChevronDown, Library, Video } from "lucide-react";
 import { RescueNotice } from "@/components/recorder/rescue-notice";
 import { ButtonLink } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
@@ -23,12 +23,12 @@ const QUESTIONS = [
   {
     question: "Does editing change the original?",
     answer:
-      "Never. Edits are saved as settings beside the video, so you can undo a trim or move the camera back whenever you like.",
+      "Never. Edits are saved as settings beside the video, so you can undo a cut or move the camera back whenever you like.",
   },
   {
     question: "Which browsers can record?",
     answer:
-      "Chrome and Edge on a Mac or Windows computer work best. Phones can record the camera, but they don't let websites record the screen.",
+      "Chrome and Edge on a Mac or Windows computer work best. Phones can record the camera and edit screenshots, but they don't let websites record the screen.",
   },
   {
     question: "Who can see my video?",
@@ -38,7 +38,7 @@ const QUESTIONS = [
   {
     question: "What can't it do yet?",
     answer:
-      "Recordings stop at 10 minutes, there are no captions or file downloads, and you place zooms yourself because a website can't see your clicks in other apps.",
+      "Recordings stop at 10 minutes and there are no captions. You place zooms yourself, because a website can't see your clicks in other apps.",
   },
 ];
 
@@ -90,8 +90,12 @@ export function LandingPage() {
               className="focus-in mt-8 flex flex-wrap items-center justify-center gap-3"
             >
               <StartButton />
-              <ButtonLink href="#how" variant="outline" className="h-12 px-6 text-base">
-                See how it works <ArrowDown />
+              <ButtonLink
+                href="/record?screenshot"
+                variant="outline"
+                className="h-12 px-6 text-base"
+              >
+                <Camera /> Take a screenshot
               </ButtonLink>
             </div>
             <p style={delay(1400)} className="focus-in mt-4 text-sm text-soft">
