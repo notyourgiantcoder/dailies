@@ -3,7 +3,7 @@ import type { BackdropId } from "@/lib/backdrops";
 import { MAX_DURATION_MS, type TrackKind } from "@/lib/recording";
 import { type BackupSession, deleteSession, holdSession, saveChunk, saveSession } from "./backup";
 import type { Capture } from "./capture";
-import { TrackUploader } from "./track-uploader";
+import { finishUploads, TrackUploader } from "./track-uploader";
 
 const CHUNK_MS = 1000;
 /**
@@ -11,7 +11,7 @@ const CHUNK_MS = 1000;
  * four seconds apart. Closer keyframes mean a crash loses less.
  */
 const KEYFRAME_MS = 1000;
-const BITS_PER_SECOND: Record<TrackKind, number> = { screen: 5_000_000, camera: 1_500_000 };
+const BITS_PER_SECOND: Record<TrackKind, number> = { screen: 3_000_000, camera: 1_000_000 };
 
 // Newer options that TypeScript's DOM types don't include yet.
 type RecorderOptions = MediaRecorderOptions & { videoKeyFrameIntervalDuration?: number };
@@ -157,8 +157,8 @@ export class RecordingSession {
   /** Finishes the upload. On failure the backup stays, ready for `rescueSession`. */
   async save() {
     try {
-      await Promise.all(this.tracks.map(({ uploader }) => uploader.finish()));
       await api.completeRecording(this.id, {
+        parts: await finishUploads(this.tracks.map(({ uploader }) => uploader)),
         durationMs: this.backup.durationMs,
         cameraOffsetMs: this.backup.cameraOffsetMs,
       });

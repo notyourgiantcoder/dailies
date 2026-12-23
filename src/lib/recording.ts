@@ -7,10 +7,10 @@ export const TRACK_KINDS = ["screen", "camera"] as const;
 export const trackKindSchema = z.enum(TRACK_KINDS);
 export type TrackKind = z.infer<typeof trackKindSchema>;
 
-/** Every part except the last must be exactly this big (an R2 and S3 rule). */
+/** Every part except the last must be exactly this big (a multipart upload rule). */
 export const PART_SIZE = 5 * 1024 * 1024;
-export const MAX_PARTS = 400;
-export const MAX_DURATION_MS = 60 * 60 * 1000;
+export const MAX_PARTS = 100;
+export const MAX_DURATION_MS = 10 * 60 * 1000;
 
 const unit = z.number().min(0).max(1);
 const milliseconds = z.number().min(0).max(MAX_DURATION_MS);
@@ -80,6 +80,11 @@ export type Recording = {
   createdAt: string;
 };
 
+/** Where the browser should send one part. */
+export type UploadTarget =
+  | { kind: "url"; url: string }
+  | { kind: "vercel-blob"; pathname: string; key: string; uploadId: string; token: string };
+
 export type Comment = {
   id: string;
   author: string;
@@ -106,7 +111,19 @@ export const signPartSchema = z.object({
   partNumber: z.number().int().min(1).max(MAX_PARTS),
 });
 
+const uploadedPartSchema = z.object({
+  partNumber: signPartSchema.shape.partNumber,
+  /** Storage's receipt for the part. */
+  etag: z.string().max(200),
+});
+export type UploadedPart = z.infer<typeof uploadedPartSchema>;
+
+const uploadedParts = z.array(uploadedPartSchema).max(MAX_PARTS).optional();
+const uploadedPartsSchema = z.object({ screen: uploadedParts, camera: uploadedParts });
+export type UploadedParts = z.infer<typeof uploadedPartsSchema>;
+
 export const completeSchema = z.object({
+  parts: uploadedPartsSchema,
   durationMs: milliseconds,
   cameraOffsetMs: z.number().min(-10_000).max(10_000),
 });

@@ -32,7 +32,7 @@ const QUESTIONS = [
   {
     question: "What can't it do yet?",
     answer:
-      "There are no captions or file downloads, and you place zooms yourself because a website can't see your clicks in other apps.",
+      "Recordings stop at 10 minutes, there are no captions or file downloads, and you place zooms yourself because a website can't see your clicks in other apps.",
   },
 ];
 

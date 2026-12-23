@@ -15,7 +15,7 @@ export interface Store {
   findRecording(id: string): Promise<StoredRecording | null>;
   listRecordings(ownerId: string): Promise<StoredRecording[]>;
   updateRecording(id: string, changes: RecordingChanges): Promise<void>;
-  deleteRecording(id: string): Promise<void>;
+  deleteRecording(recording: StoredRecording): Promise<void>;
   insertComment(recordingId: string, comment: Comment): Promise<void>;
   listComments(recordingId: string): Promise<Comment[]>;
 }

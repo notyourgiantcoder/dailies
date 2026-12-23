@@ -14,8 +14,8 @@ import {
 import { canSaveRecordings } from "./config";
 import { HttpError } from "./http";
 import { getOrCreateOwnerId, getOwnerId } from "./owner";
-import { getStorage } from "./storage";
-import { getStore, type StoredRecording } from "./store";
+import { storage } from "./storage";
+import { store, type StoredRecording } from "./store";
 
 /** Every rule about recordings lives here; routes only parse and respond. */
 
@@ -40,7 +40,7 @@ function toPublic(recording: StoredRecording): Recording {
 }
 
 async function findOrThrow(id: string) {
-  const recording = await getStore().findRecording(id);
+  const recording = await store.findRecording(id);
   if (!recording) throw new HttpError(404, "This recording doesn't exist.");
   return recording;
 }
@@ -59,6 +59,9 @@ function defaultTitle(date: Date) {
 }
 
 export async function createRecording(input: z.infer<typeof createRecordingSchema>) {
+  if (!(await storage.hasRoom())) {
+    throw new HttpError(507, "Dailies is full. Delete an old recording to make room.");
+  }
   const ownerId = await getOrCreateOwnerId();
   const id = nanoid(12);
   const now = new Date();
@@ -68,7 +71,7 @@ export async function createRecording(input: z.infer<typeof createRecordingSchem
     const mimeType = input.tracks[kind];
     if (!mimeType) continue;
     // Safari refuses to play a file whose stored type still lists codecs it can't parse.
-    const uploadId = await getStorage().startUpload(storageKey(id, kind), mimeType.split(";")[0]);
+    const uploadId = await storage.startUpload(storageKey(id, kind), mimeType.split(";")[0]);
     tracks[kind] = { mimeType, uploadId };
   }
 
@@ -83,7 +86,7 @@ export async function createRecording(input: z.infer<typeof createRecordingSchem
     edit: { ...DEFAULT_EDIT, backdrop: input.backdrop, layout: tracks.screen ? "both" : "camera" },
     createdAt: now.toISOString(),
   };
-  await getStore().insertRecording(recording);
+  await store.insertRecording(recording);
   return toPublic(recording);
 }
 
@@ -92,7 +95,7 @@ export async function signPart(id: string, kind: TrackKind, partNumber: number) 
   const track = recording.tracks[kind];
   if (!track) throw new HttpError(400, `This recording has no ${kind} track.`);
   if (recording.status === "ready") throw new HttpError(409, "This recording is already saved.");
-  return getStorage().signPart(storageKey(id, kind), track.uploadId, partNumber);
+  return storage.signPart(storageKey(id, kind), track.uploadId, partNumber);
 }
 
 /** Safe to call twice: a retry after a lost response just returns the recording. */
@@ -103,17 +106,22 @@ export async function completeRecording(id: string, input: z.infer<typeof comple
   for (const kind of TRACK_KINDS) {
     const track = recording.tracks[kind];
     if (!track) continue;
-    const saved = await getStorage().finishUpload(storageKey(id, kind), track.uploadId);
+    const saved = await storage.finishUpload(
+      storageKey(id, kind),
+      track.uploadId,
+      input.parts[kind] ?? [],
+    );
     if (!saved) throw new HttpError(409, `The ${kind} video hasn't finished uploading.`);
   }
 
-  const changes = { ...input, status: "ready" as const };
-  await getStore().updateRecording(id, changes);
+  const { durationMs, cameraOffsetMs } = input;
+  const changes = { durationMs, cameraOffsetMs, status: "ready" as const };
+  await store.updateRecording(id, changes);
   return toPublic({ ...recording, ...changes });
 }
 
 export async function getRecording(id: string) {
-  const [recording, ownerId] = await Promise.all([getStore().findRecording(id), getOwnerId()]);
+  const [recording, ownerId] = await Promise.all([store.findRecording(id), getOwnerId()]);
   if (!recording) return null;
   return { recording: toPublic(recording), isOwner: recording.ownerId === ownerId };
 }
@@ -121,22 +129,21 @@ export async function getRecording(id: string) {
 export async function listOwnRecordings() {
   const ownerId = await getOwnerId();
   if (!ownerId || !canSaveRecordings) return [];
-  const recordings = await getStore().listRecordings(ownerId);
+  const recordings = await store.listRecordings(ownerId);
   return recordings.filter((recording) => recording.status === "ready").map(toPublic);
 }
 
 export async function updateRecording(id: string, changes: z.infer<typeof updateRecordingSchema>) {
   await findOwnedOrThrow(id);
-  await getStore().updateRecording(id, changes);
+  await store.updateRecording(id, changes);
 }
 
 export async function deleteRecording(id: string) {
   const recording = await findOwnedOrThrow(id);
   for (const kind of TRACK_KINDS) {
-    const track = recording.tracks[kind];
-    if (track) await getStorage().remove(storageKey(id, kind), track.uploadId);
+    if (recording.tracks[kind]) await storage.remove(storageKey(id, kind));
   }
-  await getStore().deleteRecording(id);
+  await store.deleteRecording(recording);
 }
 
 export async function getPlaybackUrl(id: string, kind: TrackKind) {
@@ -144,14 +151,14 @@ export async function getPlaybackUrl(id: string, kind: TrackKind) {
   if (!recording.tracks[kind] || recording.status !== "ready") {
     throw new HttpError(404, "This video isn't ready yet.");
   }
-  return getStorage().playbackUrl(storageKey(id, kind));
+  return storage.playbackUrl(storageKey(id, kind));
 }
 
 export async function addComment(id: string, input: z.infer<typeof createCommentSchema>) {
   await findOrThrow(id);
   const comment = { id: nanoid(12), createdAt: new Date().toISOString(), ...input };
-  await getStore().insertComment(id, comment);
+  await store.insertComment(id, comment);
   return comment;
 }
 
-export const listComments = (id: string) => getStore().listComments(id);
+export const listComments = (id: string) => store.listComments(id);

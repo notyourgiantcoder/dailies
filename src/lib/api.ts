@@ -1,5 +1,5 @@
 import type { BackdropId } from "./backdrops";
-import type { Comment, Edit, Recording, TrackKind } from "./recording";
+import type { Comment, Edit, Recording, TrackKind, UploadedParts, UploadTarget } from "./recording";
 
 /** Typed calls from the browser to our own API. */
 
@@ -33,14 +33,12 @@ export const api = {
 
   getRecording: async (id: string): Promise<Recording> => (await send("GET", `/${id}`)).json(),
 
-  signPart: async (id: string, track: TrackKind, partNumber: number): Promise<string> => {
-    const response = await send("POST", `/${id}/parts`, { track, partNumber });
-    return (await response.json()).url;
-  },
+  signPart: async (id: string, track: TrackKind, partNumber: number): Promise<UploadTarget> =>
+    (await send("POST", `/${id}/parts`, { track, partNumber })).json(),
 
   completeRecording: async (
     id: string,
-    input: { durationMs: number; cameraOffsetMs: number },
+    input: { durationMs: number; cameraOffsetMs: number; parts: UploadedParts },
   ): Promise<Recording> => (await send("POST", `/${id}/complete`, input)).json(),
 
   updateRecording: (id: string, changes: { title?: string; edit?: Edit }) =>

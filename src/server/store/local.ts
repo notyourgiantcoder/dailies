@@ -51,7 +51,7 @@ export const localStore: Store = {
     if (recording) await writeJson(recordingFile(id), { ...recording, ...changes });
   },
 
-  async deleteRecording(id) {
+  async deleteRecording({ id }) {
     await fs.rm(recordingFile(id), { force: true });
     await fs.rm(commentsFile(id), { force: true });
   },

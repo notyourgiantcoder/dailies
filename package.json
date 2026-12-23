@@ -13,11 +13,9 @@
     "format": "prettier --write ."
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1196.0",
-    "@aws-sdk/s3-request-presigner": "^3.1196.0",
     "@fontsource-variable/anybody": "^5.3.1",
     "@fontsource-variable/instrument-sans": "^5.3.1",
-    "@supabase/supabase-js": "^2.121.0",
+    "@vercel/blob": "^3.0.1",
     "idb": "^8.0.4",
     "lucide-react": "^1.96.0",
     "nanoid": "^6.0.2",

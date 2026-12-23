@@ -1,14 +1,14 @@
 import { signPartSchema } from "@/lib/recording";
-import { r2Config } from "@/server/config";
+import { blobToken } from "@/server/config";
 import { HttpError, route } from "@/server/http";
 import { isSafeKey, readVideo, writePart } from "@/server/storage/local";
 
 type Context = { params: Promise<{ key: string[] }> };
 
-/** Stands in for R2 when no keys are set. Switched off as soon as R2 is configured. */
+/** Stands in for Vercel Blob on your own machine. Switched off once a store is connected. */
 async function readKey({ params }: Context) {
   const key = (await params).key.join("/");
-  if (r2Config || !isSafeKey(key)) throw new HttpError(404, "Not found.");
+  if (blobToken || !isSafeKey(key)) throw new HttpError(404, "Not found.");
   return key;
 }
 

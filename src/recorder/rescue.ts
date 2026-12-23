@@ -1,7 +1,7 @@
 import { api, ApiError } from "@/lib/api";
 import type { TrackKind } from "@/lib/recording";
 import { type BackupSession, deleteSession, holdSession, readChunks } from "./backup";
-import { TrackUploader } from "./track-uploader";
+import { finishUploads, TrackUploader } from "./track-uploader";
 
 /**
  * Uploads a recording again from its local backup, to the link it already has.
@@ -18,8 +18,8 @@ export async function rescueSession(session: BackupSession) {
       for (const chunk of await readChunks(session.id)) {
         uploaders.get(chunk.track)?.push(chunk.data);
       }
-      await Promise.all([...uploaders.values()].map((uploader) => uploader.finish()));
       await api.completeRecording(session.id, {
+        parts: await finishUploads([...uploaders.values()]),
         durationMs: session.durationMs,
         cameraOffsetMs: session.cameraOffsetMs,
       });

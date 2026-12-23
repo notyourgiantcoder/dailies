@@ -38,13 +38,13 @@ camera ─ MediaRecorder ─┬─ 5 MB parts ─ signed URL ─ storage ─┘
                         └─ IndexedDB backup
 ```
 
-| Folder                  | Job                                                                    |
-| ----------------------- | ---------------------------------------------------------------------- |
-| `src/recorder`          | Capture, recording, live upload, backup and rescue. No UI.             |
-| `src/components/player` | Plays two files as one video and draws the edits                       |
-| `src/components/studio` | Changes the edits                                                      |
-| `src/server`            | Rules, plus swappable storage (R2 or disk) and data (Supabase or JSON) |
-| `src/lib`               | Types and pure maths shared by all of the above                        |
+| Folder                  | Job                                                          |
+| ----------------------- | ------------------------------------------------------------ |
+| `src/recorder`          | Capture, recording, live upload, backup and rescue. No UI.   |
+| `src/components/player` | Plays two files as one video and draws the edits             |
+| `src/components/studio` | Changes the edits                                            |
+| `src/server`            | Rules, plus swappable storage and data (Vercel Blob or disk) |
+| `src/lib`               | Types and pure maths shared by all of the above              |
 
 ### Decisions worth explaining
 
@@ -60,21 +60,16 @@ camera ─ MediaRecorder ─┬─ 5 MB parts ─ signed URL ─ storage ─┘
 
 ## Deploy
 
-1. **Supabase:** run `supabase/migrations/0001_init.sql` in the SQL editor.
-2. **Cloudflare R2:** create a bucket and an API token with Object Read & Write, then add this CORS
-   policy with your own address:
+1. Import the repo into Vercel.
+2. Under **Storage**, create a **private** Blob store and connect it to the project.
+3. Redeploy.
 
-   ```json
-   [
-     {
-       "AllowedOrigins": ["https://your-app.vercel.app"],
-       "AllowedMethods": ["GET", "PUT"],
-       "AllowedHeaders": ["*"]
-     }
-   ]
-   ```
+Blob holds the videos and a small JSON file for each recording, so there is nothing else to set up.
+Uploads go straight from the browser to Blob, and videos play through signed links that expire.
 
-3. **Vercel:** import the repo and add everything in `.env.example`.
+Recordings stop at 10 minutes, and new ones are refused at 650 MB. That keeps the project inside
+Vercel's free 1 GB, which locks for 30 days if it's passed. Change `MAX_DURATION_MS` and
+`FULL_AT_BYTES` on a paid plan.
 
 ## Tests
 

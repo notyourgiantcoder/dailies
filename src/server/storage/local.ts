@@ -16,12 +16,17 @@ const videoFile = (key: string) => path.join(mediaDir, key);
 export const isSafeKey = (key: string) => /^[\w-]+\/(screen|camera)$/.test(key);
 
 export const localStorage: VideoStorage = {
+  hasRoom: async () => true,
+
   async startUpload(key) {
     await fs.mkdir(partsDir(key), { recursive: true });
     return "local";
   },
 
-  signPart: async (key, _uploadId, partNumber) => `/api/dev-storage/${key}?part=${partNumber}`,
+  signPart: async (key, _uploadId, partNumber) => ({
+    kind: "url",
+    url: `/api/dev-storage/${key}?part=${partNumber}`,
+  }),
 
   async finishUpload(key) {
     const names = await fs.readdir(partsDir(key)).catch(() => []);
