@@ -9,7 +9,7 @@ export default function NotFound() {
         <p className="mt-4 mb-7 text-lg">
           The recording was deleted, or part of the link is missing. Ask for the link again.
         </p>
-        <ButtonLink href="/" variant="solid">
+        <ButtonLink href="/record" variant="solid">
           Make a recording
         </ButtonLink>
       </main>

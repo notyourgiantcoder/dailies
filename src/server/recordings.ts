@@ -11,6 +11,7 @@ import {
   type TrackKind,
   type updateRecordingSchema,
 } from "@/lib/recording";
+import { canSaveRecordings } from "./config";
 import { HttpError } from "./http";
 import { getOrCreateOwnerId, getOwnerId } from "./owner";
 import { getStorage } from "./storage";
@@ -119,7 +120,7 @@ export async function getRecording(id: string) {
 
 export async function listOwnRecordings() {
   const ownerId = await getOwnerId();
-  if (!ownerId) return [];
+  if (!ownerId || !canSaveRecordings) return [];
   const recordings = await getStore().listRecordings(ownerId);
   return recordings.filter((recording) => recording.status === "ready").map(toPublic);
 }

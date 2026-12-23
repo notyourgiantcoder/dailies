@@ -10,7 +10,7 @@ export default async function Page() {
   return (
     <Room
       actions={
-        <ButtonLink href="/" variant="solid">
+        <ButtonLink href="/record" variant="solid">
           New recording
         </ButtonLink>
       }

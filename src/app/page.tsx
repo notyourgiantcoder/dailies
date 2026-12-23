@@ -1,5 +1,5 @@
-import { RecorderPage } from "@/components/recorder/recorder-page";
+import { LandingPage } from "@/components/landing/landing-page";
 
 export default function Page() {
-  return <RecorderPage />;
+  return <LandingPage />;
 }

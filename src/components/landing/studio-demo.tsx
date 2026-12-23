@@ -8,7 +8,7 @@ import { LAYOUTS, SHAPES } from "@/components/studio/options";
 import { BackdropPicker } from "@/components/ui/backdrop-picker";
 import { Button } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choices";
-import { type BackdropId, backdropStyle } from "@/lib/backdrops";
+import { type BackdropId, backdropStyle, DEFAULT_BACKDROP } from "@/lib/backdrops";
 import { DEFAULT_EDIT, type Edit } from "@/lib/recording";
 import { zoomTransform } from "@/lib/timeline";
 import { SampleCamera, SampleScreen } from "./sample-recording";
@@ -19,13 +19,8 @@ const ZOOM = { scale: 1.9, x: 0.42, y: 0.84 };
 const NO_ZOOM = { scale: 1, x: 0.5, y: 0.5 };
 
 /** A working piece of Studio on a drawn recording. It uses the real layout code. */
-export function StudioDemo({
-  backdrop,
-  onBackdropChange,
-}: {
-  backdrop: BackdropId;
-  onBackdropChange: (id: BackdropId) => void;
-}) {
+export function StudioDemo() {
+  const [backdrop, setBackdrop] = useState<BackdropId>(DEFAULT_BACKDROP);
   const stage = useRef<HTMLDivElement>(null);
   const [edit, setEdit] = useState<Edit>(DEFAULT_EDIT);
   const [isZoomed, setIsZoomed] = useState(false);
@@ -98,7 +93,7 @@ export function StudioDemo({
             {isZoomed ? "Zoom out" : "Zoom in"}
           </Button>
         </div>
-        <BackdropPicker value={backdrop} onChange={onBackdropChange} className="!gap-0.5" />
+        <BackdropPicker value={backdrop} onChange={setBackdrop} className="!gap-0.5" />
       </div>
     </section>
   );

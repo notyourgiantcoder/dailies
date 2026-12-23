@@ -64,8 +64,18 @@ await page.mouse.move(before.x - 260, before.y - 60, { steps: 6 });
 await page.mouse.up();
 assert.ok((await bubble.boundingBox()).x < before.x - 200);
 step("lets visitors drag the camera in the homepage demo");
+await page.getByRole("button", { name: "Close the tab" }).click();
+await page.getByRole("button", { name: "Open Dailies again" }).click();
+await page.getByRole("button", { name: "Get it back" }).click();
+await page.getByText("Uploaded to the same link").waitFor();
+await page.getByRole("radio", { name: "Show the bar" }).click();
+step("runs the landing page demos");
 if (SHOTS) await page.screenshot({ path: `${SHOTS}/1b-home-full.png`, fullPage: true });
 
+await page.getByRole("link", { name: "Start recording" }).first().click();
+await page.waitForURL(/record/);
+await page.waitForTimeout(900);
+await shot("2a-setup");
 await page.getByRole("button", { name: "Start recording" }).click();
 await page.getByText("3", { exact: true }).waitFor();
 await shot("2-countdown");
@@ -167,7 +177,7 @@ assert.equal(refused.status(), 403);
 step("takes comments, and refuses edits from anyone but the owner");
 
 // Kill the tab mid-recording, then come back.
-await page.goto(BASE);
+await page.goto(`${BASE}/record`);
 await page.getByRole("button", { name: "Start recording" }).click();
 await page.getByRole("button", { name: "Stop" }).waitFor({ timeout: 10_000 });
 await page.waitForTimeout(4000);

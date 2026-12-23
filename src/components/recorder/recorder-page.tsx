@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { HomeBackground, HomeView } from "@/components/home/home-view";
+import { BackdropPicker } from "@/components/ui/backdrop-picker";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Choices, type Option } from "@/components/ui/choices";
 import { Room } from "@/components/ui/room";
@@ -29,6 +29,7 @@ import {
   NotchControls,
 } from "./recording-controls";
 import { RescueNotice } from "./rescue-notice";
+import { SetupPreview } from "./setup-preview";
 import { SourceToggle } from "./source-toggle";
 import { useCameraPreview, useDevices } from "./use-camera-preview";
 import { type ControlStyle, useControlStyle } from "./use-control-style";
@@ -48,7 +49,8 @@ const useCanFloat = () =>
     () => false,
   );
 
-export function RecorderPage() {
+/** `canSave` is false when a hosted copy has no storage connected. */
+export function RecorderPage({ canSave }: { canSave: boolean }) {
   const router = useRouter();
   const [backdrop, setBackdrop] = useState<BackdropId>(DEFAULT_BACKDROP);
   const [options, setOptions] = useState<CaptureOptions>({
@@ -77,74 +79,26 @@ export function RecorderPage() {
   if (isIdle) {
     return (
       <Room
-        background={<HomeBackground />}
         actions={
           <ButtonLink href="/library" variant="outline">
             Library
           </ButtonLink>
         }
       >
-        <HomeView
-          backdrop={backdrop}
-          onBackdropChange={setBackdrop}
-          dock={
-            <>
-              <RescueNotice />
-              <div className="mat flex flex-wrap items-center justify-center gap-1 p-1.5">
-                <SourceToggle
-                  label="Screen"
-                  iconOn={<Monitor />}
-                  iconOff={<MonitorOff />}
-                  isOn={wantsScreen}
-                  disabled={!canScreen}
-                  onToggle={() => set({ screen: !options.screen })}
-                />
-                <SourceToggle
-                  label="Camera"
-                  iconOn={
-                    preview ? (
-                      <LiveVideo
-                        stream={preview}
-                        className="-my-1 size-8 -scale-x-100 rounded-lg object-cover"
-                      />
-                    ) : (
-                      <Camera />
-                    )
-                  }
-                  iconOff={<CameraOff />}
-                  isOn={options.camera}
-                  onToggle={() => set({ camera: !options.camera })}
-                  devices={cameras}
-                  deviceId={options.cameraId}
-                  onDeviceChange={(cameraId) => set({ cameraId })}
-                />
-                <SourceToggle
-                  label="Mic"
-                  iconOn={<Mic />}
-                  iconOff={<MicOff />}
-                  isOn={options.microphone}
-                  onToggle={() => set({ microphone: !options.microphone })}
-                  devices={microphones}
-                  deviceId={options.microphoneId}
-                  onDeviceChange={(microphoneId) => set({ microphoneId })}
-                />
-                <Button
-                  variant="solid"
-                  className="h-11 px-6 max-sm:w-full sm:ml-1"
-                  disabled={!wantsScreen && !options.camera}
-                  onClick={() => recorder.start({ ...options, screen: wantsScreen }, backdrop)}
-                >
-                  <span className="size-2.5 rounded-full bg-live" /> Start recording
-                </Button>
-              </div>
-              <p
-                role={state.error ? "alert" : undefined}
-                className={`mt-4 max-w-md ${state.error ? "font-medium" : "text-sm text-soft"}`}
-              >
-                {state.error ?? "Free, with no account and nothing to install."}
-              </p>
-              <div className="mt-5 flex items-center gap-3 text-sm font-medium">
-                Recording controls
+        <main className="mx-auto flex w-full max-w-[min(56rem,calc((100dvh-17rem)*1.78+3.5rem))] min-w-[min(100%,20rem)] flex-1 flex-col items-center justify-center px-4 pb-10 text-center sm:px-7">
+          <h1 className="sr-only">Set up your recording</h1>
+          <RescueNotice />
+          <div className="mat w-full overflow-hidden">
+            <SetupPreview
+              backdrop={backdrop}
+              hasScreen={wantsScreen}
+              hasCamera={options.camera}
+              camera={preview}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3">
+              <BackdropPicker value={backdrop} onChange={setBackdrop} className="!gap-0.5" />
+              <div className="flex items-center gap-3 text-sm font-medium">
+                Controls
                 <Choices
                   name="Recording controls"
                   options={CONTROL_STYLES}
@@ -152,9 +106,65 @@ export function RecorderPage() {
                   onChange={setControlStyle}
                 />
               </div>
-            </>
-          }
-        />
+            </div>
+          </div>
+          <div className="mat mt-7 flex flex-wrap items-center justify-center gap-1 p-1.5">
+            <SourceToggle
+              label="Screen"
+              iconOn={<Monitor />}
+              iconOff={<MonitorOff />}
+              isOn={wantsScreen}
+              disabled={!canScreen}
+              onToggle={() => set({ screen: !options.screen })}
+            />
+            <SourceToggle
+              label="Camera"
+              iconOn={
+                preview ? (
+                  <LiveVideo
+                    stream={preview}
+                    className="-my-1 size-8 -scale-x-100 rounded-lg object-cover"
+                  />
+                ) : (
+                  <Camera />
+                )
+              }
+              iconOff={<CameraOff />}
+              isOn={options.camera}
+              onToggle={() => set({ camera: !options.camera })}
+              devices={cameras}
+              deviceId={options.cameraId}
+              onDeviceChange={(cameraId) => set({ cameraId })}
+            />
+            <SourceToggle
+              label="Mic"
+              iconOn={<Mic />}
+              iconOff={<MicOff />}
+              isOn={options.microphone}
+              onToggle={() => set({ microphone: !options.microphone })}
+              devices={microphones}
+              deviceId={options.microphoneId}
+              onDeviceChange={(microphoneId) => set({ microphoneId })}
+            />
+            <Button
+              variant="solid"
+              className="h-11 px-6 max-sm:w-full sm:ml-1"
+              disabled={!canSave || (!wantsScreen && !options.camera)}
+              onClick={() => recorder.start({ ...options, screen: wantsScreen }, backdrop)}
+            >
+              <span className="size-2.5 rounded-full bg-live" /> Start recording
+            </Button>
+          </div>
+          <p
+            role={state.error ? "alert" : undefined}
+            className={`mt-4 max-w-md ${state.error ? "font-medium" : "text-sm text-soft"}`}
+          >
+            {state.error ??
+              (canSave
+                ? "Your camera and screen stay separate, so nothing here is final."
+                : "Recording isn't switched on for this site yet. Its video storage still needs connecting.")}
+          </p>
+        </main>
       </Room>
     );
   }

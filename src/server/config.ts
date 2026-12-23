@@ -30,3 +30,6 @@ export function assertLocalAllowed(missing: string) {
     throw new Error(`${missing} is not configured. See .env.example.`);
   }
 }
+
+/** Whether a recording made here would actually be kept. */
+export const canSaveRecordings = !process.env.VERCEL || Boolean(r2Config && supabaseConfig);

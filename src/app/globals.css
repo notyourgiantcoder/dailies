@@ -38,6 +38,7 @@
   --color-accent-strong: var(--accent-strong);
   --color-on-accent: var(--on-accent);
   --color-live: var(--live);
+  --color-haze: var(--haze);
 }
 
 @layer base {
