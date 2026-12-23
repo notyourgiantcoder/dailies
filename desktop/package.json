@@ -1,0 +1,67 @@
+{
+  "name": "blimp",
+  "productName": "Blimp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Blimp for your desktop: record any app, with controls that stay on top and out of the video.",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "dev": "DAILIES_URL=http://localhost:3000 electron .",
+    "build:win": "electron-builder --win dir --x64",
+    "check": "node --check main.mjs && node --check preload.cjs"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "app.dailies.desktop",
+    "productName": "Blimp",
+    "files": [
+      "main.mjs",
+      "preload.cjs",
+      "icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "icon.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Blimp-Setup.exe",
+      "shortcutName": "Blimp"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "icon.png",
+      "category": "public.app-category.video",
+      "identity": null,
+      "artifactName": "Blimp-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Blimp shows and records your camera when you turn it on.",
+        "NSMicrophoneUsageDescription": "Blimp records your voice when the microphone is on.",
+        "NSAudioCaptureUsageDescription": "Blimp records your computer's sound when you turn it on."
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "icon.png",
+      "category": "AudioVideo",
+      "artifactName": "Blimp-linux.AppImage"
+    },
+    "publish": null
+  }
+}

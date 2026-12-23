@@ -1,4 +1,4 @@
-import { Camera, ChevronDown, Library, Video } from "lucide-react";
+import { ArrowRight, ChevronDown, Download, LogIn, Play } from "lucide-react";
 import { RescueNotice } from "@/components/recorder/rescue-notice";
 import { ButtonLink } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
@@ -10,6 +10,8 @@ import { delay, FocusText } from "./focus-text";
 import { Kit } from "./kit";
 import { LensBackground } from "./lens-background";
 import { NavNotch } from "./nav-notch";
+import { REPO_URL } from "@/lib/project";
+import { DesktopSection, GitHubMark } from "./desktop-section";
 import { SECTIONS } from "./sections";
 import { StudioDemo } from "./studio-demo";
 import { TakeStory } from "./take-story";
@@ -26,9 +28,14 @@ const QUESTIONS = [
       "Never. Edits are saved as settings beside the video, so you can undo a cut or move the camera back whenever you like.",
   },
   {
-    question: "Which browsers can record?",
+    question: "Where are my videos kept?",
     answer:
-      "Chrome and Edge on a Mac or Windows computer work best. Phones can record the camera and edit screenshots, but they don't let websites record the screen.",
+      "In storage you own: your Google Drive, or an S3-compatible bucket such as Amazon S3, Cloudflare R2 or Backblaze B2. Blimp keeps only the titles, edits and comments, and your files stay private.",
+  },
+  {
+    question: "What do I need to record?",
+    answer:
+      "The desktop app for Windows, macOS or Linux, and an account. Your coding agent can install it for you. Recording happens in the app, not in a browser tab.",
   },
   {
     question: "Who can see my video?",
@@ -38,14 +45,14 @@ const QUESTIONS = [
   {
     question: "What can't it do yet?",
     answer:
-      "Recordings stop at 10 minutes and there are no captions. You place zooms yourself, because a website can't see your clicks in other apps.",
+      "Recordings stop at 10 minutes, and you place zooms yourself: Blimp doesn't follow your clicks yet. The desktop app isn't signed, so your computer asks you to confirm it the first time.",
   },
 ];
 
 function StartButton() {
   return (
-    <ButtonLink href="/record" variant="solid" className="h-12 px-6 text-base">
-      <Video /> Start recording
+    <ButtonLink href="#desktop" variant="solid" className="h-12 px-6 text-base">
+      <Download /> Download Blimp
     </ButtonLink>
   );
 }
@@ -62,9 +69,14 @@ export function LandingPage() {
               {label}
             </ButtonLink>
           ))}
-          <ButtonLink href="/library" variant="outline">
-            <Library /> Library
-          </ButtonLink>
+          <a
+            href={REPO_URL}
+            aria-label="Blimp on GitHub"
+            title="Blimp on GitHub"
+            className="grid size-10 place-items-center rounded-xl transition-colors hover:bg-hover"
+          >
+            <GitHubMark className="size-5" />
+          </a>
         </>
       }
     >
@@ -73,6 +85,17 @@ export function LandingPage() {
         <div className="mx-auto w-full max-w-6xl px-4 sm:px-7">
           <section className="flex flex-col items-center pt-[clamp(1.5rem,7vh,5rem)] text-center">
             <RescueNotice />
+            <a
+              href="#desktop"
+              style={delay(450)}
+              className="focus-in group mb-7 inline-flex items-center gap-2 rounded-full bg-panel py-1 pr-3 pl-1 text-sm font-medium shadow-sm ring-1 ring-line transition-colors hover:ring-accent/40"
+            >
+              <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-on-accent">
+                New
+              </span>
+              Your videos live in your own Drive or bucket
+              <ArrowRight className="size-4 text-soft transition-transform group-hover:translate-x-0.5" />
+            </a>
             <h1 className="display text-[clamp(2.5rem,6.8vw,5.5rem)]">
               <FocusText startMs={650}>Record now.</FocusText>
               <br />
@@ -90,16 +113,12 @@ export function LandingPage() {
               className="focus-in mt-8 flex flex-wrap items-center justify-center gap-3"
             >
               <StartButton />
-              <ButtonLink
-                href="/record?screenshot"
-                variant="outline"
-                className="h-12 px-6 text-base"
-              >
-                <Camera /> Take a screenshot
+              <ButtonLink href="#how" variant="outline" className="h-12 px-6 text-base">
+                <Play /> See how it works
               </ButtonLink>
             </div>
             <p style={delay(1400)} className="focus-in mt-4 text-sm text-soft">
-              Free, with no account and nothing to install.
+              Free. Sign in, connect your Google Drive or a bucket, and record.
             </p>
           </section>
 
@@ -129,6 +148,8 @@ export function LandingPage() {
             </div>
           </section>
 
+          <DesktopSection />
+
           <section className="mx-auto max-w-3xl pt-28 sm:pt-40">
             <h2 id="questions" className="display scroll-mt-24 text-3xl sm:text-4xl">
               Before you press record
@@ -156,8 +177,11 @@ export function LandingPage() {
               </h2>
             </Reveal>
             <p className="mt-5 max-w-[36ch] text-lg">That&apos;s what Studio is for.</p>
-            <div className="mt-8">
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
               <StartButton />
+              <ButtonLink href="/sign-in" variant="outline" className="h-12 px-6 text-base">
+                <LogIn /> Sign in
+              </ButtonLink>
             </div>
           </section>
         </div>
@@ -165,7 +189,7 @@ export function LandingPage() {
       <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-start justify-between gap-x-12 gap-y-8 px-4 py-14 sm:px-7">
         <div className="flex max-w-[42ch] gap-4 text-soft">
           <Mark className="size-9 shrink-0" />
-          <p>Named after dailies, the raw footage a film crew watches together each evening.</p>
+          <p>Named after the blimp: it floats above everything, and never gets in the shot.</p>
         </div>
         <nav aria-label="Footer" className="-mx-4 flex flex-wrap">
           {[...SECTIONS, { href: "/library", label: "Library" }].map(({ href, label }) => (
@@ -173,6 +197,9 @@ export function LandingPage() {
               {label}
             </ButtonLink>
           ))}
+          <ButtonLink href={REPO_URL}>
+            <GitHubMark className="size-4" /> GitHub
+          </ButtonLink>
         </nav>
       </footer>
     </Room>

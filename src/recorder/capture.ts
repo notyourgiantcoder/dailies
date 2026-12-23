@@ -33,12 +33,31 @@ type DisplayOptions = DisplayMediaStreamOptions & {
   selfBrowserSurface?: "include" | "exclude";
   surfaceSwitching?: "include" | "exclude";
   systemAudio?: "include" | "exclude";
+  controller?: FocusController;
 };
+
+/** Chrome and Edge's CaptureController, which decides who has focus after the picker. */
+type FocusController = {
+  setFocusBehavior(behavior: "focus-captured-surface" | "no-focus-change"): void;
+};
+declare global {
+  interface Window {
+    CaptureController?: new () => FocusController;
+  }
+}
+
+/**
+ * `focusShared` is asked as soon as something is picked. True brings the shared window or tab to
+ * the front, like a desktop recorder; false keeps this page in front, for when its controls are
+ * the only way to stop. Left out, the browser decides.
+ */
+export type ScreenOptions = { withSound?: boolean; focusShared?: () => Promise<boolean> };
 
 export const canShareScreen = () =>
   typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia);
 
-export function openScreen({ withSound = true } = {}) {
+export async function openScreen({ withSound = true, focusShared }: ScreenOptions = {}) {
+  const controller = focusShared && window.CaptureController && new window.CaptureController();
   const options: DisplayOptions = {
     video: {
       displaySurface: "window",
@@ -50,12 +69,27 @@ export function openScreen({ withSound = true } = {}) {
     selfBrowserSurface: "exclude",
     surfaceSwitching: "include",
     systemAudio: withSound ? "include" : "exclude",
+    controller: controller || undefined,
   };
-  return navigator.mediaDevices.getDisplayMedia(options).catch((error: DOMException) => {
-    throw error.name === "NotAllowedError"
-      ? new CaptureError("Screen sharing was cancelled.", true)
-      : new CaptureError("Your screen couldn't be captured. Try sharing a window or tab instead.");
-  });
+  const stream = await navigator.mediaDevices
+    .getDisplayMedia(options)
+    .catch((error: DOMException) => {
+      throw error.name === "NotAllowedError"
+        ? new CaptureError("Screen sharing was cancelled.", true)
+        : new CaptureError(
+            "Your screen couldn't be captured. Try sharing a window or tab instead.",
+          );
+    });
+  if (controller && focusShared) {
+    // The browser only takes this in the first moment after the picker closes.
+    const focus = await focusShared();
+    try {
+      controller.setFocusBehavior(focus ? "focus-captured-surface" : "no-focus-change");
+    } catch {
+      // A whole screen has nothing to bring forward.
+    }
+  }
+  return stream;
 }
 
 export const cameraConstraints = (cameraId?: string): MediaTrackConstraints => ({
@@ -113,15 +147,21 @@ function mixAudio(streams: MediaStream[]) {
       const power = samples.reduce((sum, value) => sum + value * value, 0) / samples.length;
       return Math.min(1, Math.sqrt(power) * 5);
     },
-    close: () => void context.close(),
+    // React may stop a capture twice while developing, and a closed context refuses a second close.
+    close: () => {
+      if (context.state !== "closed") void context.close().catch(() => undefined);
+    },
   };
 }
 
-export async function openCapture(options: CaptureOptions): Promise<Capture> {
+export async function openCapture(
+  options: CaptureOptions,
+  screenOptions?: ScreenOptions,
+): Promise<Capture> {
   const opened: MediaStream[] = [];
   try {
     // The screen goes first: browsers only show that picker right after a click.
-    const screen = options.screen ? await openScreen() : null;
+    const screen = options.screen ? await openScreen(screenOptions) : null;
     if (screen) opened.push(screen);
     const devices = options.camera || options.microphone ? await openDevices(options) : null;
     if (devices) opened.push(devices);

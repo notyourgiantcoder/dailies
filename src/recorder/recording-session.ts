@@ -11,7 +11,15 @@ const CHUNK_MS = 1000;
  * four seconds apart. Closer keyframes mean a crash loses less.
  */
 const KEYFRAME_MS = 1000;
-const BITS_PER_SECOND: Record<TrackKind, number> = { screen: 3_000_000, camera: 1_000_000 };
+/**
+ * Studio takes are sharper and bigger; instant ones are lighter, so their link is ready sooner.
+ * Even the high setting keeps a ten-minute screen under the 500 MB a track can upload.
+ */
+export type Quality = "standard" | "high";
+const BITS_PER_SECOND: Record<Quality, Record<TrackKind, number>> = {
+  standard: { screen: 3_000_000, camera: 1_000_000 },
+  high: { screen: 5_000_000, camera: 2_000_000 },
+};
 
 // Newer options that TypeScript's DOM types don't include yet.
 type RecorderOptions = MediaRecorderOptions & { videoKeyFrameIntervalDuration?: number };
@@ -34,6 +42,27 @@ function pickFormat() {
 
 type TrackRecorder = { kind: TrackKind; recorder: MediaRecorder; uploader: TrackUploader };
 
+const AUDIO_FORMATS = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"];
+/** Low, because it is only for reading the words: ten minutes comes to about 2 MB. */
+const AUDIO_BITS_PER_SECOND = 24_000;
+
+/** Records the speech on its own, small enough to send for AI notes. */
+function recordSpeech(capture: Capture) {
+  const track = Object.values(capture.streams)
+    .flatMap((stream) => stream?.getAudioTracks() ?? [])
+    .at(0);
+  const mimeType = AUDIO_FORMATS.find((type) => MediaRecorder.isTypeSupported(type));
+  if (!track || !mimeType) return null;
+  try {
+    return new MediaRecorder(new MediaStream([track]), {
+      mimeType,
+      audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
+    });
+  } catch {
+    return null;
+  }
+}
+
 /**
  * One recording from first frame to saved link. The screen and camera are
  * recorded as separate files, which is what lets Studio move the camera later.
@@ -45,16 +74,21 @@ export class RecordingSession {
   private resumedAt: number | null = null;
   private backupWrites: Promise<unknown> = Promise.resolve();
   private limitTimer: ReturnType<typeof setInterval> | undefined;
+  private readonly speechChunks: Blob[] = [];
 
   private constructor(
     readonly backup: BackupSession,
     private readonly tracks: TrackRecorder[],
+    private readonly speech: MediaRecorder | null,
   ) {
     this.releaseLock = holdSession(backup.id);
+    speech?.addEventListener("dataavailable", ({ data }) => {
+      if (data.size > 0) this.speechChunks.push(data);
+    });
   }
 
   /** Creates the recording on the server first, so its link exists before frame one. */
-  static async create(capture: Capture, backdrop: BackdropId) {
+  static async create(capture: Capture, backdrop: BackdropId, quality: Quality = "standard") {
     const mimeType = pickFormat();
     const kinds = Object.keys(capture.streams) as TrackKind[];
     const { id } = await api.createRecording({
@@ -65,7 +99,7 @@ export class RecordingSession {
     const tracks = kinds.map((kind) => {
       const options: RecorderOptions = {
         mimeType,
-        videoBitsPerSecond: BITS_PER_SECOND[kind],
+        videoBitsPerSecond: BITS_PER_SECOND[quality][kind],
         audioBitsPerSecond: 128_000,
         videoKeyFrameIntervalDuration: KEYFRAME_MS,
       };
@@ -78,7 +112,14 @@ export class RecordingSession {
     return new RecordingSession(
       { id, tracks: kinds, startedAt: Date.now(), durationMs: 0, cameraOffsetMs: 0 },
       tracks,
+      recordSpeech(capture),
     );
+  }
+
+  /** The speech alone, for AI notes. Null when nothing was said into a microphone. */
+  get speechFile() {
+    if (this.speechChunks.length === 0 || !this.speech) return null;
+    return new Blob(this.speechChunks, { type: this.speech.mimeType.split(";")[0] });
   }
 
   get id() {
@@ -111,6 +152,7 @@ export class RecordingSession {
     });
 
     for (const { recorder } of this.tracks) recorder.start(CHUNK_MS);
+    this.speech?.start();
     this.resumedAt = performance.now();
     await Promise.all(started);
 
@@ -126,6 +168,7 @@ export class RecordingSession {
   pause() {
     if (this.resumedAt === null) return;
     for (const { recorder } of this.tracks) recorder.pause();
+    if (this.speech?.state === "recording") this.speech.pause();
     this.recordedMs = this.elapsedMs;
     this.resumedAt = null;
   }
@@ -133,6 +176,7 @@ export class RecordingSession {
   resume() {
     if (this.resumedAt !== null) return;
     for (const { recorder } of this.tracks) recorder.resume();
+    if (this.speech?.state === "paused") this.speech.resume();
     this.resumedAt = performance.now();
   }
 
@@ -143,12 +187,14 @@ export class RecordingSession {
     this.resumedAt = null;
     this.backup.durationMs = Math.min(this.recordedMs, MAX_DURATION_MS);
     await Promise.all(
-      this.tracks.map(({ recorder }) => {
-        if (recorder.state === "inactive") return;
-        const stopped = new Promise((resolve) => recorder.addEventListener("stop", resolve));
-        recorder.stop();
-        return stopped;
-      }),
+      [...this.tracks.map(({ recorder }) => recorder), ...(this.speech ? [this.speech] : [])].map(
+        (recorder) => {
+          if (recorder.state === "inactive") return;
+          const stopped = new Promise((resolve) => recorder.addEventListener("stop", resolve));
+          recorder.stop();
+          return stopped;
+        },
+      ),
     );
     this.saveToBackup(() => saveSession({ ...this.backup }));
     await this.backupWrites;

@@ -1,10 +1,11 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Download, HardDrive, ImageIcon, Play, Search, Trash2, Video } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { AlertDialog } from "radix-ui";
-import { Button, IconButton } from "@/components/ui/button";
+import { Segments } from "@/components/editor/controls";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { backgroundPath, usePicture } from "@/components/player/use-picture";
 import { BackgroundSwatch } from "@/components/ui/background-swatch";
@@ -15,26 +16,107 @@ import { clipsOf, totalLength } from "@/lib/timeline";
 
 const POSTER = "max-h-[80%] max-w-[84%] rounded-md shadow-lg";
 
+type Filter = "all" | "video" | "screenshot";
+const ICON_BUTTON =
+  "grid size-9 place-items-center rounded-lg text-soft transition-colors hover:bg-hover hover:text-ink [&_svg]:size-[1.125rem]";
+
+const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
+
 export function LibraryList({ initial }: { initial: Recording[] }) {
   const [recordings, setRecordings] = useState(initial);
-  if (recordings.length === 0) {
-    return (
-      <p className="mt-4 text-lg">
-        Nothing here yet. Recordings and screenshots you make show up on this page.
-      </p>
-    );
-  }
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+
+  const videos = recordings.filter(({ kind }) => kind === "video").length;
+  const screenshots = recordings.length - videos;
+  const hasBoth = videos > 0 && screenshots > 0;
+  const words = query.trim().toLowerCase();
+  const shown = recordings.filter(
+    (recording) =>
+      (filter === "all" || !hasBoth || recording.kind === filter) &&
+      recording.title.toLowerCase().includes(words),
+  );
+
   return (
-    <ul className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-      {recordings.map((recording, index) => (
-        <LibraryItem
-          key={recording.id}
-          index={index}
-          recording={recording}
-          onDeleted={() => setRecordings((all) => all.filter(({ id }) => id !== recording.id))}
-        />
-      ))}
-    </ul>
+    <>
+      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+        <div>
+          <h1 className="display text-4xl sm:text-5xl">Library</h1>
+          <p className="mt-2 text-sm text-soft">
+            {recordings.length === 0
+              ? "Your videos and screenshots, all in one place."
+              : [
+                  videos && plural(videos, "video"),
+                  screenshots && plural(screenshots, "screenshot"),
+                ]
+                  .filter(Boolean)
+                  .join(" and ")}
+          </p>
+        </div>
+        {recordings.length > 0 && (
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            {hasBoth && (
+              <div className="w-full sm:w-72">
+                <Segments
+                  name="Show"
+                  options={[
+                    { value: "all", label: "All" },
+                    { value: "video", label: "Videos" },
+                    { value: "screenshot", label: "Screenshots" },
+                  ]}
+                  value={filter}
+                  onChange={setFilter}
+                />
+              </div>
+            )}
+            <label className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-soft" />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search by title"
+                aria-label="Search by title"
+                className="h-10 w-full rounded-xl border border-line bg-panel pr-3 pl-9 text-sm placeholder:text-soft focus-visible:outline-offset-0"
+              />
+            </label>
+          </div>
+        )}
+      </header>
+
+      {recordings.length === 0 ? (
+        <div className="mat mt-10 flex flex-col items-center px-6 py-16 text-center">
+          <span className="grid size-14 place-items-center rounded-2xl bg-accent/10 text-accent [&_svg]:size-7">
+            <Video />
+          </span>
+          <h2 className="mt-5 text-xl font-semibold">Nothing here yet</h2>
+          <p className="mt-2 max-w-[36ch] text-soft">
+            Record in the Blimp desktop app, and each video shows up here with its link.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <ButtonLink href="/#desktop" variant="solid">
+              <Download /> Get the desktop app
+            </ButtonLink>
+            <ButtonLink href="/settings" variant="outline">
+              <HardDrive /> Choose storage
+            </ButtonLink>
+          </div>
+        </div>
+      ) : shown.length === 0 ? (
+        <p className="mt-16 text-center text-soft">Nothing matches “{query.trim()}”.</p>
+      ) : (
+        <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {shown.map((recording, index) => (
+            <LibraryItem
+              key={recording.id}
+              index={index}
+              recording={recording}
+              onDeleted={() => setRecordings((all) => all.filter(({ id }) => id !== recording.id))}
+            />
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -54,11 +136,14 @@ function LibraryItem({
   const own = usePicture(backgroundPath(id, edit));
   return (
     <li
-      style={{ "--delay": `${Math.min(index, 8) * 70}ms` } as React.CSSProperties}
-      className="focus-in"
+      style={{ "--delay": `${Math.min(index, 8) * 60}ms` } as React.CSSProperties}
+      className="focus-in mat group relative flex flex-col p-1.5 transition-[translate,box-shadow] duration-200 hover:-translate-y-0.5"
     >
-      <Link href={sharePath(recording.id)} className="group block rounded-2xl">
-        <div className="relative grid aspect-video place-items-center overflow-hidden rounded-2xl">
+      <Link
+        href={sharePath(recording.id)}
+        className="block rounded-[0.85rem] after:absolute after:inset-0 after:rounded-[inherit]"
+      >
+        <div className="relative grid aspect-video place-items-center overflow-hidden rounded-[0.85rem]">
           <BackgroundSwatch
             background={edit.background}
             picture={own}
@@ -74,25 +159,38 @@ function LibraryItem({
               className={`absolute m-auto transition-transform duration-300 group-hover:scale-[1.03] ${sharedVersion ? "size-full object-cover" : `${POSTER} inset-0`}`}
             />
           ) : (
-            <video
-              src={`${mediaPath(id, posterTrack)}#t=${(clips[0].startMs + 100) / 1000}`}
-              preload="metadata"
-              muted
-              playsInline
-              tabIndex={-1}
-              className={`relative transition-transform duration-300 group-hover:scale-[1.03] ${POSTER}`}
-            />
+            <>
+              <video
+                src={`${mediaPath(id, posterTrack)}#t=${(clips[0].startMs + 100) / 1000}`}
+                preload="metadata"
+                muted
+                playsInline
+                tabIndex={-1}
+                className={`relative transition-transform duration-300 group-hover:scale-[1.03] ${POSTER}`}
+              />
+              <span className="absolute grid size-12 place-items-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 [&_svg]:size-5 [&_svg]:translate-x-px [&_svg]:fill-current">
+                <Play />
+              </span>
+            </>
           )}
-          <span className="absolute right-2.5 bottom-2.5 rounded-md bg-panel px-1.5 py-0.5 text-sm font-medium tabular-nums">
-            {isScreenshot ? "Screenshot" : formatTime(totalLength(clips))}
+          <span className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-xs font-semibold text-white tabular-nums backdrop-blur-sm [&_svg]:size-3.5">
+            {isScreenshot ? (
+              <>
+                <ImageIcon /> Screenshot
+              </>
+            ) : (
+              formatTime(totalLength(clips))
+            )}
           </span>
         </div>
-        <h2 className="mt-3 truncate text-lg font-semibold">{recording.title}</h2>
+        <h2 className="mt-2.5 truncate px-1.5 font-semibold">{recording.title}</h2>
       </Link>
-      <div className="-mr-2 flex items-center justify-between">
-        <span className="text-sm">{formatDate(recording.createdAt)}</span>
+      <div className="relative z-10 flex items-center justify-between gap-2 pr-0.5 pl-3">
+        <span className="text-sm text-soft">{formatDate(recording.createdAt)}</span>
         <span className="flex">
-          {(!isScreenshot || sharedVersion) && <CopyLinkButton recordingId={recording.id} />}
+          {(!isScreenshot || sharedVersion) && (
+            <CopyLinkButton recordingId={recording.id} iconClassName={ICON_BUTTON} />
+          )}
           <DeleteButton recording={recording} onDeleted={onDeleted} />
         </span>
       </div>
@@ -113,9 +211,14 @@ function DeleteButton({ recording, onDeleted }: { recording: Recording; onDelete
   return (
     <AlertDialog.Root onOpenChange={() => setError(null)}>
       <AlertDialog.Trigger asChild>
-        <IconButton label={`Delete ${recording.title}`}>
+        <button
+          type="button"
+          aria-label={`Delete ${recording.title}`}
+          title="Delete"
+          className={`${ICON_BUTTON} hover:!text-live`}
+        >
           <Trash2 />
-        </IconButton>
+        </button>
       </AlertDialog.Trigger>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 bg-black/45" />

@@ -1,9 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { api } from "@/lib/api";
 import type { BackdropId } from "@/lib/backdrops";
-import { type Capture, CaptureError, type CaptureOptions, openCapture } from "./capture";
-import { RecordingSession } from "./recording-session";
+import {
+  type Capture,
+  CaptureError,
+  type CaptureOptions,
+  openCapture,
+  type ScreenOptions,
+} from "./capture";
+import { type Quality, RecordingSession } from "./recording-session";
 import { rescueSession } from "./rescue";
 
 const COUNTDOWN_SECONDS = 3;
@@ -18,13 +25,28 @@ export type RecorderState =
   | { phase: "saving" }
   | { phase: "failed" };
 
-/** Connects a RecordingSession to React. Only this hook decides what comes next. */
-export function useRecorder(onSaved: (recordingId: string) => void) {
+/**
+ * Connects a RecordingSession to React. Only this hook decides what comes next. The web recorder
+ * leaves the page once a take is saved; `staysAfterSave` is for the desktop app, which doesn't,
+ * and goes back to the start ready for the next take.
+ */
+export function useRecorder(
+  onSaved: (recordingId: string) => void,
+  {
+    staysAfterSave = false,
+    writesNotes = false,
+  }: {
+    staysAfterSave?: boolean;
+    /** True when the site has AI switched on, so the speech is sent for notes after saving. */
+    writesNotes?: boolean;
+  } = {},
+) {
   const [state, setState] = useState<RecorderState>({ phase: "idle" });
   const [capture, setCapture] = useState<Capture | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [recordingId, setRecordingId] = useState<string | null>(null);
   const session = useRef<RecordingSession | null>(null);
+  const isStarting = useRef(false);
   const stopping = useRef(false);
 
   const closeCapture = useCallback(() => {
@@ -32,6 +54,13 @@ export function useRecorder(onSaved: (recordingId: string) => void) {
       current?.stop();
       return null;
     });
+  }, []);
+
+  const readyForNext = useCallback(() => {
+    session.current = null;
+    setRecordingId(null);
+    setElapsedMs(0);
+    setState({ phase: "idle" });
   }, []);
 
   const discard = useCallback(async () => {
@@ -56,21 +85,33 @@ export function useRecorder(onSaved: (recordingId: string) => void) {
     closeCapture();
     try {
       await active.save();
+      const speech = writesNotes ? active.speechFile : null;
+      // Notes are a bonus: a site without AI, or a failure here, never holds up the video.
+      if (speech) void api.startNotes(active.id, speech).catch(() => undefined);
       onSaved(active.id);
+      if (staysAfterSave) readyForNext();
     } catch {
       setState({ phase: "failed" });
     }
-  }, [closeCapture, discard, onSaved]);
+  }, [closeCapture, discard, onSaved, staysAfterSave, writesNotes, readyForNext]);
 
   const start = useCallback(
-    async (options: CaptureOptions, backdrop: BackdropId) => {
+    /** Opens the picker before its first pause, so it must be called straight from a click. */
+    async (
+      options: CaptureOptions,
+      backdrop: BackdropId,
+      { screenOptions, quality }: { screenOptions?: ScreenOptions; quality?: Quality } = {},
+    ) => {
+      // One take at a time: a second press while one is starting is ignored.
+      if (isStarting.current) return;
+      isStarting.current = true;
       setState({ phase: "preparing" });
       setElapsedMs(0);
       stopping.current = false;
       try {
-        const opened = await openCapture(options);
+        const opened = await openCapture(options, screenOptions);
         setCapture(opened);
-        const created = await RecordingSession.create(opened, backdrop);
+        const created = await RecordingSession.create(opened, backdrop, quality);
         session.current = created;
         setRecordingId(created.id);
 
@@ -90,6 +131,8 @@ export function useRecorder(onSaved: (recordingId: string) => void) {
         const cancelled = error instanceof CaptureError && error.cancelled;
         const message = error instanceof Error ? error.message : "Recording couldn't start.";
         setState({ phase: "idle", error: cancelled ? undefined : message });
+      } finally {
+        isStarting.current = false;
       }
     },
     [closeCapture, stop],
@@ -112,10 +155,11 @@ export function useRecorder(onSaved: (recordingId: string) => void) {
     try {
       await rescueSession(active.backup);
       onSaved(active.id);
+      if (staysAfterSave) readyForNext();
     } catch {
       setState({ phase: "failed" });
     }
-  }, [onSaved]);
+  }, [onSaved, staysAfterSave, readyForNext]);
 
   const isRecording = state.phase === "recording";
   useEffect(() => {

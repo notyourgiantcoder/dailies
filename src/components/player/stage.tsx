@@ -6,6 +6,8 @@ import type { Edit } from "@/lib/edit";
 import type { Recording } from "@/lib/recording";
 import type { Picture } from "@/render/background";
 import { type Boxes, mixBoxes, type Size, stageRatio } from "@/render/geometry";
+import { clipsOf, keptShare } from "@/lib/timeline";
+import { toCaptions, wordsOf } from "@/lib/words";
 import {
   createSceneRenderer,
   finishFrame,
@@ -54,6 +56,10 @@ export function Stage({
   const camera = useRef<HTMLVideoElement>(null);
   const size = useSize(root);
   const [render] = useState(createSceneRenderer);
+  const captions = useMemo(() => {
+    const clips = clipsOf(edit.clips, recording.durationMs);
+    return toCaptions(wordsOf(recording.ai).filter((word) => keptShare(clips, word) >= 0.5));
+  }, [recording.ai, recording.durationMs, edit.clips]);
   const background = usePicture(backgroundPath(recording.id, edit));
   const hasScreen = Boolean(recording.tracks.screen);
   const hasCamera = Boolean(recording.tracks.camera);
@@ -88,9 +94,20 @@ export function Stage({
       last.boxes = frame.boxes;
       last.stage = stage;
       const isSolid = isEditing && !playback?.getState().isPlaying;
-      render(ctx, edit, sources, frame, { isSolid });
+      render(ctx, edit, sources, frame, { isSolid, captions });
     };
-  }, [edit, ignoreZoom, background, still, hasScreen, hasCamera, render, isEditing, playback]);
+  }, [
+    edit,
+    ignoreZoom,
+    background,
+    still,
+    hasScreen,
+    hasCamera,
+    render,
+    isEditing,
+    playback,
+    captions,
+  ]);
 
   useEffect(() => {
     if (!playback) return;

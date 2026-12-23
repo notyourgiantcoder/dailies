@@ -14,15 +14,15 @@ import {
   type TrackKind,
   type updateRecordingSchema,
 } from "@/lib/recording";
+import { storageFor, storageForNew } from "./accounts";
 import { canSaveRecordings } from "./config";
 import { HttpError } from "./http";
-import { getOrCreateOwnerId, getOwnerId } from "./owner";
-import { storage } from "./storage";
+import { claimLegacyRecordings, getOwnerId, requireOwnerId, siteOrigin } from "./owner";
 import { store, type StoredRecording } from "./store";
 
 /** Every rule about recordings lives here; routes only parse and respond. */
 
-const storageKey = (id: string, kind: MediaKind) => `${id}/${kind}`;
+export const storageKey = (id: string, kind: MediaKind | "audio") => `${id}/${kind}`;
 
 function toPublic(recording: StoredRecording): Recording {
   const tracks: Recording["tracks"] = {};
@@ -41,6 +41,7 @@ function toPublic(recording: StoredRecording): Recording {
     // Older recordings were saved with fewer settings.
     edit: readEdit(recording.edit, recording.durationMs),
     sharedVersion: recording.sharedVersion,
+    ai: recording.ai,
     createdAt: recording.createdAt,
   };
 }
@@ -54,7 +55,7 @@ async function findOrThrow(id: string) {
   return recording;
 }
 
-async function findOwnedOrThrow(id: string) {
+export async function findOwnedOrThrow(id: string) {
   const [recording, ownerId] = await Promise.all([findOrThrow(id), getOwnerId()]);
   if (recording.ownerId !== ownerId) {
     throw new HttpError(403, "Only the person who recorded this can change it.");
@@ -62,19 +63,14 @@ async function findOwnedOrThrow(id: string) {
   return recording;
 }
 
-function defaultTitle(what: string, date: Date) {
+export function defaultTitle(what: string, date: Date) {
   const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" }).format(date);
   return `${what} from ${day}`;
 }
 
-async function refuseWhenFull() {
-  if (await storage.hasRoom()) return;
-  throw new HttpError(507, "Dailies is full. Delete something from your library to make room.");
-}
-
 export async function createRecording(input: z.infer<typeof createRecordingSchema>) {
-  await refuseWhenFull();
-  const ownerId = await getOrCreateOwnerId();
+  const ownerId = await requireOwnerId();
+  const { storageId, storage } = await storageForNew(ownerId, await siteOrigin());
   const id = nanoid(12);
   const now = new Date();
 
@@ -92,6 +88,7 @@ export async function createRecording(input: z.infer<typeof createRecordingSchem
   const recording: StoredRecording = {
     id,
     ownerId,
+    storageId,
     kind: "video",
     title: defaultTitle("Recording", now),
     status: "recording",
@@ -109,32 +106,10 @@ export async function createRecording(input: z.infer<typeof createRecordingSchem
   return toPublic(recording);
 }
 
-/** A screenshot is a recording of one still, so it shares links, comments and edits with videos. */
-export async function createScreenshot(image: ArrayBuffer, mimeType: string) {
-  await refuseWhenFull();
-  const ownerId = await getOrCreateOwnerId();
-  const id = nanoid(12);
-  const now = new Date();
-  await storage.saveImage(storageKey(id, "screen"), image, mimeType);
-  const recording: StoredRecording = {
-    id,
-    ownerId,
-    kind: "screenshot",
-    title: defaultTitle("Screenshot", now),
-    status: "ready",
-    durationMs: 0,
-    cameraOffsetMs: 0,
-    tracks: { screen: { mimeType, uploadId: "" } },
-    edit: { ...DEFAULT_EDIT, aspect: "auto", layout: "screen" },
-    createdAt: now.toISOString(),
-  };
-  await store.insertRecording(recording);
-  return toPublic(recording);
-}
-
 /** Returns a new version, so nobody is shown a cached copy of the old picture. */
 export async function saveImage(id: string, kind: ImageKind, image: ArrayBuffer, type: string) {
-  await findOwnedOrThrow(id);
+  const recording = await findOwnedOrThrow(id);
+  const storage = await storageFor(recording);
   await storage.saveImage(storageKey(id, kind), image, type);
   const version = nanoid(8);
   if (kind === "final") await store.updateRecording(id, { sharedVersion: version });
@@ -146,6 +121,7 @@ export async function signPart(id: string, kind: TrackKind, partNumber: number) 
   const track = recording.tracks[kind];
   if (!track) throw new HttpError(400, `This recording has no ${kind} track.`);
   if (recording.status === "ready") throw new HttpError(409, "This recording is already saved.");
+  const storage = await storageFor(recording);
   return storage.signPart(storageKey(id, kind), track.uploadId, partNumber);
 }
 
@@ -154,6 +130,7 @@ export async function completeRecording(id: string, input: z.infer<typeof comple
   const recording = await findOwnedOrThrow(id);
   if (recording.status === "ready") return toPublic(recording);
 
+  const storage = await storageFor(recording);
   await Promise.all(
     TRACK_KINDS.map(async (kind) => {
       const track = recording.tracks[kind];
@@ -179,6 +156,7 @@ export async function getRecording(id: string) {
 export async function listOwnRecordings() {
   const ownerId = await getOwnerId();
   if (!ownerId || !canSaveRecordings) return [];
+  await claimLegacyRecordings(ownerId);
   const recordings = await store.listRecordings(ownerId);
   return recordings.filter((recording) => recording.status === "ready").map(toPublic);
 }
@@ -190,8 +168,12 @@ export async function updateRecording(id: string, changes: z.infer<typeof update
 
 export async function deleteRecording(id: string) {
   const recording = await findOwnedOrThrow(id);
+  // Disconnected storage can't be cleaned, but the recording can still go.
+  const storage = await storageFor(recording).catch(() => null);
   // Includes files that may not exist, such as a background that was swapped out.
-  for (const kind of [...TRACK_KINDS, ...IMAGE_KINDS]) await storage.remove(storageKey(id, kind));
+  for (const kind of [...TRACK_KINDS, ...IMAGE_KINDS, "audio" as const]) {
+    await storage?.remove(storageKey(id, kind));
+  }
   await store.deleteRecording(recording);
 }
 
@@ -200,6 +182,7 @@ export async function getPlaybackUrl(id: string, kind: TrackKind) {
   if (!recording.tracks[kind] || recording.status !== "ready" || recording.kind === "screenshot") {
     throw new HttpError(404, "This video isn't ready yet.");
   }
+  const storage = await storageFor(recording);
   return storage.playbackUrl(storageKey(id, kind));
 }
 
@@ -207,6 +190,7 @@ export async function openMedia(id: string, kind: MediaKind) {
   const recording = await findOrThrow(id);
   // The untouched screenshot may show things its owner has blurred out.
   if (recording.kind === "screenshot" && kind !== "final") await findOwnedOrThrow(id);
+  const storage = await storageFor(recording);
   const file = await storage.open(storageKey(id, kind));
   if (!file) throw new HttpError(404, "That file isn't here.");
   return file;

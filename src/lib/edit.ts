@@ -101,6 +101,30 @@ const cropSchema = z.object({
 export type Crop = z.infer<typeof cropSchema>;
 export const FULL_CROP: Crop = { x: 0, y: 0, width: 1, height: 1 };
 
+export const CAPTION_STYLES = ["clean", "boxed", "highlight", "bold"] as const;
+export type CaptionStyle = (typeof CAPTION_STYLES)[number];
+
+export const DEFAULT_CAPTIONS: {
+  isOn: boolean;
+  style: CaptionStyle;
+  position: "bottom" | "top";
+  size: number;
+  color: string;
+} = { isOn: false, style: "highlight", position: "bottom", size: 1, color: "#ffd60a" };
+
+/** Subtitles drawn on the video from the transcript. Edits saved before them get the default. */
+const captionsSchema = z
+  .object({
+    isOn: z.boolean(),
+    style: z.enum(CAPTION_STYLES),
+    position: z.enum(["bottom", "top"]),
+    size: z.number().min(0.6).max(1.6),
+    /** The colour of the word being said, for styles that mark it. */
+    color,
+  })
+  .default(DEFAULT_CAPTIONS);
+export type Captions = z.infer<typeof captionsSchema>;
+
 /** Sizes are fractions of the stage's longer side, so they look alike in every shape. */
 export const editSchema = z.object({
   aspect: z.enum(Object.keys(ASPECTS) as [Aspect, ...Aspect[]]),
@@ -129,6 +153,7 @@ export const editSchema = z.object({
     shrinksOnZoom: z.boolean(),
   }),
   sound: z.object({ volume: unit, isMuted: z.boolean() }),
+  captions: captionsSchema,
   /** The parts that are kept, in order. Empty means all of it. */
   clips: z.array(clipSchema).max(200),
   scenes: z.array(sceneSchema).max(100),
@@ -161,6 +186,7 @@ export const DEFAULT_EDIT: Edit = {
     shrinksOnZoom: true,
   },
   sound: { volume: 1, isMuted: false },
+  captions: DEFAULT_CAPTIONS,
   clips: [],
   scenes: [],
   zooms: [],
@@ -175,6 +201,7 @@ export const lookSchema = editSchema.pick({
   layout: true,
   frame: true,
   camera: true,
+  captions: true,
 });
 export type Look = z.infer<typeof lookSchema>;
 

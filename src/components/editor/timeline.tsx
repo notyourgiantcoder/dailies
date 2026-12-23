@@ -12,7 +12,7 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { nanoid } from "nanoid";
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { Playback } from "@/components/player/playback";
 import { usePlaybackState } from "@/components/player/use-playback";
 import { useSize } from "@/components/player/use-size";
@@ -20,6 +20,7 @@ import { Button, IconButton } from "@/components/ui/button";
 import { startDrag } from "@/components/ui/start-drag";
 import type { Clip, Edit, Mark, Span } from "@/lib/edit";
 import { formatTime } from "@/lib/format";
+import type { Loudness } from "@/lib/silence";
 import {
   adjustSpan,
   gapAround,
@@ -50,6 +51,8 @@ type Props = {
   selection: Selection;
   onSelect: Select;
   hasScenes: boolean;
+  /** Drawn behind the clips as a waveform, once the sound has been read. */
+  loudness?: Loudness | null;
 };
 
 /**
@@ -57,7 +60,8 @@ type Props = {
  * Cut parts stay visible as gaps, so dragging a clip's edge brings them back.
  */
 export function Timeline(props: Props) {
-  const { edit, change, clips, durationMs, playback, selection, onSelect, hasScenes } = props;
+  const { edit, change, clips, durationMs, playback, selection, onSelect, hasScenes, loudness } =
+    props;
   const { isPlaying, timeMs } = usePlaybackState(playback);
   const [scale, setScale] = useState(1);
   const scroller = useRef<HTMLDivElement>(null);
@@ -153,14 +157,6 @@ export function Timeline(props: Props) {
         <Button onClick={split} title="Split the clip here (S)" className="!px-3">
           <Scissors /> Split
         </Button>
-        <Button onClick={() => add("zooms", timeMs)} className="!px-3">
-          <ZoomIn /> Zoom
-        </Button>
-        {hasScenes && (
-          <Button onClick={() => add("scenes", timeMs)} className="!px-3">
-            <Clapperboard /> Scene
-          </Button>
-        )}
         <IconButton label="Delete the selected item" onClick={remove} disabled={!canRemove}>
           <Trash2 />
         </IconButton>
@@ -217,6 +213,7 @@ export function Timeline(props: Props) {
             </div>
 
             <Lane className="cut-away">
+              {loudness && <Waveform loudness={loudness} durationMs={durationMs} />}
               {clips.map((clip) => (
                 <SpanBlock
                   key={clip.id}
@@ -296,6 +293,47 @@ export function Timeline(props: Props) {
         </div>
       </div>
     </section>
+  );
+}
+
+const WAVE_BARS = 600;
+
+/** The sound's shape, so pauses and words can be seen while cutting. */
+function Waveform({ loudness, durationMs }: { loudness: Loudness; durationMs: number }) {
+  const path = useMemo(() => {
+    const { levels, stepMs } = loudness;
+    const sorted = Array.from(levels).sort((a, b) => a - b);
+    const loud = sorted[Math.floor(sorted.length * 0.98)] || 1;
+    const perBar = durationMs / WAVE_BARS;
+    let d = "";
+    for (let bar = 0; bar < WAVE_BARS; bar++) {
+      const from = Math.floor((bar * perBar) / stepMs);
+      const to = Math.max(from + 1, Math.floor(((bar + 1) * perBar) / stepMs));
+      let peak = 0;
+      for (let index = from; index < to && index < levels.length; index++) {
+        peak = Math.max(peak, levels[index]);
+      }
+      const height = Math.max(0.04, Math.min(1, peak / loud)) * 0.8;
+      d += `M${bar + 0.5} ${0.5 - height / 2}v${height}`;
+    }
+    return d;
+  }, [loudness, durationMs]);
+  return (
+    <svg
+      aria-hidden
+      viewBox={`0 0 ${WAVE_BARS} 1`}
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute inset-0 z-10 size-full text-white/45"
+    >
+      <path
+        d={path}
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        fill="none"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
   );
 }
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 
 const STYLES = {
-  large: "display w-full text-2xl sm:text-3xl",
+  large: "display w-full text-2xl leading-tight break-words sm:text-[2rem]",
   small: "w-full max-w-md font-semibold",
 };
 
@@ -43,15 +43,31 @@ export function Title({
 
   return (
     <h1>
-      <input
+      <textarea
         aria-label="Title"
+        rows={1}
         value={value}
         maxLength={120}
-        onChange={(event) => setValue(event.target.value)}
+        ref={fitHeight}
+        onChange={(event) => {
+          setValue(event.target.value.replace(/\n/g, " "));
+          fitHeight(event.target);
+        }}
         onBlur={save}
-        onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-        className={`${style} -mx-2 rounded-lg bg-transparent px-2 py-1 hover:bg-hover focus-visible:outline-offset-0`}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          event.currentTarget.blur();
+        }}
+        className={`${style} -mx-2 block resize-none overflow-hidden rounded-lg bg-transparent px-2 py-1 hover:bg-hover focus-visible:outline-offset-0`}
       />
     </h1>
   );
+}
+
+/** A long title wraps onto more lines instead of being cut off. */
+function fitHeight(field: HTMLTextAreaElement | null) {
+  if (!field) return;
+  field.style.height = "auto";
+  field.style.height = `${field.scrollHeight}px`;
 }

@@ -44,3 +44,6 @@ next-env.d.ts
 
 # recordings saved without cloud keys
 /.data
+
+# Clerk's temporary development keys
+.clerk/

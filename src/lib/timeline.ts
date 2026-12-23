@@ -81,6 +81,63 @@ export function splitClip(clips: Clip[], sourceMs: number, newId: string): Clip[
   });
 }
 
+/** Pieces shorter than this are dropped when cutting, rather than left as a flicker. */
+const MIN_PIECE_MS = 80;
+
+/**
+ * Cuts stretches of the original video out of the kept clips. Clips that are cut in the middle
+ * become two, both keeping their speed. Never removes everything.
+ */
+export function removeRanges(clips: Clip[], ranges: Range[], makeId: () => string): Clip[] {
+  const sorted = [...ranges]
+    .filter((range) => range.endMs > range.startMs)
+    .sort((a, b) => a.startMs - b.startMs);
+  const next = clips.flatMap((clip) => {
+    let pieces: Clip[] = [clip];
+    for (const range of sorted) {
+      pieces = pieces.flatMap((piece) => {
+        if (range.endMs <= piece.startMs || range.startMs >= piece.endMs) return [piece];
+        const before = { ...piece, endMs: range.startMs };
+        const after = { ...piece, id: makeId(), startMs: range.endMs };
+        return [before, after].filter((part) => part.endMs - part.startMs >= MIN_PIECE_MS);
+      });
+    }
+    // The first piece keeps the clip's id, so a selection on it survives.
+    return pieces.map((piece, index) => (index === 0 ? { ...piece, id: clip.id } : piece));
+  });
+  return next.length > 0 ? next : clips;
+}
+
+/** Brings a cut stretch back, at normal speed, between the clips around it. */
+export function restoreRange(clips: Clip[], range: Range, makeId: () => string): Clip[] {
+  const missing = clips.reduce<Range[]>(
+    (left, clip) =>
+      left.flatMap((part) =>
+        clip.endMs <= part.startMs || clip.startMs >= part.endMs
+          ? [part]
+          : [
+              { startMs: part.startMs, endMs: clip.startMs },
+              { startMs: clip.endMs, endMs: part.endMs },
+            ].filter((piece) => piece.endMs - piece.startMs >= 1),
+      ),
+    [range],
+  );
+  const added = missing.map((part) => ({ id: makeId(), ...part, speed: 1 }));
+  return [...clips, ...added].sort((a, b) => a.startMs - b.startMs);
+}
+
+/** How much of a stretch is still in the video, from 0 to 1. */
+export function keptShare(clips: Clip[], range: Range) {
+  const length = range.endMs - range.startMs;
+  if (length <= 0) return clips.some((clip) => covers(clip, range.startMs)) ? 1 : 0;
+  const kept = clips.reduce(
+    (sum, clip) =>
+      sum + Math.max(0, Math.min(clip.endMs, range.endMs) - Math.max(clip.startMs, range.startMs)),
+    0,
+  );
+  return kept / length;
+}
+
 /* Spans: zooms, scenes, marks and clips all sit on the timeline the same way. */
 
 /** The empty stretch around a moment. Empty itself when the moment is taken. */

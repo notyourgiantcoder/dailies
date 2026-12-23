@@ -1,29 +1,53 @@
 import "server-only";
-import { cookies } from "next/headers";
-import { nanoid } from "nanoid";
+import { auth } from "@clerk/nextjs/server";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { HttpError } from "./http";
+import { store } from "./store";
 
-/**
- * There are no accounts. A random id in an HTTP-only cookie marks which
- * recordings belong to this browser.
- */
-const COOKIE = "dailies_owner";
-const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
-
+/** The signed-in person's Clerk id, or null. Recordings belong to this id. */
 export async function getOwnerId() {
-  return (await cookies()).get(COOKIE)?.value ?? null;
+  return (await auth()).userId ?? null;
 }
 
-export async function getOrCreateOwnerId() {
-  const existing = await getOwnerId();
-  if (existing) return existing;
+export async function requireOwnerId() {
+  const userId = await getOwnerId();
+  if (!userId) throw new HttpError(401, "Sign in to Blimp first.");
+  return userId;
+}
 
-  const ownerId = nanoid(32);
-  (await cookies()).set(COOKIE, ownerId, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production" && Boolean(process.env.VERCEL),
-    maxAge: ONE_YEAR_SECONDS,
-    path: "/",
-  });
-  return ownerId;
+/**
+ * Before accounts, a random id in this cookie marked a browser's recordings. The first time
+ * that browser signs in, they move to the account. Safe to run again: nothing is left to move.
+ */
+const LEGACY_COOKIE = "dailies_owner";
+
+export async function claimLegacyRecordings(userId: string) {
+  const jar = await cookies();
+  const legacyId = jar.get(LEGACY_COOKIE)?.value;
+  if (!legacyId || legacyId === userId) return;
+  for (const recording of await store.listRecordings(legacyId)) {
+    await store.changeOwner(recording, userId);
+  }
+  try {
+    jar.delete(LEGACY_COOKIE);
+  } catch {
+    // Pages can't change cookies, only actions and routes. It's harmless to keep.
+  }
+}
+
+/** This site's own address, as the browser or the desktop app sees it. */
+export async function siteOrigin() {
+  const list = await headers();
+  const host = list.get("x-forwarded-host") ?? list.get("host") ?? "localhost:3000";
+  const protocol =
+    list.get("x-forwarded-proto") ?? (/^(localhost|127\.)/.test(host) ? "http" : "https");
+  return `${protocol}://${host}`;
+}
+
+/** The signed-in person's id, or a trip to Blimp's own sign-in page that comes back here. */
+export async function signedInOrRedirect(returnTo: string) {
+  const userId = await getOwnerId();
+  if (!userId) redirect(`/sign-in?redirect_url=${encodeURIComponent(returnTo)}`);
+  return userId;
 }

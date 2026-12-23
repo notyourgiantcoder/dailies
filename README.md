@@ -1,13 +1,47 @@
-# Dailies
+# Blimp
 
 Record your screen or take a screenshot, share the link, and restyle it afterwards.
 
 Most recorders make you choose: a quick link to a raw video, or a polished video after an export.
-Dailies does both on one link. The screen and camera are saved as separate files, and edits are saved
+Blimp does both on one link. The screen and camera are saved as separate files, and edits are saved
 as a small list of settings that the player draws live. The link never needs an export, so moving
 your face or changing the background updates a link you've already sent.
 
-The name comes from film crews, who review the day's raw footage together each evening.
+The name comes from the blimp: it floats above everything, and never gets in the shot.
+
+## Get Blimp
+
+Use it in the browser at https://dailies-swart.vercel.app, or get the desktop app, which records any app:
+[Windows](https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-Setup.exe) ·
+[Mac, Apple silicon](https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-mac-arm64.dmg) ·
+[Mac, Intel](https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-mac-x64.dmg) ·
+[Linux](https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-linux.AppImage).
+It isn't signed yet, so your computer asks you to confirm it the first time.
+
+### Let your coding agent set it up
+
+Paste this into Claude Code, Cursor, Codex or any agent that can run commands. It downloads the
+right version, installs it and opens it, with nothing for you to set up. Videos upload to the
+hosted site, so every link works for anyone.
+
+```text
+Install and open Blimp, a free screen recorder, on this computer. Don't clone the repo or install Node: just download the ready-made app. Share links run through https://dailies-swart.vercel.app, so they work for anyone. When it opens, I sign in with my browser and choose where my videos are kept: my Google Drive, or an S3-compatible bucket (Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO). If I want a bucket, help me make one and a key that can only reach it.
+
+1. Work out my operating system and processor (Windows, macOS on Apple silicon or Intel, or Linux).
+2. Download the matching file from the latest release of https://github.com/notyourgiantcoder/dailies:
+   - Windows: https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-Setup.exe
+   - macOS, Apple silicon: https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-mac-arm64.dmg
+   - macOS, Intel: https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-mac-x64.dmg
+   - Linux: https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-linux.AppImage
+3. Install it:
+   - Windows (PowerShell): run Unblock-File on the download, then Start-Process it with the argument /S and -Wait. It installs for me only, into %LOCALAPPDATA%\Programs\Blimp, with no admin rights. Then start %LOCALAPPDATA%\Programs\Blimp\Blimp.exe.
+   - macOS: mount the .dmg with hdiutil, copy Blimp.app to /Applications (or ~/Applications if that fails), then detach it. The app isn't signed by Apple, so run xattr -cr on the copied app, then codesign --force --deep --sign - on it, then open it with open -a.
+   - Linux: move the AppImage to ~/Applications, make it executable, and start it in the background.
+4. Check it started: a Blimp process is running, and its small launcher window is in the corner of my screen (it also lives in the tray or menu bar).
+5. Tell me in a few lines how to use it: pick Display, Window, Area or Camera; pick Instant (stop and the link is copied) or Studio (an editor opens to polish it); pick Notch or Bar for the floating controls; press Start recording. On macOS, say I'll be asked to allow Screen Recording, Camera and Microphone in System Settings, and may need to restart Blimp after allowing Screen Recording.
+
+If a download fails because no release exists yet, stop and tell me, rather than building from source.
+```
 
 ## Run it
 
@@ -18,6 +52,28 @@ npm run dev
 
 That's all. With no keys set, videos and data go to a local `.data` folder. Use Chrome or Edge for
 the full experience.
+
+### The desktop app
+
+The web recorder lives in a tab. The desktop app records any app, the way a native recorder does:
+a small launcher in the tray, and controls and a camera bubble that float above every window and
+are left out of the video.
+
+```bash
+npm run dev                 # the site, which the app's windows load
+npm run desktop             # opens the app against http://localhost:3000
+npm run desktop:win         # makes desktop/dist/win-unpacked/Blimp.exe
+```
+
+The built app loads the hosted site, so deploy first. To point it somewhere else, start it with
+`--url=http://localhost:3000` or set `DAILIES_URL`.
+
+### AI notes
+
+After each recording, AI writes a title, a summary, chapters and a transcript you can click
+through. On Vercel it works once [AI Gateway](https://vercel.com/docs/ai-gateway) is enabled for
+the project. On your own computer, put an AI Gateway key in `.env.local` as `AI_GATEWAY_API_KEY`.
+Without one, recording works as before and no notes are made.
 
 ## What it does
 
@@ -34,6 +90,9 @@ the full experience.
 - **Save looks** and reuse them on the next video
 - **Recover:** if the tab crashes, the recording is offered back when you return
 - **Comment** at a moment in the video, no account needed
+- **Record from the desktop:** a display, one window, an area you drag out, or just the camera, with
+  system sound on Windows. The notch or the bar floats above every app and stays out of the video
+- **AI notes:** a better title, a summary, chapters and a clickable transcript, made after each take
 
 ## How it works
 
@@ -44,14 +103,16 @@ camera ─ MediaRecorder ─┬─ 5 MB parts ─ signed URL ─ storage ─┘
                         └─ IndexedDB backup
 ```
 
-| Folder                  | Job                                                          |
-| ----------------------- | ------------------------------------------------------------ |
-| `src/recorder`          | Capture, recording, live upload, backup and rescue. No UI.   |
-| `src/render`            | Draws any moment onto a canvas, and makes MP4, GIF and PNG   |
-| `src/components/player` | Plays two files as one video, skipping cuts                  |
-| `src/components/editor` | Changes the edits, for videos and screenshots alike          |
-| `src/server`            | Rules, plus swappable storage and data (Vercel Blob or disk) |
-| `src/lib`               | Types and pure maths shared by all of the above              |
+| Folder                   | Job                                                          |
+| ------------------------ | ------------------------------------------------------------ |
+| `src/recorder`           | Capture, recording, live upload, backup and rescue. No UI.   |
+| `src/render`             | Draws any moment onto a canvas, and makes MP4, GIF and PNG   |
+| `src/components/player`  | Plays two files as one video, skipping cuts                  |
+| `src/components/editor`  | Changes the edits, for videos and screenshots alike          |
+| `src/server`             | Rules, plus swappable storage and data (Vercel Blob or disk) |
+| `src/lib`                | Types and pure maths shared by all of the above              |
+| `src/components/desktop` | The desktop app's windows, served by the site                |
+| `desktop`                | The Electron shell: tray, floating windows, screen picking   |
 
 ### Decisions worth explaining
 
@@ -80,9 +141,21 @@ camera ─ MediaRecorder ─┬─ 5 MB parts ─ signed URL ─ storage ─┘
 Blob holds the videos and a small JSON file for each recording, so there is nothing else to set up.
 Uploads go straight from the browser to Blob, and videos play through signed links that expire.
 
-Recordings stop at 10 minutes, and new ones are refused at 650 MB. That keeps the project inside
+Recordings stop at 10 minutes, and new ones are refused at 650 MB, or once a visitor keeps 50. That keeps the project inside
 Vercel's free 1 GB, which locks for 30 days if it's passed. Change `MAX_DURATION_MS` and
 `FULL_AT_BYTES` on a paid plan.
+
+## Release the desktop app
+
+Push a tag and GitHub builds the app for Windows, macOS and Linux and publishes it as a release:
+
+```bash
+npm --prefix desktop version 0.2.0 --no-git-tag-version   # the version must match the tag
+git commit -am "Desktop 0.2.0" && git tag v0.2.0 && git push --follow-tags
+```
+
+The files keep the same names in every release, so the download links above and the agent prompt
+always fetch the newest. The app loads the hosted site, set in `desktop/main.mjs`.
 
 ## Tests
 
@@ -94,11 +167,13 @@ npm run test:e2e    # the whole flow in real Chrome, against a running app
 ## Known limits
 
 - Zooms are placed by hand. A website can't see clicks in other apps.
-- Phones can record the camera only, because mobile browsers can't share the screen.
 - Blur on a shared video covers it in the player, but the original file is still behind the link.
   Export the video when something must stay private. Screenshots don't have this problem.
-- There are no captions, cursor effects or automatic zooms yet.
-- Recording is open to anyone who visits. Add rate limiting before sharing it widely.
+- There are no cursor effects or automatic zooms yet. Subtitles and editing by script need AI notes.
+- Recording happens only in the desktop app, signed in, with storage connected. Videos go to each
+  person's own Google Drive or bucket; Blimp's Blob store keeps only titles, edits and comments.
+- A recording saved to Google Drive can't be rescued after a crash mid-upload, as bucket ones can.
+- The desktop app isn't signed, so Windows SmartScreen and macOS Gatekeeper ask before it opens.
 
 ## Credits
 

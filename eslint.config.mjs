@@ -12,7 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The desktop app's packaged output.
+    "desktop/dist/**",
   ]),
+  // Electron loads sandboxed preload scripts as CommonJS, so they must use require().
+  { files: ["desktop/preload.cjs"], rules: { "@typescript-eslint/no-require-imports": "off" } },
 ]);
 
 export default eslintConfig;

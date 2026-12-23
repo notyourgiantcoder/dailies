@@ -33,6 +33,26 @@ const milliseconds = z.number().min(0).max(MAX_DURATION_MS);
 
 export type Track = { mimeType: string };
 
+/** A stretch of speech, timed against the original video. */
+export type TranscriptLine = { startMs: number; endMs: number; text: string };
+
+/**
+ * What AI made of the recording: a summary, chapters and a transcript. Times are in the
+ * original video, like comments, so trimming never moves them.
+ */
+export type AiNotes = {
+  status: "working" | "ready" | "failed" | "silent";
+  summary?: string;
+  chapters?: { atMs: number; title: string }[];
+  transcript?: TranscriptLine[];
+  /** Each word with its own time, for editing by script and for subtitles. */
+  words?: TranscriptLine[];
+};
+
+/** Speech is sent as small audio-only files, well under Vercel's 4.5 MB request limit. */
+export const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
+export const AUDIO_TYPES = ["audio/webm", "audio/mp4", "audio/ogg"];
+
 /** What the browser is allowed to know about a recording. */
 export type Recording = {
   id: string;
@@ -46,12 +66,16 @@ export type Recording = {
   edit: Edit;
   /** Changes each time a screenshot is shared. Missing until the first time. */
   sharedVersion?: string;
+  /** Missing when AI never looked at it. */
+  ai?: AiNotes;
   createdAt: string;
 };
 
 /** Where the browser should send one part. */
 export type UploadTarget =
   | { kind: "url"; url: string }
+  /** A Google Drive upload session: parts go to one address, in order, marked by byte. */
+  | { kind: "drive"; url: string }
   | { kind: "vercel-blob"; pathname: string; key: string; uploadId: string; token: string };
 
 export type Comment = {

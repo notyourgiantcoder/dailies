@@ -1,16 +1,19 @@
 import {
   AppWindow,
   AudioLines,
+  AudioWaveform,
   Camera,
+  Captions,
   Clapperboard,
   Download,
   EyeOff,
-  Gauge,
+  FileText,
   Image,
   type LucideIcon,
   PenTool,
   PictureInPicture2,
   Scissors,
+  Sparkles,
   ZoomIn,
 } from "lucide-react";
 
@@ -36,13 +39,33 @@ const KIT: { icon: LucideIcon; name: string; detail: string }[] = [
     detail: "Split anywhere and drop the slow bits. Drag an edge to bring them back.",
   },
   {
+    icon: FileText,
+    name: "Edit by script.",
+    detail: "Every word is written out. Select a sentence and delete it, and the video follows.",
+  },
+  {
+    icon: AudioWaveform,
+    name: "Silences and ums, gone.",
+    detail: "One click takes out the pauses, the dead air at each end, and the filler words.",
+  },
+  {
+    icon: Captions,
+    name: "Subtitles.",
+    detail: "Written from what you said, in four styles, with each word lit as it's spoken.",
+  },
+  {
+    icon: Sparkles,
+    name: "Notes that write themselves.",
+    detail: "A title, a summary, chapters and a transcript appear after each recording.",
+  },
+  {
     icon: ZoomIn,
     name: "Zoom in on the detail.",
     detail: "Click the timeline, then drag a frame around what people should look at.",
   },
   {
     icon: Clapperboard,
-    name: "Scenes.",
+    name: "Layouts.",
     detail: "Fill the frame with your face for a moment, then go back to the screen.",
   },
   {
@@ -63,12 +86,7 @@ const KIT: { icon: LucideIcon; name: string; detail: string }[] = [
   {
     icon: PictureInPicture2,
     name: "Controls that float.",
-    detail: "Pause and stop from a small window above your other apps, in Chrome and Edge.",
-  },
-  {
-    icon: Gauge,
-    name: "Watch at your own pace.",
-    detail: "Up to double speed, with keys for play, skip, mute and full screen.",
+    detail: "Pause and stop from above your other apps, in Chrome, Edge or the desktop app.",
   },
   {
     icon: EyeOff,

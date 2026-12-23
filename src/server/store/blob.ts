@@ -1,7 +1,7 @@
 import "server-only";
 import { BlobPreconditionFailedError, del, get, head, list, put } from "@vercel/blob";
 import type { Comment } from "@/lib/recording";
-import type { Store, StoredRecording } from "./types";
+import type { Account, Store, StoredRecording } from "./types";
 
 /** One small JSON file per recording, with its comments inside. */
 type Document = StoredRecording & { comments: Comment[] };
@@ -10,6 +10,8 @@ const MAX_ATTEMPTS = 5;
 const documentPath = (id: string) => `data/recordings/${id}.json`;
 /** An entry here is how a library finds its recordings without reading everyone's. */
 const ownerFolder = (ownerId: string) => `data/owners/${ownerId}/`;
+const accountPath = (userId: string) => `data/accounts/${userId}.json`;
+const temporaryPath = (key: string) => `data/temporary/${key}.json`;
 
 export function createBlobStore(token: string): Store {
   const options = { token, access: "private" } as const;
@@ -43,6 +45,19 @@ export function createBlobStore(token: string): Store {
     }
   }
 
+  async function readJson<T>(pathname: string) {
+    const found = await get(pathname, { ...options, useCache: false });
+    if (!found?.stream) return null;
+    return (await new Response(found.stream).json()) as T;
+  }
+
+  const writeJson = (pathname: string, value: unknown) =>
+    put(pathname, JSON.stringify(value), {
+      ...options,
+      contentType: "application/json",
+      allowOverwrite: true,
+    });
+
   return {
     async insertRecording(recording) {
       const document: Document = { ...recording, comments: [] };
@@ -73,6 +88,12 @@ export function createBlobStore(token: string): Store {
     deleteRecording: ({ id, ownerId }) =>
       del([documentPath(id), ownerFolder(ownerId) + id], { token }),
 
+    async changeOwner(recording, ownerId) {
+      await change(recording.id, (current) => ({ ...current, ownerId }));
+      await put(ownerFolder(ownerId) + recording.id, recording.id, options);
+      await del(ownerFolder(recording.ownerId) + recording.id, { token });
+    },
+
     insertComment: (recordingId, comment) =>
       change(recordingId, (current) => ({
         ...current,
@@ -82,6 +103,23 @@ export function createBlobStore(token: string): Store {
     async listComments(recordingId) {
       const comments = (await read(recordingId))?.comments ?? [];
       return comments.sort((a, b) => a.atMs - b.atMs);
+    },
+
+    findAccount: (userId) => readJson<Account>(accountPath(userId)),
+
+    saveAccount: async (account) => {
+      await writeJson(accountPath(account.userId), account);
+    },
+
+    putTemporary: async (key, value, ttlMs) => {
+      await writeJson(temporaryPath(key), { value, expiresAt: Date.now() + ttlMs });
+    },
+
+    async takeTemporary<T>(key: string) {
+      const kept = await readJson<{ value: T; expiresAt: number }>(temporaryPath(key));
+      if (!kept) return null;
+      await del(temporaryPath(key), { token });
+      return kept.expiresAt > Date.now() ? kept.value : null;
     },
   };
 }

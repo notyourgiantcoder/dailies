@@ -1,6 +1,7 @@
 import type { BackdropId } from "./backdrops";
 import type { Edit } from "./edit";
 import type {
+  AiNotes,
   Comment,
   ImageKind,
   MediaKind,
@@ -63,8 +64,9 @@ export const api = {
     input: { author: string; body: string; atMs: number },
   ): Promise<Comment> => (await send("POST", `/recordings/${id}/comments`, input)).json(),
 
-  createScreenshot: async (image: Blob): Promise<Recording> =>
-    (await send("POST", "/screenshots", image)).json(),
+  /** Sends the speech for AI notes. Without it, tries again with what was sent last time. */
+  startNotes: async (id: string, speech?: Blob): Promise<AiNotes> =>
+    (await send("POST", `/recordings/${id}/ai`, speech ?? new Blob([]))).json(),
 
   saveImage: async (id: string, kind: ImageKind, image: Blob): Promise<{ version: string }> =>
     (await send("PUT", `/recordings/${id}/images/${kind}`, image)).json(),

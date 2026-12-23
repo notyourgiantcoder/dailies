@@ -84,7 +84,7 @@ const pick = async (name) => {
 await pick("Instant link");
 await pick("Crash rescue");
 await page.getByRole("button", { name: "Close the tab" }).click();
-await page.getByRole("button", { name: "Open Dailies again" }).click();
+await page.getByRole("button", { name: "Open Blimp again" }).click();
 await page.getByRole("button", { name: "Get it back" }).click();
 await page.getByText("Uploaded to the same link").waitFor();
 await pick("Notch or bar");
@@ -119,9 +119,6 @@ let expected = -Date.now();
 await page.waitForTimeout((RECORD_SECONDS * 1000) / 2);
 assert.match(await page.getByRole("timer").innerText(), /^0:0[2-4]$/);
 await shot("3-recording-bar");
-await page.getByRole("button", { name: "More" }).click();
-await page.waitForTimeout(600);
-await shot("3-recording-bar-open");
 await page.getByRole("button", { name: "Switch to the notch" }).click();
 await page.mouse.move(700, 600);
 await page.waitForTimeout(400);
@@ -144,7 +141,7 @@ step("records, pauses, resumes and saves");
 const id = new URL(page.url()).pathname.split("/").pop();
 const read = async () => (await page.request.get(`${BASE}/api/recordings/${id}`)).json();
 const saved = await read();
-assert.ok(Math.abs(saved.durationMs - expected) < 500, `length was ${saved.durationMs}`);
+assert.ok(Math.abs(saved.durationMs - expected) < 500, `length was ${saved.durationMs}, expected ${expected}`);
 assert.ok(!JSON.stringify(saved).includes("uploadId"), "upload ids must stay on the server");
 step("leaves out paused time and private fields");
 
@@ -163,6 +160,7 @@ const drag = async (from, to) => {
 };
 const middle = ({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 });
 
+await page.getByRole("tab", { name: "Style" }).click();
 await page.getByRole("radio", { name: "Violet silk" }).click();
 await page.getByRole("tab", { name: "Camera" }).click();
 await page.getByRole("radio", { name: "Rounded square" }).click();
@@ -204,6 +202,7 @@ step("trims, splits, speeds up and undoes");
 
 await page.getByRole("button", { name: "Back to the start" }).click();
 await page.waitForTimeout(400);
+await page.getByRole("tab", { name: "Draw" }).click();
 const tools2 = page.getByRole("toolbar", { name: "Draw on the picture" });
 const canvasBox = await page.locator("canvas[role=img]").boundingBox();
 const at = (x, y) => ({

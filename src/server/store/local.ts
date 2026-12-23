@@ -3,10 +3,14 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { Comment } from "@/lib/recording";
 import { localDataDir } from "../config";
-import type { Store, StoredRecording } from "./types";
+import type { Account, Store, StoredRecording } from "./types";
 
 const recordingsDir = path.join(localDataDir, "recordings");
 const commentsDir = path.join(localDataDir, "comments");
+const accountsDir = path.join(localDataDir, "accounts");
+const temporaryDir = path.join(localDataDir, "temporary");
+/** Clerk user ids and our own keys are letters, digits, _ and -, so they're safe as names. */
+const safeName = (name: string) => name.replace(/[^\w-]/g, "_");
 
 async function readJson<T>(file: string): Promise<T | null> {
   try {
@@ -65,6 +69,12 @@ export const localStore: Store = {
     await fs.rm(commentsFile(id), { force: true });
   },
 
+  changeOwner: ({ id }, ownerId) =>
+    inTurn(async () => {
+      const recording = await readJson<StoredRecording>(recordingFile(id));
+      if (recording) await writeJson(recordingFile(id), { ...recording, ownerId });
+    }),
+
   insertComment: (recordingId, comment) =>
     inTurn(async () => {
       const comments = (await readJson<Comment[]>(commentsFile(recordingId))) ?? [];
@@ -74,5 +84,24 @@ export const localStore: Store = {
   async listComments(recordingId) {
     const comments = (await readJson<Comment[]>(commentsFile(recordingId))) ?? [];
     return comments.sort((a, b) => a.atMs - b.atMs);
+  },
+
+  findAccount: (userId) => readJson<Account>(path.join(accountsDir, `${safeName(userId)}.json`)),
+
+  saveAccount: (account) =>
+    inTurn(() => writeJson(path.join(accountsDir, `${safeName(account.userId)}.json`), account)),
+
+  putTemporary: (key, value, ttlMs) =>
+    writeJson(path.join(temporaryDir, `${safeName(key)}.json`), {
+      value,
+      expiresAt: Date.now() + ttlMs,
+    }),
+
+  async takeTemporary<T>(key: string) {
+    const file = path.join(temporaryDir, `${safeName(key)}.json`);
+    const kept = await readJson<{ value: T; expiresAt: number }>(file);
+    if (!kept) return null;
+    await fs.rm(file, { force: true });
+    return kept.expiresAt > Date.now() ? kept.value : null;
   },
 };

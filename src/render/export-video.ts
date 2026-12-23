@@ -18,7 +18,8 @@ import {
 import { mediaPath } from "@/lib/api";
 import type { Clip, Edit } from "@/lib/edit";
 import type { Recording, TrackKind } from "@/lib/recording";
-import { clipsOf, toSource, totalLength } from "@/lib/timeline";
+import { toCaptions, wordsOf } from "@/lib/words";
+import { clipsOf, keptShare, toSource, totalLength } from "@/lib/timeline";
 import type { Picture } from "./background";
 import { newCanvas } from "./blur";
 import { ExportError } from "./export-error";
@@ -117,6 +118,8 @@ async function drawFrames(
   await prepare?.(canvas);
 
   const draw = createSceneRenderer();
+  const kept = clipsOf(edit.clips, recording.durationMs);
+  const captions = toCaptions(wordsOf(recording.ai).filter((word) => keptShare(kept, word) >= 0.5));
   const sources: Sources = { background };
   for (const [index, timeMs] of times.entries()) {
     signal.throwIfAborted();
@@ -125,7 +128,7 @@ async function drawFrames(
     sources.screen = asPicture(screenFrame?.value) ?? sources.screen;
     sources.camera = asPicture(cameraFrame?.value) ?? sources.camera;
     const known = { ...raw, ...withoutGaps(ratiosOf(sources)) };
-    draw(ctx, edit, sources, planFrame(edit, stage, known, timeMs));
+    draw(ctx, edit, sources, planFrame(edit, stage, known, timeMs), { captions });
     await onFrame(canvas, index);
     job.onProgress((index + 1) / times.length);
   }

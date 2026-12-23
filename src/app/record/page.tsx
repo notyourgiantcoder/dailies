@@ -1,14 +1,6 @@
-import type { Metadata } from "next";
-import { RecorderPage } from "@/components/recorder/recorder-page";
-import { canSaveRecordings } from "@/server/config";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Record" };
-
-type Props = { searchParams: Promise<{ screenshot?: string }> };
-
-export default async function Page({ searchParams }: Props) {
-  const { screenshot } = await searchParams;
-  return (
-    <RecorderPage canSave={canSaveRecordings} startWithScreenshot={screenshot !== undefined} />
-  );
+/** Recording moved to the desktop app. Old links land on its download. */
+export default function Page() {
+  redirect("/#desktop");
 }

@@ -2,7 +2,7 @@ import { Choices } from "@/components/ui/choices";
 import type { Edit } from "@/lib/edit";
 import { cameraLimits, type Size } from "@/render/geometry";
 import { Section, Slider, Switch } from "../controls";
-import { LAYOUTS, SHAPES } from "../options";
+import { SHAPES } from "../options";
 import type { ChangeEdit } from "../use-editor";
 
 const MARGIN = 0.03;
@@ -41,16 +41,6 @@ export function CameraPanel({
 
   return (
     <div className="space-y-5">
-      {hasScreen && (
-        <Section title="Layout">
-          <Choices
-            name="Layout"
-            options={LAYOUTS}
-            value={layout}
-            onChange={(next) => change((current) => ({ ...current, layout: next }))}
-          />
-        </Section>
-      )}
       {hasScreen && layout === "both" && (
         <Section title="Bubble">
           <Choices

@@ -9,7 +9,7 @@ import { getRecording, listComments } from "@/server/recordings";
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ studio?: string }>;
+  searchParams: Promise<{ studio?: string; shared?: string }>;
 };
 
 const loadRecording = cache(getRecording);
@@ -35,12 +35,16 @@ export default async function Page({ params, searchParams }: Props) {
       <ScreenshotPage recording={recording} />
     );
   }
+  const query = await searchParams;
   return (
     <WatchPage
       recording={recording}
       initialComments={await listComments(id)}
       isOwner={isOwner}
-      startInStudio={(await searchParams).studio !== undefined}
+      startInStudio={query.studio !== undefined}
+      justShared={
+        isOwner && query.shared !== undefined ? { copied: query.shared === "copied" } : null
+      }
     />
   );
 }

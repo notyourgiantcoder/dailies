@@ -1,0 +1,121 @@
+"use client";
+
+import { type ReactNode, useEffect, useRef } from "react";
+
+// Parts shared by the desktop launcher and the web recorder's setup panel. Both wrap them in
+// `.kit`, which styles them for a dark or a light background.
+
+/** A thin bar that moves with your voice, so a dead mic shows up before you record. */
+export function MicLevel({ deviceId, active }: { deviceId?: string; active: boolean }) {
+  const bar = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const meter = bar.current;
+    if (!active || !meter) return;
+    let cancelled = false;
+    let stop = () => {};
+    navigator.mediaDevices
+      .getUserMedia({ audio: deviceId ? { deviceId: { exact: deviceId } } : true })
+      .then((stream) => {
+        if (cancelled) return stream.getTracks().forEach((track) => track.stop());
+        const context = new AudioContext();
+        // Without a click first, Chromium may start it paused.
+        void context.resume().catch(() => undefined);
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 512;
+        context.createMediaStreamSource(stream).connect(analyser);
+        const samples = new Uint8Array(analyser.fftSize);
+        let frame = 0;
+        let shown = 0;
+        const draw = () => {
+          analyser.getByteTimeDomainData(samples);
+          let peak = 0;
+          for (const sample of samples) peak = Math.max(peak, Math.abs(sample - 128) / 128);
+          shown = Math.max(peak * 1.6, shown * 0.88);
+          meter.style.transform = `scaleX(${Math.min(1, shown)})`;
+          frame = requestAnimationFrame(draw);
+        };
+        draw();
+        stop = () => {
+          cancelAnimationFrame(frame);
+          stream.getTracks().forEach((track) => track.stop());
+          void context.close().catch(() => undefined);
+        };
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      stop();
+      meter.style.transform = "scaleX(0)";
+    };
+  }, [deviceId, active]);
+  return (
+    <span aria-hidden className="mr-3 mb-2.5 ml-14 block h-1 overflow-hidden rounded-full bg-hover">
+      <span
+        ref={bar}
+        className="block h-full origin-left scale-x-0 rounded-full bg-[#30d158] transition-transform duration-75"
+      />
+    </span>
+  );
+}
+
+/** A camera, microphone or sound source: which one, and an On/Off switch. */
+export function DeviceRow({
+  label,
+  icon,
+  isOn,
+  disabled = false,
+  onToggle,
+  devices = [],
+  deviceId,
+  onDevice,
+  children,
+}: {
+  label: string;
+  icon: ReactNode;
+  isOn: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+  devices?: MediaDeviceInfo[];
+  deviceId?: string;
+  onDevice?: (id: string) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={disabled ? "opacity-40" : ""}>
+      <div className="flex h-12 items-center gap-2.5 pr-2 pl-1.5">
+        <span className={`row-icon ${isOn ? "" : "text-soft"}`}>{icon}</span>
+        {devices.length > 0 && onDevice && isOn ? (
+          <select
+            aria-label={`Which ${label.toLowerCase()}`}
+            value={deviceId ?? devices[0].deviceId}
+            onChange={(event) => onDevice(event.target.value)}
+            disabled={disabled}
+            className="device-select"
+          >
+            {devices.map((device) => (
+              <option key={device.deviceId} value={device.deviceId}>
+                {device.label || label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className={`flex-1 truncate text-sm font-medium ${isOn ? "" : "text-soft"}`}>
+            {isOn ? label : `No ${label.toLowerCase()}`}
+          </span>
+        )}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={isOn}
+          aria-label={label}
+          disabled={disabled}
+          onClick={onToggle}
+          className="toggle-pill"
+        >
+          {isOn ? "On" : "Off"}
+        </button>
+      </div>
+      {isOn && children}
+    </div>
+  );
+}

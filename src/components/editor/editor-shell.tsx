@@ -3,13 +3,19 @@
 import {
   AudioLines,
   Bookmark,
+  Captions as CaptionsIcon,
   Check,
   Crop as CropIcon,
-  Image as ImageIcon,
-  MousePointer2,
+  FileText,
+  LayoutDashboard,
+  Palette,
+  PenTool,
+  RectangleHorizontal,
   Redo2,
+  Scissors,
   Undo2,
   UserRound,
+  ZoomIn,
 } from "lucide-react";
 import { nanoid } from "nanoid";
 import Link from "next/link";
@@ -19,6 +25,7 @@ import { Playback } from "@/components/player/playback";
 import { shapeOf, Stage } from "@/components/player/stage";
 import { usePlaybackState } from "@/components/player/use-playback";
 import { Button, IconButton } from "@/components/ui/button";
+import { wordsOf } from "@/lib/words";
 import { Mark as Logo } from "@/components/ui/mark";
 import { Title } from "@/components/watch/title";
 import { type Aspect, type Clip, type Edit, FULL_CROP, type MarkType } from "@/lib/edit";
@@ -29,12 +36,19 @@ import type { Size } from "@/render/geometry";
 import { planFrame, type Ratio } from "@/render/scene";
 import { CanvasOverlay } from "./canvas-overlay";
 import { CropOverlay } from "./crop-overlay";
-import { ASPECT_NAMES, MARKS } from "./options";
+import { ASPECT_NAMES } from "./options";
 import { BackgroundPanel } from "./panels/background-panel";
 import { CameraPanel } from "./panels/camera-panel";
+import { CaptionsPanel } from "./panels/captions-panel";
+import { CutPanel } from "./panels/cut-panel";
+import { DrawPanel } from "./panels/draw-panel";
 import { ItemPanel } from "./panels/item-panel";
+import { LayoutPanel } from "./panels/layout-panel";
 import { LooksPanel } from "./panels/looks-panel";
 import { SoundPanel } from "./panels/sound-panel";
+import { ZoomPanel } from "./panels/zoom-panel";
+import { ScriptPanel } from "./script-panel";
+import { useLoudness } from "./use-loudness";
 import { removeItem, type Selection, updateItem } from "./selection";
 import { Timeline } from "./timeline";
 import type { Editor } from "./use-editor";
@@ -89,6 +103,10 @@ export function EditorShell({
   const hasScreen = Boolean(recording.tracks.screen);
   const hasCamera = Boolean(recording.tracks.camera);
   const moment = isScreenshot ? null : timeMs;
+  const words = useMemo(() => wordsOf(recording.ai), [recording.ai]);
+  const loudness = useLoudness(recording, !isScreenshot);
+  const [tab, setTab] = useState(isScreenshot ? "draw" : "cut");
+  const [isScriptOpen, setIsScriptOpen] = useState(!isScreenshot);
 
   const isPlacingZoom = selection?.list === "zooms" && !isPlaying;
   // While cropping or placing a zoom, the picture shows with nothing else in the way.
@@ -212,10 +230,58 @@ export function EditorShell({
   };
 
   const tabs = [
+    !isScreenshot && {
+      id: "cut",
+      label: "Cut",
+      icon: <Scissors />,
+      panel: playback && (
+        <CutPanel
+          clips={clips}
+          hasCuts={edit.clips.length > 0}
+          change={change}
+          playback={playback}
+          words={words}
+          loudness={loudness}
+          canDeleteClip={selection?.list === "clips" && clips.length > 1}
+          onDeleteClip={removeSelected}
+        />
+      ),
+    },
+    hasScreen &&
+      hasCamera && {
+        id: "layout",
+        label: "Layout",
+        icon: <LayoutDashboard />,
+        panel: (
+          <LayoutPanel
+            edit={edit}
+            change={change}
+            playback={playback}
+            durationMs={durationMs}
+            hasScreen={hasScreen}
+            hasCamera={hasCamera}
+            onSelect={setSelection}
+          />
+        ),
+      },
+    !isScreenshot && {
+      id: "zoom",
+      label: "Zoom",
+      icon: <ZoomIn />,
+      panel: playback && (
+        <ZoomPanel
+          edit={edit}
+          change={change}
+          playback={playback}
+          durationMs={durationMs}
+          onSelect={setSelection}
+        />
+      ),
+    },
     {
-      id: "background",
-      label: "Background",
-      icon: <ImageIcon />,
+      id: "style",
+      label: "Style",
+      icon: <Palette />,
       panel: <BackgroundPanel recordingId={recording.id} edit={edit} change={change} />,
     },
     hasCamera && {
@@ -232,10 +298,29 @@ export function EditorShell({
       ),
     },
     !isScreenshot && {
-      id: "sound",
-      label: "Sound",
+      id: "subtitles",
+      label: "Subtitles",
+      icon: <CaptionsIcon />,
+      panel: (
+        <CaptionsPanel
+          edit={edit}
+          change={change}
+          notes={recording.ai}
+          hasWords={words.length > 0}
+        />
+      ),
+    },
+    !isScreenshot && {
+      id: "audio",
+      label: "Audio",
       icon: <AudioLines />,
       panel: <SoundPanel edit={edit} change={change} />,
+    },
+    {
+      id: "draw",
+      label: "Draw",
+      icon: <PenTool />,
+      panel: <DrawPanel tool={tool} onTool={pickTool} />,
     },
     {
       id: "looks",
@@ -245,15 +330,21 @@ export function EditorShell({
     },
   ].filter((tab) => tab !== false);
 
+  const activeTab = tabs.some(({ id }) => id === tab) ? tab : tabs[0].id;
+  const hasItemPanel =
+    selection &&
+    (selection.list === "clips" || edit[selection.list].some(({ id }) => id === selection.id));
+
   return (
-    <div className="relative isolate flex min-h-dvh flex-col gap-4 px-3 pb-4 text-ink sm:px-5 lg:h-dvh">
+    <div className="studio relative isolate flex min-h-dvh flex-col gap-3 px-3 pb-3 text-ink lg:h-dvh">
       <div className="room fixed inset-0 -z-10" />
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-3">
         <Link href="/library" aria-label="Library" className="rounded-md">
-          <Logo className="size-8" />
+          <Logo className="size-10" />
         </Link>
         <div className="min-w-0 flex-1">
           <Title
+            key={recording.title}
             recordingId={recording.id}
             title={recording.title}
             isOwner
@@ -272,11 +363,72 @@ export function EditorShell({
             <Redo2 />
           </IconButton>
         </div>
+        {!isScreenshot && (
+          <Button
+            aria-pressed={isScriptOpen}
+            onClick={() => setIsScriptOpen(!isScriptOpen)}
+            className="aria-pressed:bg-hover aria-pressed:text-accent-strong"
+          >
+            <FileText /> Script
+          </Button>
+        )}
         <div className="flex gap-2">{actions}</div>
       </header>
 
-      <div className="grid min-h-0 flex-1 gap-4 max-lg:contents lg:grid-cols-[minmax(0,1fr)_21.5rem]">
-        <div className="flex min-h-0 min-w-0 flex-col items-center gap-3">
+      <Tabs.Root
+        value={activeTab}
+        onValueChange={(next) => {
+          setTab(next);
+          setSelection(null);
+        }}
+        orientation="vertical"
+        className={`grid min-h-0 flex-1 gap-3 max-lg:contents ${
+          isScriptOpen && !isScreenshot
+            ? "lg:grid-cols-[4.25rem_19.5rem_minmax(0,1fr)_20rem]"
+            : "lg:grid-cols-[4.25rem_19.5rem_minmax(0,1fr)]"
+        }`}
+      >
+        <Tabs.List
+          aria-label="Tools"
+          className="mat scroll-slim flex gap-1 overflow-auto p-1.5 max-lg:order-2 lg:flex-col"
+        >
+          {tabs.map(({ id, label, icon }) => (
+            <Tabs.Trigger
+              key={id}
+              value={id}
+              className="flex min-w-14 shrink-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[0.6875rem] font-semibold text-soft transition-colors hover:bg-hover hover:text-ink data-[state=active]:bg-accent data-[state=active]:text-on-accent [&_svg]:size-5"
+            >
+              {icon}
+              {label}
+            </Tabs.Trigger>
+          ))}
+        </Tabs.List>
+
+        <aside
+          aria-label="Settings"
+          className="mat scroll-slim min-h-0 overflow-y-auto p-5 max-lg:order-3"
+        >
+          {hasItemPanel ? (
+            <div className="space-y-6">
+              {activeTab === "draw" && <DrawPanel tool={tool} onTool={pickTool} />}
+              <ItemPanel
+                edit={{ ...edit, clips }}
+                change={change}
+                selection={selection}
+                onSelect={setSelection}
+                isScreenshot={isScreenshot}
+              />
+            </div>
+          ) : (
+            tabs.map(({ id, panel }) => (
+              <Tabs.Content key={id} value={id} className="focus-visible:outline-none">
+                {panel}
+              </Tabs.Content>
+            ))
+          )}
+        </aside>
+
+        <div className="flex min-h-0 min-w-0 flex-col items-center gap-3 max-lg:order-1">
           <div className="grid w-full flex-1 place-items-center [container-type:size] max-lg:h-[min(56dvh,75vw)] max-lg:flex-none">
             <div
               style={{ aspectRatio: shape, width: `min(100cqw, 100cqh * ${shape})` }}
@@ -295,103 +447,63 @@ export function EditorShell({
               </Stage>
             </div>
           </div>
-          <div className="flex max-w-full flex-wrap items-center justify-center gap-3">
+          <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
             {isCropping ? (
-              <div className="hardware flex gap-1 rounded-2xl p-1.5">
+              <>
                 <Button onClick={() => change((current) => ({ ...current, crop: FULL_CROP }))}>
                   Reset
                 </Button>
                 <Button variant="accent" onClick={() => setIsCropping(false)}>
                   <Check /> Done cropping
                 </Button>
-              </div>
+              </>
             ) : (
-              <div
-                role="toolbar"
-                aria-label="Draw on the picture"
-                className="hardware scroll-slim flex gap-0.5 overflow-x-auto rounded-2xl p-1.5"
-              >
-                <ToolButton label="Select" isOn={!tool} onClick={() => pickTool(null)}>
-                  <MousePointer2 />
-                </ToolButton>
-                {MARKS.map(({ value, label, icon }) => (
-                  <ToolButton
-                    key={value}
-                    label={label}
-                    isOn={tool === value}
-                    onClick={() => pickTool(value)}
+              <>
+                <label className="relative flex items-center">
+                  <span className="sr-only">Canvas size</span>
+                  <RectangleHorizontal className="pointer-events-none absolute left-3 size-4 text-soft" />
+                  <select
+                    aria-label="Shape of the video"
+                    value={edit.aspect}
+                    onChange={(event) =>
+                      change((current) => ({ ...current, aspect: event.target.value as Aspect }))
+                    }
+                    className="field h-9 !w-auto !rounded-xl !pl-9 text-sm font-medium"
                   >
-                    {icon}
-                  </ToolButton>
-                ))}
-                <span className="mx-1 my-2 w-px shrink-0 bg-line" />
-                <ToolButton
-                  label="Crop"
-                  isOn={false}
+                    {ASPECT_NAMES.map(({ value, label, detail }) => (
+                      <option key={value} value={value}>
+                        {label}, {detail}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Button
+                  variant="outline"
+                  className="h-9"
                   onClick={() => {
                     pickTool(null);
                     setSelection(null);
                     setIsCropping(true);
                   }}
                 >
-                  <CropIcon />
-                </ToolButton>
-              </div>
+                  <CropIcon /> Crop
+                </Button>
+              </>
             )}
-            <select
-              aria-label="Shape of the video"
-              value={edit.aspect}
-              onChange={(event) =>
-                change((current) => ({ ...current, aspect: event.target.value as Aspect }))
-              }
-              className="field h-[3.25rem] !w-auto !rounded-2xl font-medium"
-            >
-              {ASPECT_NAMES.map(({ value, label, detail }) => (
-                <option key={value} value={value}>
-                  {label}, {detail}
-                </option>
-              ))}
-            </select>
           </div>
         </div>
 
-        <aside
-          aria-label="Settings"
-          className="mat scroll-slim min-h-0 overflow-y-auto p-5 max-lg:order-last"
-        >
-          {selection &&
-          (selection.list === "clips" ||
-            edit[selection.list].some(({ id }) => id === selection.id)) ? (
-            <ItemPanel
-              edit={{ ...edit, clips }}
-              change={change}
-              selection={selection}
-              onSelect={setSelection}
-              isScreenshot={isScreenshot}
-            />
-          ) : (
-            <Tabs.Root defaultValue="background">
-              <Tabs.List aria-label="Settings" className="-mx-1 mb-5 flex justify-between gap-1">
-                {tabs.map(({ id, label, icon }) => (
-                  <Tabs.Trigger
-                    key={id}
-                    value={id}
-                    className="flex flex-auto flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-soft transition-colors hover:bg-hover hover:text-ink data-[state=active]:bg-hover data-[state=active]:text-accent-strong [&_svg]:size-5"
-                  >
-                    {icon}
-                    {label}
-                  </Tabs.Trigger>
-                ))}
-              </Tabs.List>
-              {tabs.map(({ id, panel }) => (
-                <Tabs.Content key={id} value={id} className="focus-visible:outline-none">
-                  {panel}
-                </Tabs.Content>
-              ))}
-            </Tabs.Root>
-          )}
-        </aside>
-      </div>
+        {isScriptOpen && playback && (
+          <ScriptPanel
+            words={words}
+            notes={recording.ai}
+            clips={clips}
+            change={change}
+            playback={playback}
+            onClose={() => setIsScriptOpen(false)}
+          />
+        )}
+      </Tabs.Root>
 
       {playback && (
         <Timeline
@@ -403,31 +515,9 @@ export function EditorShell({
           selection={selection}
           onSelect={setSelection}
           hasScenes={hasScreen && hasCamera}
+          loudness={loudness.status === "ready" ? loudness.loudness : null}
         />
       )}
     </div>
-  );
-}
-
-function ToolButton({
-  label,
-  isOn,
-  onClick,
-  children,
-}: {
-  label: string;
-  isOn: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <IconButton
-      label={label}
-      aria-pressed={isOn}
-      onClick={onClick}
-      className="!rounded-xl aria-pressed:bg-accent aria-pressed:text-on-accent"
-    >
-      {children}
-    </IconButton>
   );
 }

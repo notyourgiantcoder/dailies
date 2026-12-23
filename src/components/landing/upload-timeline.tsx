@@ -4,7 +4,7 @@ import { delay } from "./focus-text";
 export function UploadTimeline() {
   return (
     <figure className="mat space-y-5 p-5 sm:space-y-8 sm:p-8">
-      <Lane name="Dailies">
+      <Lane name="Blimp">
         <Bar startMs={0} className="top-0 left-0 w-[62%] bg-accent text-on-accent">
           Recording
         </Bar>
@@ -24,7 +24,7 @@ export function UploadTimeline() {
         <Marker at="100%" label="Ready to watch" startMs={2700} isEnd />
       </Lane>
       <figcaption className="sr-only">
-        Dailies uploads during the recording, so the video is ready just after you stop. Uploading
+        Blimp uploads during the recording, so the video is ready just after you stop. Uploading
         afterwards means waiting longer.
       </figcaption>
     </figure>

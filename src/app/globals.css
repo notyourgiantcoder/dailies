@@ -145,6 +145,322 @@
     transform: scaleX(-1);
   }
 
+  /*
+   * The recording notch: pure black like the real thing, with inward-curved shoulders where it
+   * meets the top edge. It springs open on hover, keyboard focus, or when a moment needs a button.
+   */
+  .mac-notch {
+    --notch-height: 2.125rem;
+    --notch-width: 13.5rem;
+    --notch-radius: 0.875rem;
+    --shoulder: 0.625rem;
+    width: var(--notch-width);
+    color: #fff;
+    background: #000;
+    border-radius: 0 0 var(--notch-radius) var(--notch-radius);
+    box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0);
+    transition:
+      width 520ms var(--spring),
+      border-radius 420ms var(--settle),
+      box-shadow 420ms var(--settle);
+  }
+  .mac-notch::before,
+  .mac-notch::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: var(--shoulder);
+    height: var(--shoulder);
+    background: radial-gradient(
+      circle at 0 100%,
+      transparent calc(var(--shoulder) - 0.5px),
+      #000 var(--shoulder)
+    );
+  }
+  .mac-notch::before {
+    right: 100%;
+  }
+  .mac-notch::after {
+    left: 100%;
+    transform: scaleX(-1);
+  }
+  .mac-notch-body {
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 420ms var(--settle);
+  }
+  .mac-notch-content {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(-6px) scale(0.96);
+    transition:
+      opacity 220ms ease,
+      filter 300ms ease,
+      transform 420ms var(--settle);
+  }
+  .mac-notch:is(:hover, :focus-within, [data-pinned]) {
+    --notch-width: 26rem;
+    --notch-radius: 1.75rem;
+    box-shadow: 0 18px 40px -14px rgb(0 0 0 / 0.55);
+  }
+  .mac-notch[data-pinned]:not(:hover, :focus-within) {
+    --notch-width: 17rem;
+  }
+  .mac-notch:is(:hover, :focus-within, [data-pinned]) .mac-notch-body {
+    grid-template-rows: 1fr;
+  }
+  .mac-notch:is(:hover, :focus-within, [data-pinned]) .mac-notch-content {
+    opacity: 1;
+    filter: none;
+    transform: none;
+    transition-delay: 60ms;
+  }
+  @media (hover: none) {
+    .mac-notch {
+      --notch-width: 26rem;
+      --notch-radius: 1.75rem;
+    }
+    .mac-notch-body {
+      grid-template-rows: 1fr;
+    }
+    .mac-notch-content {
+      opacity: 1;
+      filter: none;
+      transform: none;
+    }
+  }
+
+  /* The floating bar: dark glass, so it reads on top of any app, light or dark. */
+  .rec-bar {
+    background: rgb(18 16 24 / 0.92);
+    backdrop-filter: blur(20px) saturate(1.6);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.1),
+      0 1px 0 0 rgb(255 255 255 / 0.06) inset,
+      0 20px 50px -12px rgb(0 0 0 / 0.5),
+      0 4px 14px -4px rgb(0 0 0 / 0.3);
+  }
+
+  /* The desktop launcher: a small dark panel in the corner of the screen. */
+  .launcher {
+    --ink: #f4f2f8;
+    --soft: #9d97ad;
+    --panel: #15131b;
+    --line: rgb(255 255 255 / 0.08);
+    --hover: rgb(255 255 255 / 0.06);
+    --accent: #8b6cff;
+    --accent-strong: #a891ff;
+    --on-accent: #ffffff;
+    --kit-tile: rgb(255 255 255 / 0.04);
+    --kit-tile-hover: rgb(255 255 255 / 0.07);
+    --kit-icon: rgb(255 255 255 / 0.06);
+    --kit-well: rgb(0 0 0 / 0.35);
+    --kit-chip: rgb(255 255 255 / 0.11);
+    --kit-chip-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.08), 0 1px 3px rgb(0 0 0 / 0.4);
+    --kit-on: #fff;
+    color-scheme: dark;
+    color: var(--ink);
+    background: linear-gradient(180deg, #1b1823, #131118 40%);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.09),
+      inset 0 1px 0 0 rgb(255 255 255 / 0.07),
+      0 24px 60px -20px rgb(0 0 0 / 0.6);
+  }
+  /* The same parts on a light page: the web recorder's setup panel. */
+  .kit-light {
+    --kit-tile: color-mix(in oklab, var(--ink) 3%, transparent);
+    --kit-tile-hover: color-mix(in oklab, var(--ink) 6%, transparent);
+    --kit-icon: color-mix(in oklab, var(--ink) 6%, transparent);
+    --kit-well: color-mix(in oklab, var(--ink) 6%, transparent);
+    --kit-chip: var(--panel);
+    --kit-chip-shadow: 0 1px 3px rgb(17 13 28 / 0.14), inset 0 0 0 1px rgb(17 13 28 / 0.04);
+    --kit-on: var(--accent);
+  }
+  .kit .card,
+  .kit .row-button {
+    border-radius: 0.9rem;
+    background: var(--kit-tile);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .kit .card > * + * {
+    border-top: 1px solid var(--line);
+  }
+  .kit .row-button {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    height: 3.5rem;
+    padding: 0 0.625rem 0 0.375rem;
+    transition: background-color 160ms;
+  }
+  .kit .row-button:not(:disabled):hover {
+    background: var(--kit-tile-hover);
+  }
+  .kit .row-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.65rem;
+    background: var(--kit-icon);
+  }
+  .kit .row-icon svg {
+    width: 1.0625rem;
+    height: 1.0625rem;
+  }
+  .kit .segmented {
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border-radius: 0.8rem;
+    background: var(--kit-well);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .kit .segmented > button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 2rem;
+    border-radius: 0.6rem;
+    color: var(--soft);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    transition:
+      color 160ms,
+      background-color 160ms;
+  }
+  .kit .segmented > button:hover {
+    color: var(--ink);
+  }
+  .kit .segmented > button[aria-checked="true"] {
+    color: var(--ink);
+    background: var(--kit-chip);
+    box-shadow: var(--kit-chip-shadow);
+  }
+  .kit .segmented svg {
+    width: 0.9375rem;
+    height: 0.9375rem;
+  }
+  .kit .source-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 4.25rem;
+    border-radius: 0.9rem;
+    color: var(--soft);
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--kit-tile);
+    box-shadow: inset 0 0 0 1px var(--line);
+    transition:
+      color 160ms,
+      background-color 160ms,
+      box-shadow 160ms,
+      scale 160ms;
+  }
+  .kit .source-tile svg {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+  .kit .source-tile:hover {
+    color: var(--ink);
+    background: var(--kit-tile-hover);
+  }
+  .kit .source-tile:active {
+    scale: 0.96;
+  }
+  .kit .source-tile[aria-checked="true"] {
+    color: var(--kit-on);
+    background: color-mix(in oklab, var(--accent) 22%, transparent);
+    box-shadow:
+      inset 0 0 0 1.5px var(--accent),
+      0 6px 20px -8px color-mix(in oklab, var(--accent) 70%, transparent);
+  }
+  .kit .source-card {
+    display: grid;
+    gap: 0.375rem;
+    padding: 0.375rem;
+    border-radius: 0.8rem;
+    text-align: left;
+    background: var(--kit-tile);
+    box-shadow: inset 0 0 0 1px var(--line);
+    transition: background-color 160ms;
+  }
+  .kit .source-card:hover {
+    background: var(--kit-tile-hover);
+  }
+  .kit .source-card[aria-checked="true"] {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .kit .device-select {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    height: 2rem;
+    margin-left: -0.375rem;
+    padding: 0 0.25rem;
+    border-radius: 0.5rem;
+    background: transparent;
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-overflow: ellipsis;
+  }
+  .kit .device-select:hover {
+    background: var(--kit-tile-hover);
+  }
+  .kit .device-select option {
+    background: var(--panel);
+  }
+  .kit .toggle-pill {
+    flex-shrink: 0;
+    min-width: 2.75rem;
+    height: 1.625rem;
+    padding: 0 0.625rem;
+    border-radius: 999px;
+    color: var(--soft);
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: var(--kit-icon);
+    transition:
+      color 160ms,
+      background-color 160ms;
+  }
+  .kit .toggle-pill[aria-checked="true"] {
+    color: #0d2a15;
+    background: #30d158;
+  }
+  .kit .start-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    height: 3rem;
+    flex-shrink: 0;
+    border-radius: 0.95rem;
+    color: #fff;
+    font-size: 0.9375rem;
+    font-weight: 650;
+    background: linear-gradient(180deg, #7a55ff, #5b34e0);
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.25),
+      inset 0 0 0 1px rgb(255 255 255 / 0.08),
+      0 10px 24px -10px rgb(107 67 224 / 0.9);
+    transition:
+      filter 160ms,
+      scale 160ms;
+  }
+  .kit .start-button:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+  .kit .start-button:active:not(:disabled) {
+    scale: 0.98;
+  }
+  .kit .start-button:disabled {
+    opacity: 0.45;
+  }
+
   .display {
     font-family: var(--font-display);
     font-variation-settings: "wdth" 108;

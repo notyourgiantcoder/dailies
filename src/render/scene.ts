@@ -21,6 +21,8 @@ import {
   type Rect,
   type Size,
 } from "./geometry";
+import type { Caption } from "@/lib/words";
+import { drawCaption } from "./captions";
 import { changesPicture, drawMark, drawPictureMarks } from "./marks";
 import type { Ctx } from "./wallpapers";
 
@@ -135,13 +137,16 @@ const shrink = (box: Box, by: number, { x, y }: { x: number; y: number }): Box =
 export function createSceneRenderer() {
   const backgroundFor = createBackgroundCache();
 
-  /** `isSolid` skips fades, so a mark can be seen while it is being edited. */
+  /**
+   * `isSolid` skips fades, so a mark can be seen while it is being edited. `captions` are the
+   * recording's subtitles, drawn when the edit turns them on.
+   */
   return function draw(
     ctx: Ctx,
     edit: Edit,
     sources: Sources,
     frame: Frame,
-    { isSolid = false } = {},
+    { isSolid = false, captions }: { isSolid?: boolean; captions?: readonly Caption[] } = {},
   ) {
     const { stage, boxes, main, view, picture, timeMs } = frame;
     ctx.imageSmoothingQuality = "high";
@@ -184,6 +189,9 @@ export function createSceneRenderer() {
     drawCamera();
     for (const mark of showing) {
       drawMark(ctx, mark, picture, timeMs === null || isSolid ? 1 : opacityAt(mark, timeMs));
+    }
+    if (edit.captions.isOn && captions && timeMs !== null) {
+      drawCaption(ctx, edit.captions, captions, timeMs, stage);
     }
   };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageSquare } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import type { Playback } from "@/components/player/playback";
 import { usePlaybackState } from "@/components/player/use-playback";
@@ -44,28 +45,36 @@ export function Comments({
   const { timeMs } = usePlaybackState(playback);
 
   return (
-    <section aria-label="Comments" className="mat self-start p-5">
-      <h2 className="font-semibold">Comments</h2>
+    <section aria-label="Comments" className="flex min-h-0 flex-1 flex-col">
       {comments.length === 0 ? (
-        <p className="mt-2 text-sm text-soft">
-          Pause at the part you mean and write a comment. It links to that moment.
-        </p>
+        <div className="grid flex-1 place-content-center gap-1 px-8 py-10 text-center">
+          <MessageSquare className="mx-auto mb-2 size-7 text-soft" strokeWidth={1.5} />
+          <p className="font-semibold">No comments yet</p>
+          <p className="text-sm text-soft">
+            Pause at the part you mean and write one. It links to that moment.
+          </p>
+        </div>
       ) : (
-        <ol className="-mx-2 mt-2 max-h-[45dvh] overflow-y-auto">
+        <ol className="scroll-slim min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
           {comments.map((comment) => (
             <li key={comment.id}>
               <button
                 type="button"
                 onClick={() => playback.seek(comment.atMs)}
-                className="w-full rounded-xl px-2 py-2 text-left hover:bg-hover"
+                className="flex w-full gap-3 rounded-xl p-2 text-left hover:bg-hover"
               >
-                <span className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="truncate font-semibold">{comment.author}</span>
-                  <span className="tabular-nums underline underline-offset-2">
-                    {formatTime(toWatched(clips, comment.atMs))}
+                <Avatar name={comment.author} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline gap-2 text-sm">
+                    <span className="truncate font-semibold">{comment.author}</span>
+                    <span className="shrink-0 rounded-md bg-accent/10 px-1.5 text-xs font-semibold text-accent tabular-nums">
+                      {formatTime(toWatched(clips, comment.atMs))}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block break-words whitespace-pre-wrap">
+                    {comment.body}
                   </span>
                 </span>
-                <span className="mt-0.5 block break-words whitespace-pre-wrap">{comment.body}</span>
               </button>
             </li>
           ))}
@@ -78,6 +87,23 @@ export function Comments({
         }
       />
     </section>
+  );
+}
+
+const AVATAR_COLOURS = ["#6b43e0", "#e0436b", "#1f8a5b", "#d97a1c", "#2b6fd6", "#8a3fb8"];
+
+/** A coloured circle with the first letter, the same colour for the same name. */
+function Avatar({ name }: { name: string }) {
+  let hash = 0;
+  for (const letter of name) hash = (hash * 31 + letter.charCodeAt(0)) | 0;
+  return (
+    <span
+      aria-hidden
+      style={{ background: AVATAR_COLOURS[Math.abs(hash) % AVATAR_COLOURS.length] }}
+      className="grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold text-white uppercase"
+    >
+      {name.trim().charAt(0) || "?"}
+    </span>
   );
 }
 
@@ -112,7 +138,7 @@ function CommentForm({
     "w-full rounded-xl border border-line bg-transparent px-3 py-2 placeholder:text-soft focus-visible:outline-offset-0";
 
   return (
-    <form onSubmit={submit} className="mt-4 space-y-2">
+    <form onSubmit={submit} className="space-y-2 border-t border-line p-3">
       <NameField className={field} />
       <textarea
         required

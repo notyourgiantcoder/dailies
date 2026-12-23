@@ -1,6 +1,6 @@
 "use client";
 
-import { Video } from "lucide-react";
+import { Download } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ButtonLink } from "@/components/ui/button";
@@ -28,7 +28,7 @@ export function NavNotch() {
         className={`hardware notch fixed top-0 left-1/2 z-40 flex h-14 w-max -translate-x-1/2 items-center gap-1 rounded-b-[1.4rem] pr-2 pl-4 transition-transform duration-500 ease-(--settle) ${isShown ? "" : "-translate-y-[110%]"}`}
       >
         <Link href="/" aria-label="Back to the top" className="mr-2 rounded-md sm:mr-3">
-          <Mark className="size-7" />
+          <Mark className="size-9" />
         </Link>
         {SECTIONS.map(({ href, label }) => (
           <a
@@ -39,8 +39,8 @@ export function NavNotch() {
             {label}
           </a>
         ))}
-        <ButtonLink href="/record" variant="accent" className="ml-1 h-10 sm:ml-2">
-          <Video /> Record
+        <ButtonLink href="#desktop" variant="accent" className="ml-1 h-10 sm:ml-2">
+          <Download /> Download
         </ButtonLink>
       </nav>
     </>
