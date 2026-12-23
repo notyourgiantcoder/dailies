@@ -24,7 +24,7 @@ export default async function Page({ params, searchParams }: Props) {
   if (!found) notFound();
 
   const { recording, isOwner } = found;
-  if (recording.status !== "ready") return <WaitingPage recording={recording} />;
+  if (recording.status !== "ready") return <WaitingPage />;
   return (
     <WatchPage
       recording={recording}

@@ -1,24 +1,26 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { type BackdropId, backdropProps } from "@/lib/backdrops";
 import { Mark } from "./mark";
 
-/** Every page is a room lit by one backdrop, with the same bar along the top. */
+/** The frame every page shares: one background and one bar along the top. */
 export function Room({
-  backdrop,
   actions,
-  background = <div className="set fixed inset-0 -z-10" />,
+  background = <div className="room fixed inset-0 -z-10" />,
+  hideBarOnPhones = false,
   children,
 }: {
-  backdrop: BackdropId;
   background?: ReactNode;
   actions?: ReactNode;
+  /** Makes way for the recording notch, which needs the whole width. */
+  hideBarOnPhones?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div {...backdropProps(backdrop)} className="relative isolate flex min-h-dvh flex-col text-ink">
+    <div className="relative isolate flex min-h-dvh flex-col text-ink">
       {background}
-      <header className="flex items-center justify-between gap-4 px-4 py-4 sm:px-7">
+      <header
+        className={`flex items-center justify-between gap-4 px-4 py-4 sm:px-7 ${hideBarOnPhones ? "max-sm:invisible" : ""}`}
+      >
         <Link href="/" className="display flex items-center gap-2.5 rounded-sm text-lg">
           <Mark className="size-8" />
           Dailies

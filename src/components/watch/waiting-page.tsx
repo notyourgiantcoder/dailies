@@ -3,12 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Room } from "@/components/ui/room";
-import type { Recording } from "@/lib/recording";
 
 const CHECK_EVERY_MS = 3000;
 
 /** The link works before the recording ends, so early visitors wait here. */
-export function WaitingPage({ recording }: { recording: Recording }) {
+export function WaitingPage() {
   const router = useRouter();
   useEffect(() => {
     const timer = setInterval(() => router.refresh(), CHECK_EVERY_MS);
@@ -16,7 +15,7 @@ export function WaitingPage({ recording }: { recording: Recording }) {
   }, [router]);
 
   return (
-    <Room backdrop={recording.edit.backdrop}>
+    <Room>
       <main className="m-auto max-w-lg px-6 pb-24 text-center">
         <h1 className="display text-4xl sm:text-5xl">You&apos;re early</h1>
         <p className="mt-4 text-lg">

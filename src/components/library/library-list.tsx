@@ -7,7 +7,7 @@ import { AlertDialog } from "radix-ui";
 import { Button, IconButton } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { api, mediaPath, sharePath } from "@/lib/api";
-import { backdropProps } from "@/lib/backdrops";
+import { backdropStyle } from "@/lib/backdrops";
 import { formatDate, formatTime } from "@/lib/format";
 import type { Recording } from "@/lib/recording";
 import { playableRange } from "@/lib/timeline";
@@ -35,13 +35,11 @@ export function LibraryList({ initial }: { initial: Recording[] }) {
 function LibraryItem({ recording, onDeleted }: { recording: Recording; onDeleted: () => void }) {
   const { startMs, endMs } = playableRange(recording.edit.trim, recording.durationMs);
   const posterTrack = recording.tracks.screen ? "screen" : "camera";
-  const { style, ...ink } = backdropProps(recording.edit.backdrop);
   return (
     <li>
       <Link href={sharePath(recording.id)} className="group block rounded-2xl">
         <div
-          {...ink}
-          style={style}
+          style={backdropStyle(recording.edit.backdrop)}
           className="set relative grid aspect-video place-items-center overflow-hidden rounded-2xl"
         >
           <video
@@ -88,10 +86,7 @@ function DeleteButton({ recording, onDeleted }: { recording: Recording; onDelete
       </AlertDialog.Trigger>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 bg-black/45" />
-        <AlertDialog.Content
-          {...backdropProps("paper")}
-          className="fixed top-1/2 left-1/2 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 mat p-6 text-ink"
-        >
+        <AlertDialog.Content className="fixed top-1/2 left-1/2 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 mat p-6 text-ink">
           <AlertDialog.Title className="text-lg font-semibold">
             Delete “{recording.title}”?
           </AlertDialog.Title>
@@ -108,7 +103,7 @@ function DeleteButton({ recording, onDeleted }: { recording: Recording; onDelete
             <AlertDialog.Cancel asChild>
               <Button>Keep it</Button>
             </AlertDialog.Cancel>
-            <Button variant="record" onClick={remove}>
+            <Button variant="accent" onClick={remove}>
               Delete
             </Button>
           </div>

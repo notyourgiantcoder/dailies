@@ -1,15 +1,29 @@
 @import "tailwindcss";
 
-/* Registered as colours so the whole room can fade when the backdrop changes. */
+/* Registered as colours so a backdrop can fade into the next one. */
 @property --wall {
   syntax: "<color>";
   inherits: true;
-  initial-value: #a9c486;
+  initial-value: #a08ef0;
 }
 @property --floor {
   syntax: "<color>";
   inherits: true;
-  initial-value: #d5e4b8;
+  initial-value: #ddd5ff;
+}
+
+/* The one theme. Every page, button and control takes its colours from here. */
+:root {
+  --ink: #110d1c;
+  --soft: #5b5669;
+  --panel: #ffffff;
+  --line: rgb(40 24 90 / 0.13);
+  --hover: rgb(94 62 210 / 0.08);
+  --accent: #6b43e0;
+  --accent-strong: #5630c4;
+  --on-accent: #ffffff;
+  --haze: #efeaff;
+  --live: #ff4d5e;
 }
 
 @theme inline {
@@ -20,7 +34,10 @@
   --color-panel: var(--panel);
   --color-line: var(--line);
   --color-hover: var(--hover);
-  --color-record: #d92b1c;
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-on-accent: var(--on-accent);
+  --color-live: var(--live);
 }
 
 @layer base {
@@ -33,7 +50,7 @@
     cursor: pointer;
   }
   :focus-visible {
-    outline: 2.5px solid var(--ink);
+    outline: 2.5px solid var(--accent);
     outline-offset: 3px;
   }
 }
@@ -41,7 +58,9 @@
 @layer components {
   /* A studio backdrop: a wall lit from above, curving into a brighter floor. */
   .set {
-    color: var(--ink);
+    transition:
+      --wall 600ms cubic-bezier(0.3, 0, 0.1, 1),
+      --floor 600ms cubic-bezier(0.3, 0, 0.1, 1);
     background:
       radial-gradient(
         85% 60% at 50% 12%,
@@ -56,18 +75,8 @@
         var(--floor) 82%
       );
   }
-  /* The homepage: clean at the top, the backdrop's colour at the horizon. */
-  .dawn {
-    color: var(--ink);
-    background: linear-gradient(
-      to bottom,
-      var(--panel) 0%,
-      color-mix(in oklab, var(--panel), var(--wall) 30%) 34%,
-      var(--wall) 62%,
-      color-mix(in oklab, var(--wall), var(--floor) 60%) 74%,
-      var(--floor) 86%,
-      var(--panel) 100%
-    );
+  .room {
+    background: linear-gradient(to bottom, var(--panel), var(--haze) 55%, #d9cffc);
   }
   /* A panel held in a thin translucent mount, like a slide. */
   .mat {
@@ -75,32 +84,45 @@
     background: var(--panel);
     box-shadow:
       0 0 0 1px var(--line),
-      0 0 0 6px color-mix(in oklab, var(--panel) 40%, transparent);
+      0 0 0 6px color-mix(in oklab, var(--panel) 55%, transparent),
+      0 24px 60px -24px rgb(52 28 130 / 0.28);
   }
-  [data-ink] {
-    transition:
-      --wall 700ms cubic-bezier(0.3, 0, 0.1, 1),
-      --floor 700ms cubic-bezier(0.3, 0, 0.1, 1);
+  /* Black hardware: the notch, its floating twin, and the player in full screen. */
+  .hardware,
+  .player:fullscreen {
+    --ink: #ffffff;
+    --soft: #b9b3cb;
+    --panel: #0a0810;
+    --line: rgb(255 255 255 / 0.16);
+    --hover: rgb(255 255 255 / 0.13);
+    --accent: #a48bff;
+    --accent-strong: #b9a5ff;
+    --on-accent: #110d1c;
+    color: var(--ink);
+    background: var(--panel);
   }
-  [data-ink="dark"] {
-    --ink: color-mix(in oklab, var(--wall) 14%, #0b0d0a);
-    --soft: color-mix(in oklab, var(--wall) 25%, #2c2f2a);
-    --panel: color-mix(in oklab, var(--floor) 22%, #ffffff);
-    --line: color-mix(in oklab, var(--ink) 16%, transparent);
-    --hover: color-mix(in oklab, var(--ink) 8%, transparent);
+  /* The two small curves that make the notch look cut from the screen's edge. */
+  .notch::before,
+  .notch::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 14px;
+    height: 14px;
+    background: radial-gradient(circle at 0 100%, transparent 13.5px, #0a0810 14px);
   }
-  [data-ink="light"] {
-    --ink: color-mix(in oklab, var(--floor) 8%, #ffffff);
-    --soft: color-mix(in oklab, var(--floor) 25%, #e4e4ea);
-    --panel: color-mix(in oklab, var(--wall) 60%, #08080b);
-    --line: color-mix(in oklab, var(--ink) 20%, transparent);
-    --hover: color-mix(in oklab, var(--ink) 12%, transparent);
+  .notch::before {
+    right: 100%;
+  }
+  .notch::after {
+    left: 100%;
+    transform: scaleX(-1);
   }
 
   .display {
     font-family: var(--font-display);
-    font-variation-settings: "wdth" 122;
-    font-weight: 800;
+    font-variation-settings: "wdth" 108;
+    font-weight: 750;
     letter-spacing: -0.025em;
     line-height: 0.95;
   }
@@ -115,12 +137,12 @@
   .range::-webkit-slider-runnable-track {
     height: 4px;
     border-radius: 4px;
-    background: linear-gradient(to right, var(--ink) var(--fill), var(--line) var(--fill));
+    background: linear-gradient(to right, var(--accent) var(--fill), var(--line) var(--fill));
   }
   .range::-moz-range-track {
     height: 4px;
     border-radius: 4px;
-    background: linear-gradient(to right, var(--ink) var(--fill), var(--line) var(--fill));
+    background: linear-gradient(to right, var(--accent) var(--fill), var(--line) var(--fill));
   }
   .range::-webkit-slider-thumb {
     appearance: none;
@@ -128,14 +150,14 @@
     height: 16px;
     margin-top: -6px;
     border-radius: 50%;
-    background: var(--ink);
+    background: var(--accent);
   }
   .range::-moz-range-thumb {
     border: 0;
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: var(--ink);
+    background: var(--accent);
   }
 }
 

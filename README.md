@@ -22,6 +22,8 @@ the full experience.
 ## What it does
 
 - **Record** the screen, camera and microphone, together or separately, with pause and a mic meter
+- **Pick your controls:** a notch at the top of the screen, or a classic bar at the bottom. Macs start
+  with the notch and everything else with the bar, and both work everywhere
 - **Share early:** the link exists before the first frame, and the video uploads while you record
 - **Restyle in Studio:** backdrops, layouts, camera position, shape and size, zooms, and trim
 - **Recover:** if the tab crashes, the recording is offered back when you return

@@ -56,12 +56,43 @@ export function HomeView({
   );
 }
 
-/** The homepage's scenery, tall enough to sit behind the demo. */
-export function HomeBackground({ children }: { children: ReactNode }) {
+/** A camera lens rising behind the demo like a sun, with light spilling around it. */
+export function HomeBackground() {
   return (
-    <div className="absolute inset-0 -z-10 overflow-hidden bg-panel">
-      <div className="dawn absolute inset-x-0 top-0 h-[min(78rem,86%)]" />
-      {children}
+    <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden bg-panel">
+      <div className="absolute inset-x-0 top-0 h-[min(84rem,92%)] bg-[linear-gradient(to_bottom,transparent_8%,var(--haze)_32%,#c9bbfa_62%,var(--haze)_84%,transparent)]" />
+      <svg
+        viewBox="-700 -700 1400 1400"
+        className="absolute top-[23rem] left-1/2 w-[86rem] -translate-x-1/2 [mask-image:linear-gradient(black_50%,transparent_66%)] sm:top-[19rem]"
+      >
+        <defs>
+          <radialGradient id="glass">
+            <stop offset="0" stopColor="#ffffff" />
+            <stop offset="0.45" stopColor="#ffffff" stopOpacity="0.75" />
+            <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        {[680, 590, 505, 425].map((radius, index) => (
+          <circle
+            key={radius}
+            r={radius}
+            fill="#ffffff"
+            fillOpacity={0.1 + index * 0.05}
+            stroke="#ffffff"
+            strokeOpacity={0.55}
+            strokeWidth="2"
+          />
+        ))}
+        <circle r="420" fill="url(#glass)" />
+        <circle
+          r="398"
+          fill="none"
+          stroke="var(--accent)"
+          strokeOpacity="0.35"
+          strokeWidth="16"
+          strokeDasharray="2.5 18.34"
+        />
+      </svg>
     </div>
   );
 }

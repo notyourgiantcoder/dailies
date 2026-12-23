@@ -64,13 +64,13 @@ export function Scrubber({
       className="group relative flex h-7 touch-none items-center rounded-full"
     >
       <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-line transition-[height] group-hover:h-2.5">
-        <div ref={fill} className="h-full rounded-full bg-ink" />
+        <div ref={fill} className="h-full rounded-full bg-accent" />
       </div>
       {comments.map((comment) => (
         <span
           key={comment.id}
           style={{ left: `${toPercent(comment.atMs)}%` }}
-          className="pointer-events-none absolute size-3 -translate-x-1/2 rounded-full border-2 border-ink bg-panel"
+          className="pointer-events-none absolute size-3 -translate-x-1/2 rounded-full border-2 border-accent bg-panel"
         />
       ))}
     </div>

@@ -1,32 +1,29 @@
 import type { CSSProperties } from "react";
 
 /**
- * Backdrops are modelled on a studio cyclorama: a wall that curves into a lit
- * floor. The same one lights the video and the page around it.
+ * Backdrops sit behind the video, modelled on a studio cyclorama: a wall that
+ * curves into a lit floor. The app around the video always keeps its own theme.
  */
-type Backdrop = { name: string; wall: string; floor: string; ink: "dark" | "light" };
+type Backdrop = { name: string; wall: string; floor: string };
 
 export const BACKDROPS = {
-  pistachio: { name: "Pistachio", wall: "#a9c486", floor: "#d5e4b8", ink: "dark" },
-  butter: { name: "Butter", wall: "#f0c546", floor: "#fae4a4", ink: "dark" },
-  flamingo: { name: "Flamingo", wall: "#ee8aa4", floor: "#f9c6d0", ink: "dark" },
-  pool: { name: "Pool", wall: "#5ab1d4", floor: "#b2dff0", ink: "dark" },
-  paper: { name: "Paper", wall: "#dcdee4", floor: "#f7f7fa", ink: "dark" },
-  cobalt: { name: "Cobalt", wall: "#1f3cc2", floor: "#4b6cec", ink: "light" },
-  pine: { name: "Pine", wall: "#0f4237", floor: "#2c7262", ink: "light" },
-  oxblood: { name: "Oxblood", wall: "#651024", floor: "#9c3046", ink: "light" },
-  blackout: { name: "Blackout", wall: "#15161b", floor: "#30323d", ink: "light" },
+  iris: { name: "Iris", wall: "#a08ef0", floor: "#ddd5ff" },
+  midnight: { name: "Midnight", wall: "#1b1338", floor: "#4a3a8c" },
+  cobalt: { name: "Cobalt", wall: "#1f3cc2", floor: "#4b6cec" },
+  pool: { name: "Pool", wall: "#5ab1d4", floor: "#b2dff0" },
+  pistachio: { name: "Pistachio", wall: "#a9c486", floor: "#d5e4b8" },
+  butter: { name: "Butter", wall: "#f0c546", floor: "#fae4a4" },
+  flamingo: { name: "Flamingo", wall: "#ee8aa4", floor: "#f9c6d0" },
+  paper: { name: "Paper", wall: "#dcdee4", floor: "#f7f7fa" },
+  blackout: { name: "Blackout", wall: "#15161b", floor: "#30323d" },
 } as const satisfies Record<string, Backdrop>;
 
 export type BackdropId = keyof typeof BACKDROPS;
 export const BACKDROP_IDS = Object.keys(BACKDROPS) as [BackdropId, ...BackdropId[]];
-export const DEFAULT_BACKDROP: BackdropId = "pistachio";
+export const DEFAULT_BACKDROP: BackdropId = "iris";
 
-/** Spread onto any element; everything inside picks up matching colours. */
-export function backdropProps(id: BackdropId) {
-  const { wall, floor, ink } = BACKDROPS[id];
-  return {
-    "data-ink": ink,
-    style: { "--wall": wall, "--floor": floor } as CSSProperties,
-  };
+/** Use with the `set` class. */
+export function backdropStyle(id: BackdropId) {
+  const { wall, floor } = BACKDROPS[id];
+  return { "--wall": wall, "--floor": floor } as CSSProperties;
 }

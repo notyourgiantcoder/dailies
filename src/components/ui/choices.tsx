@@ -25,7 +25,7 @@ export function Choices<T extends string>({
           aria-label={option.label}
           title={option.label}
           onClick={() => onChange(option.value)}
-          className="flex h-9 min-w-11 flex-1 items-center justify-center rounded-lg transition-colors hover:bg-hover aria-checked:bg-ink aria-checked:text-panel [&_svg]:size-5"
+          className="flex h-9 min-w-11 flex-1 items-center justify-center rounded-lg transition-colors hover:bg-hover aria-checked:bg-accent aria-checked:text-on-accent [&_svg]:size-5"
         >
           {option.icon}
         </button>

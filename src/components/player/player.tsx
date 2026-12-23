@@ -3,7 +3,7 @@
 import { Maximize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useRef } from "react";
 import { IconButton } from "@/components/ui/button";
-import { backdropProps, type BackdropId } from "@/lib/backdrops";
+import { backdropStyle, type BackdropId } from "@/lib/backdrops";
 import { formatTime } from "@/lib/format";
 import type { Range } from "@/lib/timeline";
 import type { Playback } from "./playback";
@@ -57,20 +57,26 @@ export function Player({
   return (
     <div
       ref={container}
-      {...backdropProps(backdrop)}
       tabIndex={0}
       onKeyDown={onKeyDown}
       aria-label="Video player"
       role="group"
-      className="group/player text-ink focus-visible:outline-none [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center [&:fullscreen]:bg-(--wall) [&:fullscreen]:px-[4vw]"
+      className="player mat group/player overflow-hidden text-ink focus-visible:outline-none [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center [&:fullscreen]:rounded-none"
     >
-      <div className="relative mx-auto w-full group-[:fullscreen]/player:max-w-[calc((100dvh-7rem)*16/9)]">
+      <div
+        style={backdropStyle(backdrop)}
+        className="set relative mx-auto w-full group-[:fullscreen]/player:max-w-[calc((100dvh-7rem)*16/9)]"
+      >
         {stage}
       </div>
-      <div className="mt-2 px-1">
+      <div className="mx-auto w-full p-3 group-[:fullscreen]/player:max-w-[calc((100dvh-7rem)*16/9)]">
         {timeline}
         <div className="mt-1 flex items-center gap-1">
-          <IconButton label={isPlaying ? "Pause" : "Play"} onClick={playback.toggle}>
+          <IconButton
+            label={isPlaying ? "Pause" : "Play"}
+            onClick={playback.toggle}
+            className="bg-accent text-on-accent hover:bg-accent-strong"
+          >
             {isPlaying ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
           </IconButton>
           <IconButton label={isMuted ? "Unmute" : "Mute"} onClick={playback.toggleMuted}>
@@ -85,7 +91,7 @@ export function Player({
             title="Playback speed"
             aria-label={`Playback speed ${rate}. Press to change.`}
             onClick={() => playback.setRate(RATES[(RATES.indexOf(rate) + 1) % RATES.length])}
-            className="h-10 min-w-12 rounded-full px-3 text-sm font-semibold tabular-nums hover:bg-hover"
+            className="h-10 min-w-12 rounded-[0.7rem] px-3 text-sm font-semibold tabular-nums hover:bg-hover"
           >
             {rate}×
           </button>

@@ -9,7 +9,6 @@ export const metadata: Metadata = { title: "Library" };
 export default async function Page() {
   return (
     <Room
-      backdrop="paper"
       actions={
         <ButtonLink href="/" variant="solid">
           New recording

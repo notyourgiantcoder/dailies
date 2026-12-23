@@ -1,4 +1,4 @@
-import { BACKDROP_IDS, BACKDROPS, type BackdropId, backdropProps } from "@/lib/backdrops";
+import { BACKDROP_IDS, BACKDROPS, type BackdropId, backdropStyle } from "@/lib/backdrops";
 
 export function BackdropPicker({
   value,
@@ -12,7 +12,6 @@ export function BackdropPicker({
   return (
     <div role="radiogroup" aria-label="Backdrop" className={`flex flex-wrap gap-2 ${className}`}>
       {BACKDROP_IDS.map((id) => {
-        const { style } = backdropProps(id);
         return (
           <button
             key={id}
@@ -22,9 +21,12 @@ export function BackdropPicker({
             aria-label={BACKDROPS[id].name}
             title={BACKDROPS[id].name}
             onClick={() => onChange(id)}
-            className="rounded-full p-[3px] ring-2 ring-transparent transition-shadow hover:ring-line aria-checked:ring-ink"
+            className="rounded-full p-[3px] ring-2 ring-transparent transition-shadow hover:ring-line aria-checked:ring-accent"
           >
-            <span style={style} className="set block size-7 rounded-full border border-black/10" />
+            <span
+              style={backdropStyle(id)}
+              className="set block size-7 rounded-full border border-black/10"
+            />
           </button>
         );
       })}

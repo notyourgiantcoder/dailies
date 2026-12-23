@@ -5,7 +5,7 @@ const DAYS = [
   { day: "Tue", task: "Print menus", tone: "bg-[#c9d8f5]" },
   { day: "Wed", task: "Train the morning crew", tone: "bg-[#d3e7bd]" },
   { day: "Thu", task: "Friends and family night", tone: "bg-[#f6dd8e]" },
-  { day: "Fri", task: "Doors open, 8 am", tone: "bg-[#d92b1c] text-white" },
+  { day: "Fri", task: "Doors open, 8 am", tone: "bg-[#6b43e0] text-white" },
 ];
 
 export function SampleScreen() {

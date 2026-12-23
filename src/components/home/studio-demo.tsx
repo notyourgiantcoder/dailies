@@ -8,13 +8,13 @@ import { LAYOUTS, SHAPES } from "@/components/studio/options";
 import { BackdropPicker } from "@/components/ui/backdrop-picker";
 import { Button } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choices";
-import type { BackdropId } from "@/lib/backdrops";
+import { type BackdropId, backdropStyle } from "@/lib/backdrops";
 import { DEFAULT_EDIT, type Edit } from "@/lib/recording";
 import { zoomTransform } from "@/lib/timeline";
 import { SampleCamera, SampleScreen } from "./sample-recording";
 
 const RATIOS = { screen: 16 / 9.4, camera: 16 / 9 };
-/** Lands on the red "Doors open" row. */
+/** Lands on the violet "Doors open" row. */
 const ZOOM = { scale: 1.9, x: 0.42, y: 0.84 };
 const NO_ZOOM = { scale: 1, x: 0.5, y: 0.5 };
 
@@ -51,6 +51,7 @@ export function StudioDemo({
     <section aria-label="Try Studio" className="mat overflow-hidden">
       <div
         ref={stage}
+        style={backdropStyle(backdrop)}
         className="set relative aspect-video w-full overflow-hidden [container-type:size]"
       >
         <div style={boxes.screen} className={`${BOX} ${GLIDE}`}>

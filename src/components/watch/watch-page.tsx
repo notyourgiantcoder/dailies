@@ -57,7 +57,6 @@ export function WatchPage({
 
   return (
     <Room
-      backdrop={edit.backdrop}
       actions={
         <>
           <ButtonLink href="/library" className="max-sm:hidden">
@@ -79,7 +78,7 @@ export function WatchPage({
       }
     >
       <main className="mx-auto grid w-full max-w-[1500px] flex-1 content-start gap-x-8 gap-y-6 px-4 pb-12 sm:px-7 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        <div className="mx-auto w-full max-w-[calc((100dvh-15rem)*16/9)] min-w-0 max-lg:max-w-none">
+        <div className="mx-auto w-full max-w-[calc((100dvh-19rem)*16/9)] min-w-0 max-lg:max-w-none">
           <Player
             playback={playback}
             range={range}

@@ -111,11 +111,11 @@ export function StudioTimeline(props: Props) {
             },
           })
         }
-        className={`absolute inset-y-0 z-10 flex w-4 cursor-ew-resize touch-none items-center justify-center bg-ink ${
+        className={`absolute inset-y-0 z-10 flex w-4 cursor-ew-resize touch-none items-center justify-center bg-accent ${
           edge === "start" ? "rounded-l-lg" : "-translate-x-full rounded-r-lg"
         }`}
       >
-        <span className="h-4 w-0.5 rounded-full bg-panel" />
+        <span className="h-4 w-0.5 rounded-full bg-on-accent" />
       </div>
     );
   };
@@ -133,7 +133,7 @@ export function StudioTimeline(props: Props) {
       >
         <div
           style={{ left: percent(range.startMs), width: percent(range.endMs - range.startMs) }}
-          className="absolute inset-y-0 rounded-lg border-y-[3px] border-ink bg-panel/70"
+          className="absolute inset-y-0 rounded-lg border-y-[3px] border-accent bg-panel/70"
         />
         {trimHandle("start")}
         {trimHandle("end")}
@@ -162,7 +162,7 @@ export function StudioTimeline(props: Props) {
             style={{ left: percent(zoom.startMs), width: percent(zoom.endMs - zoom.startMs) }}
             onPointerDown={(event) => dragZoom(event, zoom, "body")}
             onKeyDown={(event) => event.key === "Enter" && onSelectZoom(zoom.id)}
-            className="absolute inset-y-0 flex cursor-grab touch-none items-center justify-center rounded-lg border-2 border-ink bg-panel text-sm font-semibold tabular-nums aria-pressed:bg-ink aria-pressed:text-panel"
+            className="absolute inset-y-0 flex cursor-grab touch-none items-center justify-center rounded-lg border-2 border-accent bg-panel text-sm font-semibold tabular-nums aria-pressed:bg-accent aria-pressed:text-on-accent"
           >
             <span
               onPointerDown={(event) => dragZoom(event, zoom, "start")}
@@ -179,7 +179,7 @@ export function StudioTimeline(props: Props) {
 
       <div
         ref={playhead}
-        className="pointer-events-none absolute -inset-y-1 z-20 !mt-0 w-0.5 -translate-x-1/2 rounded-full bg-record"
+        className="pointer-events-none absolute -inset-y-1 z-20 !mt-0 w-0.5 -translate-x-1/2 rounded-full bg-live"
       />
     </div>
   );
