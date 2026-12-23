@@ -9,7 +9,7 @@ export type AutopilotStep = {
 };
 
 const TRAVEL_MS = 750;
-const REST_MS = 1500;
+const REST_MS = 1050;
 
 /** Works through a list of steps with an on-screen pointer, while in view. */
 export function useAutopilot(container: RefObject<HTMLElement | null>, steps: AutopilotStep[]) {

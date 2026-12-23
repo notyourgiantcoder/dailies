@@ -56,7 +56,9 @@ await page.goto(BASE);
 await page.waitForTimeout(900);
 await shot("1-home");
 await page.getByRole("button", { name: "Pause the demo" }).waitFor();
-await page.getByRole("radio", { name: "Cobalt", checked: true }).waitFor({ timeout: 12_000 });
+await page
+  .locator('[data-demo="cobalt"][aria-checked="true"]')
+  .waitFor({ state: "attached", timeout: 15_000 });
 step("plays the Studio demo by itself");
 await page.getByRole("button", { name: "Pause the demo" }).click();
 await page.getByRole("button", { name: "Play the demo" }).waitFor();
@@ -85,6 +87,12 @@ await page.getByText("Uploaded to the same link").waitFor();
 await pick("Notch or bar");
 await page.getByRole("radio", { name: "Show the bar" }).click();
 step("runs the landing page demos");
+const tools = page.getByRole("toolbar", { name: "Studio tools" });
+await tools.scrollIntoViewIfNeeded();
+await tools.getByRole("button", { name: "Backdrop" }).click();
+await tools.getByRole("radio", { name: "Butter" }).click();
+await tools.getByRole("button", { name: "Backdrop", exact: true }).waitFor({ timeout: 3000 });
+step("folds a tool open, takes a choice and folds back");
 if (SHOTS) await page.screenshot({ path: `${SHOTS}/1b-home-full.png`, fullPage: true });
 
 await page.getByRole("link", { name: "Start recording" }).first().click();
@@ -99,6 +107,9 @@ let expected = -Date.now();
 await page.waitForTimeout((RECORD_SECONDS * 1000) / 2);
 assert.match(await page.getByRole("timer").innerText(), /^0:0[2-4]$/);
 await shot("3-recording-bar");
+await page.getByRole("button", { name: "More" }).click();
+await page.waitForTimeout(600);
+await shot("3-recording-bar-open");
 await page.getByRole("button", { name: "Switch to the notch" }).click();
 await page.mouse.move(700, 600);
 await page.waitForTimeout(400);

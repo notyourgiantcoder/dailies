@@ -46,6 +46,8 @@
   --haze: #efeaff;
   --live: #ff4d5e;
   --settle: cubic-bezier(0.16, 0.8, 0.24, 1);
+  /* A quick spring with one small overshoot. */
+  --spring: linear(0, 0.28 8%, 0.72 18%, 0.98 28%, 1.06 38%, 1.05 46%, 1.01 60%, 0.995 74%, 1);
   interpolate-size: allow-keywords;
 }
 
@@ -248,6 +250,86 @@
   }
   [data-reveal="waiting"] :is(.grow, .pop) {
     animation: none;
+  }
+
+  /* A toolbar whose tools unfold in place. */
+  .fold {
+    transition: background-color 300ms;
+  }
+  .fold[data-open="true"] {
+    background: var(--hover);
+  }
+  .fold-tray {
+    display: grid;
+    grid-template-columns: 0fr;
+    transition: grid-template-columns 480ms var(--spring);
+  }
+  .fold[data-open="true"] > .fold-tray {
+    grid-template-columns: 1fr;
+  }
+  .fold-icon,
+  .fold-cross {
+    transition:
+      opacity 180ms,
+      transform 480ms var(--spring);
+  }
+  .fold-cross,
+  .fold[data-open="true"] .fold-icon {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.4);
+  }
+  .fold[data-open="true"] .fold-cross {
+    opacity: 1;
+    transform: none;
+  }
+  /* A turned-up page corner: there is more folded underneath. */
+  .fold-corner {
+    position: absolute;
+    right: 5px;
+    bottom: 5px;
+    width: 5px;
+    height: 5px;
+    background: linear-gradient(135deg, transparent 50%, var(--soft) 50%);
+    transition: opacity 200ms;
+  }
+  .fold[data-open="true"] .fold-corner {
+    opacity: 0;
+  }
+  .fold-marker {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 2.5rem;
+    border-radius: 0.75rem;
+    background: var(--accent);
+    transition: transform 460ms var(--spring);
+  }
+  .fold-option {
+    transition:
+      color 200ms,
+      opacity 260ms,
+      transform 480ms var(--spring);
+  }
+  .fold:not([data-open="true"]) .fold-option {
+    opacity: 0;
+    transform: translateX(-0.9rem) scale(0.7);
+  }
+  /* On a phone the open tool takes the whole bar. */
+  @media (width < 40rem) {
+    .fold-marker {
+      width: 1.875rem;
+    }
+    [role="toolbar"].fold-bar > .fold {
+      max-width: 24rem;
+      overflow: hidden;
+      transition:
+        max-width 380ms var(--settle),
+        opacity 200ms;
+    }
+    [role="toolbar"].fold-bar:has([data-open="true"]) > .fold:not([data-open="true"]) {
+      max-width: 0;
+      opacity: 0;
+    }
   }
 
   /* The feature reel: a frame that opens to full bleed, then closes again. */

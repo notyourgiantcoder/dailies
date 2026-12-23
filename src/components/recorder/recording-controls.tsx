@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Ellipsis,
   PanelBottom,
   PanelTop,
   Pause,
@@ -12,6 +13,7 @@ import {
 import type { ReactNode } from "react";
 import { Button, IconButton } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
+import { Fold, useFold } from "@/components/ui/fold";
 import { formatTime } from "@/lib/format";
 import type { RecorderState } from "@/recorder/use-recorder";
 import { LevelMeter } from "./level-meter";
@@ -70,18 +72,20 @@ export function NotchStrip(props: ControlsProps) {
   );
 }
 
-/** The classic floating bar, with every control in view. */
+/** The classic floating bar. Everything beyond time, pause and stop folds out of it. */
 export function BarControls(props: ControlsProps) {
   const { state, readLevel } = props;
+  const fold = useFold();
   return (
-    <div className="mat fixed bottom-7 left-1/2 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 p-1.5 pl-3">
+    <div className="mat fold-bar fixed bottom-7 left-1/2 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 p-1.5 pl-3">
       <Status {...props} />
       {readLevel && isLive(state) && <LevelMeter readLevel={readLevel} />}
       <MainControls {...props} />
       {isLive(state) && (
         <>
-          <span className="mx-1 h-6 w-px bg-line max-sm:hidden" />
-          <ExtraControls {...props} style="bar" />
+          <Fold id="more" label="More" icon={<Ellipsis />} fold={fold}>
+            <ExtraControls {...props} style="bar" />
+          </Fold>
         </>
       )}
     </div>

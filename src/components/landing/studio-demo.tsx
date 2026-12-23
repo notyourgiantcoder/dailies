@@ -5,10 +5,16 @@ import { type SyntheticEvent, useRef, useState } from "react";
 import { BOX, GLIDE, layoutBoxes } from "@/components/player/layout";
 import { useCameraDrag } from "@/components/player/use-camera-drag";
 import { LAYOUTS, SHAPES } from "@/components/studio/options";
-import { BackdropPicker } from "@/components/ui/backdrop-picker";
-import { Button, IconButton } from "@/components/ui/button";
-import { Choices } from "@/components/ui/choices";
-import { type BackdropId, backdropStyle, DEFAULT_BACKDROP } from "@/lib/backdrops";
+import { IconButton } from "@/components/ui/button";
+import type { Option } from "@/components/ui/choices";
+import { FoldChoices, useFold } from "@/components/ui/fold";
+import {
+  BACKDROP_IDS,
+  BACKDROPS,
+  type BackdropId,
+  backdropStyle,
+  DEFAULT_BACKDROP,
+} from "@/lib/backdrops";
 import { DEFAULT_EDIT, type Edit } from "@/lib/recording";
 import { zoomTransform } from "@/lib/timeline";
 import { SampleCamera, SampleScreen } from "./sample-recording";
@@ -19,6 +25,12 @@ const RATIOS = { screen: 16 / 9.4, camera: 16 / 9 };
 const ZOOM = { scale: 1.9, x: 0.42, y: 0.84 };
 const NO_ZOOM = { scale: 1, x: 0.5, y: 0.5 };
 
+const BACKDROP_OPTIONS: Option<BackdropId>[] = BACKDROP_IDS.map((id) => ({
+  value: id,
+  label: BACKDROPS[id].name,
+  icon: <span style={backdropStyle(id)} className="set block size-5 rounded-full" />,
+}));
+
 /** A working piece of Studio on a drawn recording. It uses the real layout code. */
 export function StudioDemo() {
   const [backdrop, setBackdrop] = useState<BackdropId>(DEFAULT_BACKDROP);
@@ -27,6 +39,7 @@ export function StudioDemo() {
   const [edit, setEdit] = useState<Edit>(DEFAULT_EDIT);
   const [isZoomed, setIsZoomed] = useState(false);
   const [hasDragged, setHasDragged] = useState(false);
+  const fold = useFold();
 
   const setCamera = (camera: Partial<Edit["camera"]>) =>
     setEdit((current) => ({ ...current, camera: { ...current.camera, ...camera } }));
@@ -45,22 +58,30 @@ export function StudioDemo() {
   const boxes = layoutBoxes(edit.layout, edit, RATIOS);
 
   const setLayout = (layout: Edit["layout"]) => setEdit((current) => ({ ...current, layout }));
+  const pick = (choose: () => void) => () => {
+    choose();
+    fold.foldSoon();
+  };
   const autopilot = useAutopilot(demo, [
     { target: "camera-bubble", run: () => setCamera({ x: 0.14, y: 0.76 }) },
-    { target: "cobalt", run: () => setBackdrop("cobalt") },
+    { target: "tool-backdrop", run: () => fold.open("backdrop") },
+    { target: "cobalt", run: pick(() => setBackdrop("cobalt")) },
+    { target: "tool-shape", run: () => fold.open("shape") },
+    { target: "rounded", run: pick(() => setCamera({ shape: "rounded" })) },
     { target: "zoom", run: () => setIsZoomed(true) },
-    { target: "rounded", run: () => setCamera({ shape: "rounded" }) },
     { target: "zoom", run: () => setIsZoomed(false) },
-    { target: "split", run: () => setLayout("split") },
-    { target: "butter", run: () => setBackdrop("butter") },
+    { target: "tool-layout", run: () => fold.open("layout") },
+    { target: "split", run: pick(() => setLayout("split")) },
+    { target: "tool-backdrop", run: () => fold.open("backdrop") },
+    { target: "iris", run: pick(() => setBackdrop("iris")) },
+    { target: "tool-layout", run: () => fold.open("layout") },
     {
       target: "both",
-      run: () => {
+      run: pick(() => {
         setLayout("both");
         setCamera(DEFAULT_EDIT.camera);
-      },
+      }),
     },
-    { target: "iris", run: () => setBackdrop("iris") },
   ]);
   /** Any touch of the demo hands it over, except on its own play button. */
   const takeOver = (event: SyntheticEvent) => {
@@ -104,23 +125,48 @@ export function StudioDemo() {
           </span>
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Choices name="Layout" options={LAYOUTS} value={edit.layout} onChange={setLayout} />
-          {isBubble && (
-            <Choices
-              name="Camera shape"
-              options={SHAPES}
-              value={edit.camera.shape}
-              onChange={(shape) => setCamera({ shape })}
-            />
-          )}
-          <Button data-demo="zoom" aria-pressed={isZoomed} onClick={() => setIsZoomed(!isZoomed)}>
-            {isZoomed ? <ZoomOut /> : <ZoomIn />}
-            {isZoomed ? "Zoom out" : "Zoom in"}
-          </Button>
+      <div className="flex justify-center p-3">
+        <div
+          role="toolbar"
+          aria-label="Studio tools"
+          className="hardware fold-bar flex gap-0.5 rounded-2xl p-1.5"
+        >
+          <FoldChoices
+            id="layout"
+            label="Layout"
+            options={LAYOUTS}
+            value={edit.layout}
+            onChange={setLayout}
+            fold={fold}
+          />
+          <FoldChoices
+            id="shape"
+            label="Camera shape"
+            options={SHAPES}
+            value={edit.camera.shape}
+            onChange={(shape) => setCamera({ shape })}
+            fold={fold}
+          />
+          <FoldChoices
+            id="backdrop"
+            label="Backdrop"
+            options={BACKDROP_OPTIONS}
+            value={backdrop}
+            onChange={setBackdrop}
+            fold={fold}
+          />
+          <div className="fold flex">
+            <IconButton
+              label={isZoomed ? "Zoom out" : "Zoom in"}
+              data-demo="zoom"
+              aria-pressed={isZoomed}
+              onClick={() => setIsZoomed(!isZoomed)}
+              className="!rounded-xl aria-pressed:bg-accent aria-pressed:text-on-accent"
+            >
+              {isZoomed ? <ZoomOut /> : <ZoomIn />}
+            </IconButton>
+          </div>
         </div>
-        <BackdropPicker value={backdrop} onChange={setBackdrop} className="!gap-0.5" />
       </div>
       <IconButton
         label={autopilot.isOn ? "Pause the demo" : "Play the demo"}
