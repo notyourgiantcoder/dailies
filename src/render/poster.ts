@@ -5,7 +5,8 @@ import { clipsOf, toSource, totalLength } from "@/lib/timeline";
 import type { Picture } from "./background";
 import { newCanvas } from "./blur";
 import { openFrames } from "./frames";
-import { createSceneRenderer, planFrame, ratiosOf, type Sources } from "./scene";
+import { createSceneRenderer, needsMask, planFrame, ratiosOf, type Sources } from "./scene";
+import { createPersonSegmenter, usesPerson } from "./segment";
 import type { Ctx } from "./wallpapers";
 
 /** The shape chat apps show without cropping. */
@@ -48,6 +49,13 @@ async function drawPoster(edit: Edit, sources: Sources, atMs: number | null) {
   const wide: Edit = { ...edit, aspect: "wide" };
   const target = newCanvas(POSTER);
   const frame = planFrame(wide, POSTER, ratiosOf(sources), atMs);
+  if (sources.camera && usesPerson(edit) && needsMask(wide, frame)) {
+    // Without it the picture still works: a hidden room is blurred along with the person.
+    const segmenter = await createPersonSegmenter().catch(() => null);
+    const { image, width, height } = sources.camera;
+    sources = { ...sources, cameraMask: segmenter?.maskOf(image, width, height) };
+    segmenter?.close();
+  }
   createSceneRenderer()(target.ctx, wide, sources, frame);
   return target;
 }

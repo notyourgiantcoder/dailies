@@ -894,15 +894,51 @@ handle("desktop:prepare", (_event, choice) => {
 });
 
 handle("desktop:pick-area", () => pickArea());
+/** How often to look where a recorded window is. Looking is slow, and windows rarely move. */
+const LOOK_EVERY_MS = 400;
+let followed = { sourceId: null, bounds: null, lookedAt: 0, isLooking: false };
+
+/** Where the recorded window is now. Looks again in the background once the answer gets old. */
+function recordedWindowBounds() {
+  const { sourceId } = pending;
+  if (followed.sourceId !== sourceId) {
+    followed = { sourceId, bounds: null, lookedAt: 0, isLooking: false };
+  }
+  const current = followed;
+  if (!current.isLooking && Date.now() - current.lookedAt > LOOK_EVERY_MS) {
+    current.isLooking = true;
+    // Ids are the system's own window handles, which one side may read as negative.
+    const id = Number(sourceId.split(":")[1]) >>> 0;
+    void (async () => {
+      const library = await loadWindowLibrary();
+      const open = (await library?.openWindows(WINDOW_OPTIONS)) ?? [];
+      const found = open.find((candidate) => candidate.id >>> 0 === id);
+      current.bounds = found ? windowRect(found.bounds) : null;
+    })()
+      .catch(() => (current.bounds = null))
+      .finally(() => {
+        current.lookedAt = Date.now();
+        current.isLooking = false;
+      });
+  }
+  return current.bounds;
+}
+
 /**
- * Where the pointer is on the display being recorded, from 0 to 1 across it, for Studio's auto
- * zoom. A window moves about, so its recordings get none.
+ * Where the pointer is on what's being recorded, from 0 to 1 across it, for Studio's zooms that
+ * follow it. Null when there's nothing to measure against, or it's nowhere near.
  */
 handle("desktop:cursor", () => {
-  if (!recordedDisplay || pending.sourceId?.startsWith("window:")) return null;
+  if (!recordedDisplay || !pending.sourceId) return null;
+  const bounds = pending.sourceId.startsWith("window:")
+    ? recordedWindowBounds()
+    : recordedDisplay.bounds;
+  if (!bounds?.width || !bounds.height) return null;
   const point = screen.getCursorScreenPoint();
-  const { x, y, width, height } = recordedDisplay.bounds;
-  return { x: (point.x - x) / width, y: (point.y - y) / height };
+  const x = (point.x - bounds.x) / bounds.width;
+  const y = (point.y - bounds.y) / bounds.height;
+  // The site keeps points up to one width or height outside.
+  return x < -1 || x > 2 || y < -1 || y > 2 ? null : { x, y };
 });
 handle("desktop:capture", (_event, choice) => capture(choice));
 on("desktop:area-done", (_event, crop) => {

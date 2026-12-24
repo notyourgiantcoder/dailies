@@ -45,14 +45,23 @@ export const backgroundSchema = z.discriminatedUnion("type", [
 ]);
 export type Background = z.infer<typeof backgroundSchema>;
 
+/** A path longer than this is sampled further apart, never cut short. */
+export const MAX_PATH_POINTS = 120;
+
 const zoomSchema = z.object({
   ...span,
   /** The point to zoom towards, as a fraction of the picture. */
   x: unit,
   y: unit,
   scale: z.number().min(1.1).max(4.5),
+  /** Where it looks as it follows the pointer: [ms, x, y]. Without one it holds still. */
+  path: z
+    .array(z.tuple([milliseconds, unit, unit]))
+    .max(MAX_PATH_POINTS)
+    .optional(),
 });
 export type Zoom = z.infer<typeof zoomSchema>;
+export type ZoomPath = NonNullable<Zoom["path"]>;
 
 const clipSchema = z.object({ ...span, speed: z.number().min(0.25).max(8) });
 export type Clip = z.infer<typeof clipSchema>;
@@ -150,6 +159,45 @@ const captionsSchema = z
   .default(DEFAULT_CAPTIONS);
 export type Captions = z.infer<typeof captionsSchema>;
 
+export const CAMERA_FILTERS = [
+  "none",
+  "vivid",
+  "warm",
+  "cool",
+  "rosy",
+  "film",
+  "mono",
+  "noir",
+] as const;
+export type CameraFilter = (typeof CAMERA_FILTERS)[number];
+
+/** What stands behind the person in the camera, in place of their real room. */
+const roomSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("real") }),
+  z.object({ type: z.literal("blur"), amount: unit }),
+  z.object({ type: z.literal("wallpaper"), id: z.enum(WALLPAPER_IDS) }),
+  z.object({ type: z.literal("color"), color }),
+]);
+export type Room = z.infer<typeof roomSchema>;
+/** The two blurs people can pick, as on a video call. */
+export const ROOM_BLURS = { slight: 0.25, strong: 0.75 };
+
+const effectsSchema = z.object({
+  room: roomSchema,
+  filter: z.enum(CAMERA_FILTERS),
+  /** Brightens the person and settles the room behind them. */
+  light: unit,
+  /** Smooths skin. */
+  soften: unit,
+});
+export type CameraEffects = z.infer<typeof effectsSchema>;
+export const NO_EFFECTS: CameraEffects = {
+  room: { type: "real" },
+  filter: "none",
+  light: 0,
+  soften: 0,
+};
+
 export const MAX_SCRIPT_TEXT = 200;
 export const MAX_SCRIPT_CHANGES = 300;
 
@@ -193,6 +241,8 @@ export const editSchema = z.object({
     isMirrored: z.boolean(),
     /** Makes room while the screen is zoomed in. */
     shrinksOnZoom: z.boolean(),
+    /** Edits saved before camera effects get none. */
+    effects: effectsSchema.default(NO_EFFECTS),
   }),
   sound: z.object({ volume: unit, isMuted: z.boolean() }),
   captions: captionsSchema,
@@ -228,6 +278,7 @@ export const DEFAULT_EDIT: Edit = {
     shadow: 0.5,
     isMirrored: false,
     shrinksOnZoom: true,
+    effects: NO_EFFECTS,
   },
   sound: { volume: 1, isMuted: false },
   captions: DEFAULT_CAPTIONS,

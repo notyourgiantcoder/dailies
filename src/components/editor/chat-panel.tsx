@@ -44,7 +44,7 @@ export function ChatPanel({
     : [
         "Cut the pauses",
         "Make it vertical for phones",
-        hasCamera ? "Move my camera to the top left" : "Give it a dark background",
+        hasCamera ? "Blur my room" : "Give it a dark background",
         "Play it a bit faster",
       ];
 

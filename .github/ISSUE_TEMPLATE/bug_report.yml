@@ -29,7 +29,7 @@ body:
     attributes:
       label: App version
       description: If you know it. Leave it empty for the website.
-      placeholder: "0.1.6"
+      placeholder: "0.1.7"
   - type: textarea
     id: extra
     attributes:

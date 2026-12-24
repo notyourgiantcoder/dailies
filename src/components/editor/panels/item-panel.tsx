@@ -2,7 +2,10 @@ import { ArrowLeft, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choices";
+import { withFollow } from "@/lib/auto-zoom";
 import type { Clip, Edit, Mark, Scene, Zoom } from "@/lib/edit";
+import type { CursorTrack } from "@/lib/recording";
+import { zoomCentre } from "@/lib/timeline";
 import { hidesPicture } from "@/render/marks";
 import { ColorPicker, Segments, Slider, Switch } from "../controls";
 import { LAYOUTS, markName, SPEEDS } from "../options";
@@ -16,10 +19,12 @@ type Props = {
   selection: NonNullable<Selection>;
   onSelect: Select;
   isScreenshot: boolean;
+  /** Where the pointer went, when it was recorded. */
+  cursor: CursorTrack | undefined;
 };
 
 /** Settings for whatever is selected on the canvas or the timeline. */
-export function ItemPanel({ edit, change, selection, onSelect, isScreenshot }: Props) {
+export function ItemPanel({ edit, change, selection, onSelect, isScreenshot, cursor }: Props) {
   const { list, id } = selection;
   const item = edit[list].find((candidate) => candidate.id === id);
   if (!item) return null;
@@ -71,7 +76,12 @@ export function ItemPanel({ edit, change, selection, onSelect, isScreenshot }: P
       );
     }
     case "zooms": {
-      const { scale } = item as Zoom;
+      const zoom = item as Zoom;
+      const isFollowing = Boolean(zoom.path);
+      const follow = (isOn: boolean) =>
+        cursor && isOn
+          ? set(withFollow(zoom, cursor, edit.crop))
+          : set({ ...zoomCentre(zoom, (zoom.startMs + zoom.endMs) / 2), path: undefined });
       return shell(
         "Zoom",
         <>
@@ -79,12 +89,17 @@ export function ItemPanel({ edit, change, selection, onSelect, isScreenshot }: P
             label="Amount"
             min={1.1}
             max={4.5}
-            value={scale}
+            value={zoom.scale}
             onChange={(next) => set({ scale: next })}
             format={(value) => `${value.toFixed(1)}×`}
           />
+          {(cursor || isFollowing) && (
+            <Switch label="Follow the cursor" isOn={isFollowing} onChange={follow} />
+          )}
           <p className="text-sm text-soft">
-            Drag the frame on the video to choose what fills the screen.
+            {isFollowing
+              ? "Drag the frame on the video to hold it in one place instead."
+              : "Drag the frame on the video to choose what fills the screen."}
           </p>
         </>,
         "Delete zoom",

@@ -149,6 +149,28 @@ describe("what the AI can do to a video", () => {
     expect(edit.sound).toEqual({ volume: 1, isMuted: true });
   });
 
+  it("changes the camera's effects one at a time", () => {
+    const none = { room: null, filter: null, light: null, soften: null };
+    const { edit, done, skipped } = run([
+      { type: "camera_effects", ...none, room: "blur" },
+      { type: "camera_effects", ...none, filter: "warm", light: 7 },
+      { type: "camera_effects", ...none },
+    ]);
+    expect(edit.camera.effects).toEqual({
+      room: { type: "blur", amount: 0.75 },
+      filter: "warm",
+      light: 1,
+      soften: 0,
+    });
+    expect(done).toEqual([
+      "Changed the camera's effects: a blurred room",
+      "Changed the camera's effects: warm filter, light 100%",
+    ]);
+    expect(skipped).toHaveLength(1);
+    const swapped = run([{ type: "camera_effects", ...none, room: "dunes-night" }], edit);
+    expect(swapped.edit.camera.effects.room).toEqual({ type: "wallpaper", id: "dunes-night" });
+  });
+
   it("says why it couldn't do something, and still does the rest", () => {
     const { edit, done, skipped } = run(
       [

@@ -1,7 +1,9 @@
+import type { Edit } from "@/lib/edit";
 import type { Picture } from "./background";
+import { effectsNeedPerson } from "./camera-effects";
 
 /**
- * Finds the person in camera frames, for the cut-out layouts. MediaPipe's selfie segmenter runs
+ * Finds the person in camera frames, for the cut-out layouts and camera effects. MediaPipe's selfie segmenter runs
  * on a small copy of each frame, so it keeps up with playback on an ordinary laptop. The library
  * and model load only when a cut-out is first shown.
  */
@@ -200,6 +202,10 @@ function quietly<T>(run: () => T): T {
     throw failure;
   }
 }
+
+/** True when any moment of an edit needs the person told apart from their room. */
+export const usesPerson = (edit: Parameters<typeof usesCutout>[0] & Pick<Edit, "camera">) =>
+  usesCutout(edit) || effectsNeedPerson(edit.camera.effects);
 
 /** True when an edit shows a cut-out at any point. */
 export const usesCutout = (edit: { layout: string; scenes: readonly { layout: string }[] }) =>

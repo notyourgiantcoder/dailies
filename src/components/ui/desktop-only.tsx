@@ -14,8 +14,8 @@ export const DESKTOP_ONLY = {
     why: "Draw a box anywhere on your screen and record just that part.",
   },
   autoZoom: {
-    name: "Auto zoom on cursor",
-    why: "The app follows your pointer while you record, so Studio can zoom in on every click by itself.",
+    name: "Zoom that follows your cursor",
+    why: "The app notes where your cursor goes while you record, so Studio can zoom in and follow it by itself.",
   },
   floating: {
     name: "Floating bubble and notch",

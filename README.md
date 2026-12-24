@@ -92,6 +92,8 @@ the window you're talking about.
 
 - **By script:** delete a word and it's cut from the video.
 - **On a timeline:** split, trim, speed up, zoom, and change the layout.
+- **Following your cursor:** Studio takes zoom in where it stops and glide along with it.
+- **On your camera:** blur or replace your room, add a filter, brighten and touch up.
 - **In one click:** remove pauses and filler words.
 - **Make it yours:** backgrounds, subtitles, arrows, text and blur.
 
@@ -177,9 +179,9 @@ npm run test:e2e    # the whole flow in real Chrome, against a running app
 
 ## Known limits
 
-- Auto zoom works on display and area recordings from the desktop app, not single windows.
-- Blur on a shared video is drawn by the player. The original file isn't blurred, so export the video
-  if something must stay private.
+- Zoom that follows the cursor needs a desktop recording. Single windows need app 0.1.7 or later.
+- Blur and camera backgrounds on a shared video are drawn by the player. The original file keeps what
+  was filmed, so export the video if something must stay private.
 - Google Drive isn't switched on at getblimp.vercel.app yet.
 - The Focus shortcut (**Win + Shift + click**) is Windows only.
 - The desktop app isn't signed yet.

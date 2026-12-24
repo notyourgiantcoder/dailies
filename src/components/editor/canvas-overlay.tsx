@@ -4,7 +4,7 @@ import { nanoid } from "nanoid";
 import { type CSSProperties, type PointerEvent, useMemo, useRef } from "react";
 import { startDrag } from "@/components/ui/start-drag";
 import { type Edit, isFreehand, MAX_POINTS, type Mark, type MarkType, type Zoom } from "@/lib/edit";
-import { clamp, type Range } from "@/lib/timeline";
+import { clamp, type Range, zoomCentre } from "@/lib/timeline";
 import { newCanvas } from "@/render/blur";
 import { cameraLimits, type Rect, type Size } from "@/render/geometry";
 import { placeMark, textBox, upright } from "@/render/marks";
@@ -72,6 +72,8 @@ type Props = {
   selection: Selection;
   onSelect: Select;
   /** The mark being drawn, if any. */
+  /** The playhead, for zooms that move. */
+  timeMs: number;
   tool: MarkType | null;
   onDrawn: () => void;
   /** When a new mark shows. Screenshots have no time, so theirs is ignored. */
@@ -181,8 +183,12 @@ export function CanvasOverlay(props: Props) {
       {zoom && (
         <ZoomHandle
           zoom={zoom}
+          centre={zoomCentre(zoom, props.timeMs)}
           view={frame.view}
-          onChange={(changes) => change((c) => updateItem(c, "zooms", zoom.id, changes))}
+          onChange={(centre) =>
+            // Placed by hand, it stays put rather than following the pointer.
+            change((c) => updateItem(c, "zooms", zoom.id, { ...centre, path: undefined }))
+          }
         />
       )}
     </div>
@@ -332,16 +338,18 @@ function MarkHandle({
 /** Frames what the zoom will show, on top of the whole picture. */
 function ZoomHandle({
   zoom,
+  centre,
   view,
   onChange,
 }: {
   zoom: Zoom;
+  centre: { x: number; y: number };
   view: Rect;
-  onChange: (changes: Partial<Zoom>) => void;
+  onChange: (centre: { x: number; y: number }) => void;
 }) {
   const half = 0.5 / zoom.scale;
-  const x = clamp(zoom.x, half, 1 - half);
-  const y = clamp(zoom.y, half, 1 - half);
+  const x = clamp(centre.x, half, 1 - half);
+  const y = clamp(centre.y, half, 1 - half);
   return (
     <div style={at(view)} className="absolute overflow-hidden rounded-sm">
       <div

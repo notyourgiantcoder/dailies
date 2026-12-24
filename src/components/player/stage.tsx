@@ -13,12 +13,13 @@ import {
   createSceneRenderer,
   finishFrame,
   type Frame,
+  needsMask,
   planFrame,
   type Ratio,
   ratiosOf,
   type Sources,
 } from "@/render/scene";
-import { createPersonSegmenter, type PersonSegmenter, usesCutout } from "@/render/segment";
+import { createPersonSegmenter, type PersonSegmenter, usesPerson } from "@/render/segment";
 import { LoadingBoxes } from "./loading-boxes";
 import type { Playback } from "./playback";
 import { backgroundPath, usePicture } from "./use-picture";
@@ -69,7 +70,7 @@ export function Stage({
   const hasCamera = Boolean(recording.tracks.camera);
   const [isLoaded, setIsLoaded] = useState(!playback);
   const [ratio, setRatio] = useState(() => expectedRatios({}, hasScreen, hasCamera));
-  const segmenter = usePersonSegmenter(hasCamera && usesCutout(edit));
+  const segmenter = usePersonSegmenter(hasCamera && usesPerson(edit));
   const checkLoaded = () => {
     const videos = [screen.current, camera.current].filter((video) => video !== null);
     if (videos.every((video) => video.readyState >= 2)) setIsLoaded(true);
@@ -109,7 +110,7 @@ export function Stage({
         const boxes = mixBoxes(last.boxes, frame.boxes, GLIDE_STEP);
         frame = finishFrame({ ...frame, edit, raw, boxes });
       }
-      if (frame.boxes.cut === "cutout" && segmenter && sources.camera) {
+      if (segmenter && sources.camera && needsMask(edit, frame)) {
         const { image, width, height } = sources.camera;
         sources.cameraMask = segmenter.maskOf(image, width, height);
       }
@@ -220,7 +221,7 @@ export function Stage({
   );
 }
 
-/** Loads the person finder the first time a cut-out is needed, and keeps it while it is. */
+/** Loads the person finder the first time a cut-out or camera effect is needed, and keeps it while it is. */
 function usePersonSegmenter(isNeeded: boolean) {
   const [segmenter, setSegmenter] = useState<PersonSegmenter | null>(null);
   useEffect(() => {
@@ -233,8 +234,8 @@ function usePersonSegmenter(isNeeded: boolean) {
         made = ready;
         setSegmenter(ready);
       })
-      // Without it, cut-outs show the camera in a plain box, which still works.
-      .catch((error: unknown) => console.warn("Couldn't load the cut-out", error));
+      // Without it, cut-outs show the camera in a plain box, and hidden rooms stay hidden.
+      .catch((error: unknown) => console.warn("Couldn't load the person finder", error));
     return () => {
       isGone = true;
       made?.close();

@@ -29,7 +29,7 @@ const QUESTIONS = [
   {
     question: "What can't it do yet?",
     answer:
-      "Recordings stop at 10 minutes. Auto zoom follows your pointer across a display or an area, but not a single window yet. The desktop app isn't signed, so your computer asks you to confirm it the first time.",
+      "Recordings stop at 10 minutes. Zoom that follows your cursor needs the desktop app, because browsers don't share where the cursor is. The desktop app isn't signed, so your computer asks you to confirm it the first time.",
   },
 ];
 

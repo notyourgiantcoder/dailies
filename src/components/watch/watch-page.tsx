@@ -87,7 +87,7 @@ export function WatchPage({
 }: Props) {
   const [teamName, setTeamName] = useState(initialTeamName);
   const [recording, setRecording] = useState(loaded);
-  const editor = useEditor(recording.id, recording.edit, recording.editVersion);
+  const editor = useEditor(recording.id, recording.edit, recording.editVersion, recording.cursor);
   const { playback, clips } = usePlayback(recording, editor.edit);
   usePoster(recording, editor, isOwner);
   const [comments, setComments] = useState(initialComments);

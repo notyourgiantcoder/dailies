@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { refollow } from "@/lib/auto-zoom";
 import type { Edit } from "@/lib/edit";
+import type { CursorTrack } from "@/lib/recording";
 
 const SAVE_DELAY_MS = 600;
 /** Changes this close together, like dragging a slider or typing, undo as one. */
@@ -15,8 +17,14 @@ type History = { past: Edit[]; present: Edit; future: Edit[] };
 /**
  * Holds the edit being worked on, with undo, and saves it shortly after each change.
  * `initialVersion` is the saved edit's version, for telling teammates' changes from our own.
+ * `cursor` keeps zooms that follow the pointer on it as they're moved about.
  */
-export function useEditor(recordingId: string, initial: Edit, initialVersion = 0) {
+export function useEditor(
+  recordingId: string,
+  initial: Edit,
+  initialVersion = 0,
+  cursor?: CursorTrack,
+) {
   const [history, setHistory] = useState<History>({ past: [], present: initial, future: [] });
   const [status, setStatus] = useState<SaveStatus>("saved");
   const savedEdit = useRef(initial);
@@ -28,16 +36,19 @@ export function useEditor(recordingId: string, initial: Edit, initialVersion = 0
     shown.current = edit;
   }, [edit]);
 
-  const change = useCallback((next: (current: Edit) => Edit) => {
-    const now = performance.now();
-    const isSameStep = now - lastChangeAt.current < SAME_STEP_MS;
-    lastChangeAt.current = now;
-    setHistory(({ past, present }) => ({
-      past: isSameStep && past.length > 0 ? past : [...past, present].slice(-MAX_STEPS),
-      present: next(present),
-      future: [],
-    }));
-  }, []);
+  const change = useCallback(
+    (next: (current: Edit) => Edit) => {
+      const now = performance.now();
+      const isSameStep = now - lastChangeAt.current < SAME_STEP_MS;
+      lastChangeAt.current = now;
+      setHistory(({ past, present }) => ({
+        past: isSameStep && past.length > 0 ? past : [...past, present].slice(-MAX_STEPS),
+        present: refollow(present, next(present), cursor),
+        future: [],
+      }));
+    },
+    [cursor],
+  );
 
   const undo = useCallback(() => {
     lastChangeAt.current = -Infinity;

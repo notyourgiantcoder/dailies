@@ -25,8 +25,8 @@ import type { Picture } from "./background";
 import { newCanvas } from "./blur";
 import { ExportError } from "./export-error";
 import { type Size, stageRatio } from "./geometry";
-import { createSceneRenderer, planFrame, ratiosOf, type Sources } from "./scene";
-import { createPersonSegmenter, usesCutout } from "./segment";
+import { createSceneRenderer, needsMask, planFrame, ratiosOf, type Sources } from "./scene";
+import { createPersonSegmenter, usesPerson } from "./segment";
 import { stretch } from "./stretch";
 
 /** Loaded only when someone exports, because the video library is large. */
@@ -126,9 +126,11 @@ async function drawFrames(
   );
   const sources: Sources = { background };
   const segmenter =
-    camera && usesCutout(edit)
+    camera && usesPerson(edit)
       ? await createPersonSegmenter().catch(() => {
-          throw new ExportError("The cut-out couldn't load. Check your connection and try again.");
+          throw new ExportError(
+            "The camera effect couldn't load. Check your connection and try again.",
+          );
         })
       : null;
   try {
@@ -140,7 +142,7 @@ async function drawFrames(
       sources.camera = asPicture(cameraFrame?.value) ?? sources.camera;
       const known = { ...raw, ...withoutGaps(ratiosOf(sources)) };
       const frame = planFrame(edit, stage, known, timeMs);
-      if (segmenter && frame.boxes.cut === "cutout" && sources.camera) {
+      if (segmenter && sources.camera && needsMask(edit, frame)) {
         const { image, width, height } = sources.camera;
         sources.cameraMask = segmenter.maskOf(image, width, height);
       }

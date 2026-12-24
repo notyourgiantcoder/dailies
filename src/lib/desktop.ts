@@ -60,7 +60,7 @@ export type DesktopBridge = {
    * the app older than 0.1.2.
    */
   capture?(choice: { sourceId: string | null; crop: AreaCrop | null }): Promise<Uint8Array | null>;
-  /** Where the pointer is on the recorded display, 0 to 1 across. Null for a window. */
+  /** Where the pointer is on the recorded display or window, 0 to 1 across. Null if unknown. */
   cursor?(): Promise<{ x: number; y: number } | null>;
   setCamera(deviceId: string | null): void;
   setCameraSize(size: "small" | "medium" | "large"): void;

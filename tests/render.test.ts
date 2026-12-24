@@ -26,6 +26,12 @@ describe("readEdit", () => {
       clips: [{ startMs: 500, endMs: 8000, speed: 1 }],
     });
   });
+  it("keeps an edit saved before camera effects, and gives it none", () => {
+    const { effects, ...camera } = DEFAULT_EDIT.camera;
+    const saved = { ...DEFAULT_EDIT, aspect: "square", camera: { ...camera, size: 0.3 } };
+    const edit = readEdit(saved, 8000);
+    expect(edit).toMatchObject({ aspect: "square", camera: { size: 0.3, effects } });
+  });
   it("falls back to the defaults for anything unreadable", () => {
     expect(readEdit({ nonsense: true }, 8000)).toEqual(DEFAULT_EDIT);
   });

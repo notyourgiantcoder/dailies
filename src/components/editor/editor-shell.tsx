@@ -59,6 +59,7 @@ import { BackgroundPanel } from "./panels/background-panel";
 import { CameraPanel } from "./panels/camera-panel";
 import { CaptionsPanel } from "./panels/captions-panel";
 import { CutPanel } from "./panels/cut-panel";
+import { EffectsPanel } from "./panels/effects-panel";
 import { DrawPanel } from "./panels/draw-panel";
 import { ItemPanel } from "./panels/item-panel";
 import { LayoutPanel } from "./panels/layout-panel";
@@ -136,6 +137,8 @@ export function EditorShell({
   const isScreenshot = Boolean(still);
   const hasScreen = Boolean(recording.tracks.screen);
   const hasCamera = Boolean(recording.tracks.camera);
+  // Without a screen there is nothing the pointer was on.
+  const cursor = hasScreen ? recording.cursor : undefined;
   const moment = isScreenshot ? null : timeMs;
   const words = useMemo(() => scriptOf(recording.ai, edit.script), [recording.ai, edit.script]);
   const spoken = useMemo(() => wordsOf(recording.ai, edit.script), [recording.ai, edit.script]);
@@ -147,7 +150,7 @@ export function EditorShell({
     {
       durationMs,
       words: spoken,
-      cursor: recording.cursor,
+      cursor,
       hasScreen,
       hasCamera,
       silences:
@@ -281,6 +284,7 @@ export function EditorShell({
         frame={frame}
         edit={edit}
         change={change}
+        timeMs={timeMs}
         selection={selection}
         onSelect={setSelection}
         tool={tool}
@@ -345,7 +349,7 @@ export function EditorShell({
           playback={playback}
           durationMs={durationMs}
           onSelect={setSelection}
-          cursor={recording.cursor}
+          cursor={cursor}
         />
       ),
     },
@@ -367,6 +371,12 @@ export function EditorShell({
           stage={{ width: shape, height: 1 }}
         />
       ),
+    },
+    hasCamera && {
+      id: "effects",
+      label: "Camera effects",
+      icon: <Sparkles />,
+      panel: <EffectsPanel recording={recording} edit={edit} change={change} />,
     },
     !isScreenshot && {
       id: "subtitles",
@@ -655,6 +665,7 @@ export function EditorShell({
                   selection={selection}
                   onSelect={setSelection}
                   isScreenshot={isScreenshot}
+                  cursor={cursor}
                 />
               </div>
             ) : (
@@ -747,6 +758,7 @@ export function EditorShell({
             playback={playback}
             selection={selection}
             onSelect={setSelection}
+            cursor={cursor}
             scale={timelineScale}
             hasScenes={hasScreen && hasCamera}
             loudness={loudness.status === "ready" ? loudness.loudness : null}

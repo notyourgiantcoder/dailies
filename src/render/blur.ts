@@ -15,24 +15,29 @@ export function newCanvas({ width, height }: Size, options?: CanvasRenderingCont
  * there is nothing left in the pixels to recover.
  */
 export function obscure(ctx: Ctx, area: Rect, cell: number, style: "blur" | "pixelate") {
+  const source = style === "blur" ? blurredCopy(ctx, area, cell) : tinyCopy(ctx, area, cell);
+  ctx.save();
+  if (style === "blur") ctx.imageSmoothingQuality = "high";
+  else ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(source, area.x, area.y, area.width, area.height);
+  ctx.restore();
+}
+
+/** Part of a canvas, small and out of focus, to stretch over the place it came from. */
+export function blurredCopy(ctx: Ctx, area: Rect, cell: number) {
+  const tiny = tinyCopy(ctx, area, cell);
+  // Two smooth steps hide the grid that one big stretch would show.
+  const middle = newCanvas({ width: tiny.width * 3, height: tiny.height * 3 });
+  middle.ctx.imageSmoothingQuality = "high";
+  middle.ctx.drawImage(tiny, 0, 0, middle.canvas.width, middle.canvas.height);
+  return middle.canvas;
+}
+
+function tinyCopy(ctx: Ctx, area: Rect, cell: number) {
   const tiny = newCanvas({ width: area.width / cell, height: area.height / cell });
   tiny.ctx.imageSmoothingQuality = "high";
   copy(ctx, area, tiny);
-
-  ctx.save();
-  let source = tiny.canvas;
-  if (style === "blur") {
-    // Two smooth steps hide the grid that one big stretch would show.
-    const middle = newCanvas({ width: source.width * 3, height: source.height * 3 });
-    middle.ctx.imageSmoothingQuality = "high";
-    middle.ctx.drawImage(source, 0, 0, middle.canvas.width, middle.canvas.height);
-    source = middle.canvas;
-    ctx.imageSmoothingQuality = "high";
-  } else {
-    ctx.imageSmoothingEnabled = false;
-  }
-  ctx.drawImage(source, area.x, area.y, area.width, area.height);
-  ctx.restore();
+  return tiny.canvas;
 }
 
 /** Halves the size each time, because one big jump skips most of the pixels. */

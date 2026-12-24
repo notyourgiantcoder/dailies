@@ -80,7 +80,7 @@ export const AUDIO_TYPES = ["audio/webm", "audio/mp4", "audio/ogg"];
 /** What the browser is allowed to know about a recording. */
 /**
  * Where the pointer was while recording, from the desktop app: [ms into the video, x, y], with
- * x and y from 0 to 1 across the recorded display. Studio's auto zoom works from it.
+ * x and y from 0 to 1 across what was recorded. Studio's zooms follow it.
  */
 export const cursorSchema = z
   .array(

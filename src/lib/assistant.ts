@@ -1,15 +1,19 @@
 import { z } from "zod";
 import { CAMERA_SHAPES } from "@/render/shapes";
-import { autoZooms, isAutoZoom } from "./auto-zoom";
+import { isAutoZoom, withAutoZooms } from "./auto-zoom";
 import { WALLPAPER_IDS, wallpaperName } from "./backdrops";
 import {
   ASPECTS,
   type Aspect,
+  CAMERA_FILTERS,
+  type CameraEffects,
   CAPTION_STYLES,
   type Clip,
   type Edit,
   editSchema,
   LAYOUT_IDS,
+  ROOM_BLURS,
+  type Room,
   type Scene,
 } from "./edit";
 import { formatTime } from "./format";
@@ -81,7 +85,7 @@ export const actionSchema = z.union([
     .describe("Zoom towards a point. x and y run from 0 (left, top) to 1. Scale is 1.1 to 4.5."),
   z
     .object({ type: named("auto_zoom") })
-    .describe("Zoom in wherever the pointer rested. Needs a pointer track."),
+    .describe("Zoom in where the pointer stopped and follow it. Needs a pointer track."),
   z.object({ type: named("clear_zooms") }).describe("Remove every zoom."),
   z
     .object({
@@ -118,6 +122,17 @@ export const actionSchema = z.union([
       mirrored: z.boolean().nullable(),
     })
     .describe("Move or restyle the camera bubble. Null keeps what's there."),
+  z
+    .object({
+      type: named("camera_effects"),
+      room: z.enum(["real", "slight-blur", "blur", ...WALLPAPER_IDS]).nullable(),
+      filter: z.enum(CAMERA_FILTERS).nullable(),
+      light: z.number().nullable(),
+      soften: z.number().nullable(),
+    })
+    .describe(
+      "Effects on the camera, like a video call's. Room blurs or replaces what is behind the person. Light brightens them and soften smooths skin, each 0 to 1. Null keeps what's there.",
+    ),
   z
     .object({ type: named("shape"), aspect: z.enum(Object.keys(ASPECTS) as [Aspect, ...Aspect[]]) })
     .describe("The video's shape: wide 16:9, vertical 9:16, square, classic 4:3, tall 3:4."),
@@ -190,6 +205,12 @@ const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "
 const secondsText = (ms: number) => `${(ms / 1000).toFixed(1).replace(/\.0$/, "")}s`;
 const count = (many: number, what: string) => `${many} ${what}${many === 1 ? "" : "s"}`;
 const spanText = ({ startMs, endMs }: Range) => `${formatTime(startMs)}–${formatTime(endMs)}`;
+
+const roomText = (room: Room) => {
+  if (room.type === "real") return "the real room";
+  if (room.type === "blur") return "a blurred room";
+  return room.type === "wallpaper" ? `${wallpaperName(room.id)} behind you` : "a plain room";
+};
 
 /** Pauses between words, for when only the transcript is at hand. */
 export function pausesBetween(words: readonly Word[], durationMs: number, pace: Pace): Range[] {
@@ -362,16 +383,13 @@ function apply(edit: Edit, action: Action, facts: VideoFacts): [Edit, string] {
     case "auto_zoom": {
       if (!facts.cursor || facts.cursor.length < 2) {
         throw new Skip(
-          "This video has no pointer to follow. Record a display in the desktop app for that.",
+          "This video has no pointer to follow. Record your screen in the desktop app for that.",
         );
       }
-      const own = edit.zooms.filter((zoom) => !isAutoZoom(zoom));
-      const made = autoZooms({ cursor: facts.cursor, crop: edit.crop, durationMs, existing: own });
-      if (made.length === 0) throw new Skip("The pointer never rested long enough to zoom in on.");
-      return [
-        { ...edit, zooms: [...own, ...made] },
-        `Added ${count(made.length, "zoom")} where the pointer rested`,
-      ];
+      const next = withAutoZooms(edit, facts.cursor, durationMs);
+      const made = next.zooms.filter(isAutoZoom).length;
+      if (made === 0) throw new Skip("The pointer never rested long enough to zoom in on.");
+      return [next, `Added ${count(made, "zoom")} that follow${made === 1 ? "s" : ""} the cursor`];
     }
     case "clear_zooms":
       if (edit.zooms.length === 0) throw new Skip("There were no zooms.");
@@ -449,6 +467,32 @@ function apply(edit: Edit, action: Action, facts: VideoFacts): [Edit, string] {
         mirrored !== null && (mirrored ? "mirrored" : "not mirrored"),
       ].filter(Boolean);
       return [{ ...edit, camera }, `Changed the camera: ${changes.join(", ")}`];
+    }
+    case "camera_effects": {
+      if (!facts.hasCamera) throw new Skip("This video has no camera.");
+      const { room, filter, light, soften } = action;
+      if ([room, filter, light, soften].every((value) => value === null)) {
+        throw new Skip("Nothing about the camera's effects was changed.");
+      }
+      const effects: CameraEffects = { ...edit.camera.effects };
+      if (room === "real") effects.room = { type: "real" };
+      else if (room === "slight-blur" || room === "blur") {
+        const amount = room === "blur" ? ROOM_BLURS.strong : ROOM_BLURS.slight;
+        effects.room = { type: "blur", amount };
+      } else if (room) effects.room = { type: "wallpaper", id: room };
+      if (filter) effects.filter = filter;
+      if (light !== null) effects.light = clamp(light, 0, 1);
+      if (soften !== null) effects.soften = clamp(soften, 0, 1);
+      const changes = [
+        effects.room !== edit.camera.effects.room && roomText(effects.room),
+        filter && (filter === "none" ? "no filter" : `${filter} filter`),
+        light !== null && `light ${Math.round(effects.light * 100)}%`,
+        soften !== null && `touch-up ${Math.round(effects.soften * 100)}%`,
+      ].filter(Boolean);
+      return [
+        { ...edit, camera: { ...edit.camera, effects } },
+        `Changed the camera's effects: ${changes.join(", ")}`,
+      ];
     }
     case "shape":
       return [
@@ -533,6 +577,7 @@ export function describeVideo(edit: Edit, facts: Omit<VideoFacts, "makeId" | "si
   const { durationMs } = facts;
   const clips = clipsOf(edit.clips, durationMs);
   const gaps = gapsBetween(clips, durationMs);
+  const { effects } = edit.camera;
   const background =
     edit.background.type === "wallpaper"
       ? `wallpaper ${edit.background.id}`
@@ -556,6 +601,8 @@ export function describeVideo(edit: Edit, facts: Omit<VideoFacts, "makeId" | "si
       `Added to the subtitles by hand, not said aloud: ${written.slice(0, 20).join(", ")}.`,
     speeds.length > 0 && `Speed: ${speeds.slice(0, 20).join(", ")}.`,
     `Zooms: ${edit.zooms.length}. Marks: ${edit.marks.length}. Layout: ${edit.layout}${edit.scenes.length > 0 ? `, with ${count(edit.scenes.length, "change")}` : ""}.`,
+    facts.hasCamera &&
+      `Camera effects: ${roomText(effects.room)}, ${effects.filter === "none" ? "no filter" : `${effects.filter} filter`}, light ${Math.round(effects.light * 100)}%, touch-up ${Math.round(effects.soften * 100)}%.`,
     `Shape: ${edit.aspect}. Background: ${background}. Subtitles: ${edit.captions.isOn ? `on, ${edit.captions.style}, ${edit.captions.position}` : "off"}. Sound: ${edit.sound.isMuted ? "muted" : `${Math.round(edit.sound.volume * 100)}%`}.`,
   ]
     .filter(Boolean)

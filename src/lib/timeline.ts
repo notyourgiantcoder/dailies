@@ -1,4 +1,4 @@
-import type { Clip, Layout, Scene, Span, Zoom } from "./edit";
+import type { Clip, Layout, Scene, Span, Zoom, ZoomPath } from "./edit";
 
 /**
  * Pure time maths, shared by the player, the editor and exports.
@@ -215,11 +215,34 @@ function strengthAt(span: Span, ms: number, rampMs: number) {
 
 const covers = (span: Span, ms: number) => ms >= span.startMs && ms < span.endMs;
 
+/** Where a path is at a moment, on a smooth curve through its points. Holds still past its ends. */
+export function pathAt(path: ZoomPath, ms: number) {
+  const next = path.findIndex(([t]) => t > ms);
+  const [first, last] = [path[0], path[path.length - 1]];
+  if (next <= 0) {
+    const [, x, y] = next === 0 ? first : last;
+    return { x, y };
+  }
+  const [from, to] = [path[next - 1], path[next]];
+  const [before, after] = [path[next - 2] ?? from, path[next + 1] ?? to];
+  const t = (ms - from[0]) / (to[0] - from[0]);
+  const along = (axis: 1 | 2) => {
+    const [a, b, c, d] = [before[axis], from[axis], to[axis], after[axis]];
+    const bend = (3 * (b - c) + d - a) * t + 2 * a - 5 * b + 4 * c - d;
+    return clamp(b + 0.5 * t * (c - a + t * bend), 0, 1);
+  };
+  return { x: along(1), y: along(2) };
+}
+
+/** The point a zoom looks at. */
+export const zoomCentre = (zoom: Zoom, ms: number) =>
+  zoom.path?.length ? pathAt(zoom.path, ms) : { x: zoom.x, y: zoom.y };
+
 export function zoomAt(zooms: Zoom[], ms: number): ZoomFrame {
   const zoom = zooms.find((span) => covers(span, ms));
   if (!zoom) return NO_ZOOM;
   const scale = 1 + (zoom.scale - 1) * strengthAt(zoom, ms, ZOOM_RAMP_MS);
-  return { scale, x: zoom.x, y: zoom.y };
+  return { scale, ...zoomCentre(zoom, ms) };
 }
 
 /** Which layout is showing, and how far along the change to the next one is. */

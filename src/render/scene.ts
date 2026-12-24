@@ -22,6 +22,13 @@ import {
   type Size,
 } from "./geometry";
 import type { Caption } from "@/lib/words";
+import {
+  createCameraPainter,
+  effectsNeedPerson,
+  flatter,
+  applyFilter,
+  hasEffects,
+} from "./camera-effects";
 import { drawCaption } from "./captions";
 import { changesPicture, drawMark, drawPictureMarks } from "./marks";
 import { drawShapeDecor, isPlainBox, shapePath } from "./shapes";
@@ -29,7 +36,8 @@ import type { Ctx } from "./wallpapers";
 
 /**
  * `cameraMask` is how sure a segmenter is that each spot of the camera is the person, in its
- * alpha. Cut-outs need it, and show the plain camera until it comes.
+ * alpha. Cut-outs need it, and show the plain camera until it comes. Some camera effects need it
+ * too: a hidden room stays hidden without it.
  */
 export type Sources = {
   screen?: Picture;
@@ -53,6 +61,10 @@ export type Frame = {
   /** Where the whole main picture lies. Marks are placed against this. */
   picture: Rect;
 };
+
+/** Whether this moment needs `cameraMask`. */
+export const needsMask = (edit: Edit, { boxes }: Frame) =>
+  boxes.camera.opacity > 0 && (boxes.cut === "cutout" || effectsNeedPerson(edit.camera.effects));
 
 const ratioOf = ({ width, height }: Size) => width / height;
 
@@ -147,6 +159,7 @@ const shrink = (box: Box, by: number, { x, y }: { x: number; y: number }): Box =
 export function createSceneRenderer() {
   const backgroundFor = createBackgroundCache();
   const cutoutLayer = createLayer();
+  const paintCamera = createCameraPainter();
 
   /**
    * `isSolid` skips fades, so a mark can be seen while it is being edited. `captions` are the
@@ -211,7 +224,26 @@ export function createSceneRenderer() {
         ctx.restore();
       }
       framed(ctx, box, shadow, stage, outline, () => {
-        drawPicture(ctx, sources.camera!, rect, box, edit.camera.isMirrored);
+        const { effects, isMirrored } = edit.camera;
+        if (hasEffects(effects)) {
+          const width = Math.max(1, Math.ceil(box.width));
+          const height = Math.max(1, Math.ceil(box.height));
+          const painted = paintCamera({
+            camera: sources.camera!,
+            mask: sources.cameraMask,
+            width,
+            height,
+            effects,
+            draw: (own, picture, scale) => {
+              own.save();
+              own.scale(scale, scale);
+              own.translate(-box.x, -box.y);
+              drawPicture(own, picture, rect, box, isMirrored);
+              own.restore();
+            },
+          });
+          ctx.drawImage(painted, box.x, box.y, width, height);
+        } else drawPicture(ctx, sources.camera!, rect, box, isMirrored);
         if (isMain) drawPictureMarks(ctx, pictureMarks, picture, view);
       });
       if (isMain) drawBorder(ctx, box, edit, stage);
@@ -298,6 +330,11 @@ function drawCutout(
   own.save();
   own.translate(-box.x, -box.y);
   drawPicture(own, camera, rect, box, edit.camera.isMirrored);
+  own.restore();
+  flatter(own, edit.camera.effects);
+  applyFilter(own, edit.camera.effects.filter);
+  own.save();
+  own.translate(-box.x, -box.y);
   // Keeps only the person. The mask is small, so smoothing it softens the edge nicely.
   own.globalCompositeOperation = "destination-in";
   own.imageSmoothingQuality = "high";

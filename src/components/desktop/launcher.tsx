@@ -27,6 +27,7 @@ import { useControlStyle } from "@/components/recorder/use-control-style";
 import { type RecordingMode, useRecordingMode } from "@/components/recorder/use-recording-mode";
 import { Mark } from "@/components/ui/mark";
 import { api, sharePath } from "@/lib/api";
+import { withAutoZooms } from "@/lib/auto-zoom";
 import type { CursorTrack } from "@/lib/recording";
 import { SITE_URL } from "@/lib/project";
 import { DEFAULT_BACKDROP } from "@/lib/backdrops";
@@ -138,21 +139,32 @@ export function Launcher({
   const mode: Mode = isScreenshot && pickedMode === "camera" ? "display" : pickedMode;
   // Where the pointer went during the take, for Studio's auto zoom.
   const cursorTrack = useRef<CursorTrack>([]);
+  /**
+   * Keeps the pointer's track with the video, for zooms that follow it. A Studio take starts with
+   * them on, and one switch in the editor takes them off. An Instant link is sent as it was filmed.
+   */
+  const saveCursor = useCallback(async (id: string, cursor: CursorTrack, isStudio: boolean) => {
+    if (cursor.length < 2) return;
+    const { tracks, edit, durationMs } = await api.getRecording(id);
+    if (!tracks.screen) return;
+    await api.updateRecording(
+      id,
+      isStudio ? { cursor, edit: withAutoZooms(edit, cursor, durationMs) } : { cursor },
+    );
+  }, []);
   /** Studio opens the editor. Instant copies the link and says so, and opens nothing. */
   const finish = useCallback(
     (id: string) => {
       const cursor = cursorTrack.current;
       cursorTrack.current = [];
-      // Saved before Studio opens, so its auto zoom finds it. It's a bonus, so it never blocks.
-      const saved =
-        cursor.length > 1
-          ? api.updateRecording(id, { cursor }).catch(() => undefined)
-          : Promise.resolve();
-      if (recordingMode === "studio") return void saved.then(() => desktop.open(`/v/${id}?studio`));
+      const isStudio = recordingMode === "studio";
+      // Saved before Studio opens, so it's there from the start. It's a bonus, so it never blocks.
+      const saved = saveCursor(id, cursor, isStudio).catch(() => undefined);
+      if (isStudio) return void saved.then(() => desktop.open(`/v/${id}?studio`));
       desktop.copyText(new URL(sharePath(id), location.origin).href);
       desktop.showShared(id);
     },
-    [desktop, recordingMode],
+    [desktop, recordingMode, saveCursor],
   );
   const recorder = useRecorder(finish, { staysAfterSave: true, writesNotes: hasAi });
   const { state, capture, elapsedMs, recordingId, readElapsedMs } = recorder;

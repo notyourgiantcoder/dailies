@@ -285,7 +285,7 @@ export function BrowserRecorder({
           <div className="card grid">
             <LockedRow
               icon={<MousePointerClick />}
-              label="Auto zoom on cursor"
+              label="Zoom that follows your cursor"
               onClick={() => lock("autoZoom")}
             />
             <LockedRow

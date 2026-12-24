@@ -1,15 +1,16 @@
 "use client";
 
-import { Clapperboard, Film, PenTool, ZoomIn } from "lucide-react";
+import { Clapperboard, Film, MousePointer2, PenTool, ZoomIn } from "lucide-react";
 import { nanoid } from "nanoid";
 import { type PointerEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import type { Playback } from "@/components/player/playback";
 import { useSize } from "@/components/player/use-size";
 import { startDrag } from "@/components/ui/start-drag";
+import { newZoom } from "@/lib/auto-zoom";
 import type { Clip, Edit, Mark, Span } from "@/lib/edit";
 import { formatTime } from "@/lib/format";
 import type { Loudness } from "@/lib/silence";
-import type { Recording } from "@/lib/recording";
+import type { CursorTrack, Recording } from "@/lib/recording";
 import {
   adjustSpan,
   gapAround,
@@ -37,6 +38,8 @@ type Props = {
   playback: Playback;
   selection: Selection;
   onSelect: Select;
+  /** Where the pointer went, when it was recorded. New zooms follow it. */
+  cursor: CursorTrack | undefined;
   /** How far the timeline is zoomed in: 1 shows the whole video. */
   scale: number;
   hasScenes: boolean;
@@ -50,7 +53,7 @@ type Props = {
  */
 export function Timeline(props: Props) {
   const { recording, edit, change, clips, playback, selection, onSelect, scale, hasScenes } = props;
-  const { loudness } = props;
+  const { loudness, cursor } = props;
   const { durationMs } = recording;
   const scroller = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
@@ -97,7 +100,10 @@ export function Timeline(props: Props) {
     const id = nanoid(8);
     change((current) =>
       list === "zooms"
-        ? { ...current, zooms: [...current.zooms, { id, ...place, x: 0.5, y: 0.5, scale: 1.8 }] }
+        ? {
+            ...current,
+            zooms: [...current.zooms, newZoom({ id, ...place }, { cursor, crop: current.crop })],
+          }
         : {
             ...current,
             scenes: [
@@ -198,6 +204,7 @@ export function Timeline(props: Props) {
                   name="Zoom"
                   onAdjust={adjust("zooms")}
                 >
+                  {zoom.path && <MousePointer2 className="mr-1 inline size-3 align-[-0.1em]" />}
                   {zoom.scale.toFixed(1)}×
                 </SpanBlock>
               ))}

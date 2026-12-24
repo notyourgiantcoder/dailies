@@ -57,7 +57,7 @@ export function Switch({
   isOn,
   onChange,
 }: {
-  label: string;
+  label: ReactNode;
   isOn: boolean;
   onChange: (isOn: boolean) => void;
 }) {
