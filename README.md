@@ -23,13 +23,8 @@
 
 <br>
 
-Most recorders make you choose: a quick link to a raw video, or a polished video after an export.
-**Blimp does both on one link.** The screen and the camera are saved as separate files, and your
-edits are saved as a short list of settings that the player draws live. Nothing is exported for
-the link, so moving your face, changing the background or zooming in updates a link you've already
-sent.
-
-The name comes from film sets, where a blimp is the quiet case around a camera.
+**One link that's ready when you stop, and still editable after you've sent it.** Move your face,
+change the background or cut a word, and the same link updates. Nothing to export.
 
 <img src=".github/assets/home.jpg" alt="Blimp's home page: Record now, fix it later." width="100%">
 
@@ -42,18 +37,15 @@ The name comes from film sets, where a blimp is the quiet case around a camera.
   <a href="https://github.com/notyourgiantcoder/dailies/releases/latest/download/Blimp-linux.AppImage"><img src="https://img.shields.io/badge/Linux-Download-a9e43f?style=for-the-badge&logo=linux&logoColor=15161a&labelColor=ffffff" alt="Download for Linux" height="36"></a>
 </p>
 
-Open it, sign in and press **Start recording**. You can record straight away: free videos (up to 5
-minutes each) and screenshots are kept for 7 days. Connect your Google Drive or a storage bucket
-to keep them, and the free ones move there by themselves.
+Open it, sign in and press **Start recording**. Free videos run up to 5 minutes and are kept for 7
+days. Connect your own storage to keep them.
 
-The app isn't signed yet, so Windows and macOS ask you to confirm it the first time. You can also
-record in the browser at [getblimp.vercel.app/record](https://getblimp.vercel.app/record), though
-the desktop app does more.
+The app isn't signed yet, so your computer asks you to confirm it the first time. No install? Use
+[the browser recorder](https://getblimp.vercel.app/record).
 
 ### Let your coding agent set it up
 
-Paste this into Claude Code, Cursor, Codex or any agent that can run commands. It downloads the
-right version, installs it and opens it.
+Paste this into Claude Code, Cursor or Codex.
 
 <details>
 <summary><b>Show the prompt</b></summary>
@@ -83,55 +75,63 @@ If a download fails because no release exists yet, stop and tell me, rather than
 
 <img src=".github/assets/desktop-app.jpg" alt="The launcher, and the edge tab closed, open, and dragged as an airship" width="100%">
 
-A small launcher lives in the corner of your screen and in the tray. Pick what to record (a
-display, one window, an area you drag out, or just your camera) and how:
+Pick a display, a window, an area or just your camera. Then pick a mode:
 
-| Mode           | What happens                                                                |
-| -------------- | --------------------------------------------------------------------------- |
-| **Instant**    | Stop, and the link is already on your clipboard.                            |
-| **Studio**     | Stop, and the editor opens so you can polish it, before or after you share. |
-| **Screenshot** | Snap a screen, a window or an area, then mark it up.                        |
+| Mode           | What happens                          |
+| -------------- | ------------------------------------- |
+| **Instant**    | Stop, and the link is already copied. |
+| **Studio**     | Stop, and the editor opens.           |
+| **Screenshot** | Snap a still, then mark it up.        |
 
-While you record, the controls sit in a small tab on the edge of the screen and stay out of the
-video. Bring the pointer near and it pinches off into a column of buttons: pause, stop, start
-again, delete, copy the link and Focus. Drag it anywhere and it flies as Blimp's airship. Settings
-can swap it for a notch at the top of the screen or a bar at the bottom.
+The controls sit on the edge of the screen and stay out of the video. **Focus** blurs everything but
+the window you're talking about.
 
-**Focus** blurs everything but the window you're talking about, in the video too. Turn it on from
-the tab, or on Windows hold **Win + Shift** and click any window.
+## Edit
 
-## Everything else
+<img src=".github/assets/edit.jpg" alt="Studio, with the script beside the video and the timeline below" width="100%">
 
-<img src=".github/assets/instant-link.jpg" alt="Stop talking. The link's already there." width="100%">
+- **By script:** delete a word and it's cut from the video.
+- **On a timeline:** split, trim, speed up, zoom, and change the layout.
+- **In one click:** remove pauses and filler words.
+- **Make it yours:** backgrounds, subtitles, arrows, text and blur.
 
-- **The link exists before you say a word.** The video uploads while you record, so it's ready to
-  watch the moment you stop. If the app crashes, the recording is offered back when you return.
-- **Restyle in Studio:** wallpapers, colours, gradients or your own picture, plus padding, corners,
-  shadow, window frames, crop and six shapes from wide to vertical. Save a look and reuse it.
-- **Edit on a timeline:** split, cut and speed up; zoom in by hand, or let auto zoom find the places
-  your pointer rested; layouts that bring your face forward for a moment; arrows, shapes, text,
-  highlights, blur and pixelate. Everything can be undone.
-- **Edit by script:** every word is written out. Delete a sentence and it's cut from the video. Tap a
-  word to correct it or add your own text, and the subtitles follow.
-  Pauses, dead air and filler words go in one click.
-- **AI notes:** a better title, a summary, chapters, a clickable transcript, and subtitles in four
-  styles, made after each recording.
-- **Ask AI:** say "cut the ums and make it vertical" and it's done, with a list of what changed and
-  an undo.
-- **Your own AI agent:** Blimp is an MCP server, so Claude Code, Cursor and others can find and edit
-  your videos. Make a key in **Settings → AI agents**.
-- **Screenshots:** arrows, lines, boxes, circles, pen, highlighter, text, numbered steps, blur,
-  pixelate and spotlight, with the same backgrounds as videos. People you share with only get the
-  flattened picture, so blurred parts can't be recovered.
-- **Share anywhere:** links unfold with a picture of the video in Slack and other chat apps, there's
-  an embed for docs, and viewers can comment at a moment or react without an account.
-- **Teams:** a shared library that everyone in the team can open and edit, joined with an invite
-  link.
-- **Export** an MP4 or GIF, made on your own computer, when you need the file.
-- **Your videos, your storage:** your own Google Drive or S3-compatible bucket (Amazon S3,
-  Cloudflare R2, Backblaze B2, Wasabi, MinIO). They upload straight from your computer.
+## Ask AI, or your own agent
 
-<img src=".github/assets/features.jpg" alt="The rest of the kit" width="100%">
+<img src=".github/assets/ai.jpg" alt="Ask AI has cut the ums, and an agent connected over MCP has changed the layout and background" width="100%">
+
+- **Ask AI:** say "cut the ums and add subtitles". You see what changed and can undo it.
+- **Your own agent:** Blimp is an MCP server, so Claude Code and Cursor can edit your videos. Make a
+  key in **Settings → AI agents**.
+- **Notes:** a title, summary, chapters and transcript, written for you.
+
+## Share
+
+<img src=".github/assets/share.jpg" alt="The page a viewer sees: the video, chapters, a comment and reactions" width="100%">
+
+- **No account needed** to watch, comment or react.
+- **Teams** get a shared library.
+- **Export** an MP4 or GIF when you need a file.
+- **Your storage:** an S3-compatible bucket or Google Drive.
+
+## How it works
+
+<img src=".github/assets/architecture.png" alt="Architecture. The desktop app, browser and viewer all open Blimp's pages, which hold the recorder, player and Studio. Video uploads straight to storage and plays straight from it. Edits, comments, speech and AI requests go to the Blimp server, a Next.js app on Vercel with an API, AI and an MCP server that outside agents connect to. The server uses Redis for records, Groq for AI and Clerk for sign-in." width="100%">
+
+1. **Record.** The screen and camera are saved as separate files, uploaded in parts as you talk. A
+   backup stays on your computer until they're safe.
+2. **Edit.** An edit is a short list of settings. The recording is never changed.
+3. **Watch.** The player draws the edit over the original files, live. That's why a sent link can
+   still change.
+4. **Ask.** Ask AI and outside agents use the same edit actions, so both can do the same things.
+
+| Folder                      | Job                                                 |
+| --------------------------- | --------------------------------------------------- |
+| `desktop`                   | The Electron app: tray, windows and screen picking  |
+| `src/recorder`              | Capture, upload, backup and crash rescue            |
+| `src/render`                | Draws every frame, for playing, editing and exports |
+| `src/components`            | The pages: player, Studio, library and launcher     |
+| `src/server`, `src/app/api` | Rules, sign-in, storage, AI and MCP                 |
+| `src/lib`                   | Shared types and maths                              |
 
 ## Run your own
 
@@ -143,88 +143,30 @@ npm run dev        # the site, at http://localhost:3000
 npm run desktop    # the desktop app, pointed at it
 ```
 
-That's all. With no keys set, sign-in uses temporary Clerk keys and everything is kept in a local
-`.data` folder. In the browser, use Chrome or Edge for the full experience.
-
-`npm run desktop:win` builds `desktop/dist/win-unpacked/Blimp.exe`. A built app loads the hosted
-site, so deploy first, or start it with `--url=http://localhost:3000` (or set `DAILIES_URL`).
+No keys needed. Everything is kept in a local `.data` folder. Use Chrome or Edge.
 
 ### On Vercel
 
 1. Import the repo into Vercel.
-2. Under **Storage**, add **Upstash for Redis** (the free plan is plenty) and connect it. It keeps
-   Blimp's records: videos, owners, comments, accounts and teams.
-3. Add the environment variables below (they're also in [`.env.example`](.env.example)), then
-   redeploy.
+2. Under **Storage**, add **Upstash for Redis** (the free plan is enough).
+3. Add these variables (also in [`.env.example`](.env.example)) and redeploy.
 
-| Variable                                                                                               | What it's for                                                                                             |
-| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`                                                | Signing in, through [Clerk](https://clerk.com).                                                           |
-| `BLIMP_SECRET_KEY`                                                                                     | Any long random string. Seals people's storage keys and tokens.                                           |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                                             | Optional. Lets people pick Google Drive.                                                                  |
-| `GROQ_API_KEY`                                                                                         | Optional. Turns on AI notes and Ask AI, on Groq's free plan.                                              |
-| `AI_GATEWAY_API_KEY`                                                                                   | Optional. AI notes through Vercel AI Gateway, when there's no Groq key.                                   |
-| `BLIMP_FREE_ENDPOINT`, `BLIMP_FREE_BUCKET`, `BLIMP_FREE_ACCESS_KEY_ID`, `BLIMP_FREE_SECRET_ACCESS_KEY` | Optional. A bucket of Blimp's own (Backblaze B2 works well) for free videos and screenshots, kept 7 days. |
-
-Without a free bucket, or with `BLIMP_FREE_VIDEOS=off`, people connect storage before their first
-recording. A **private** Vercel Blob store also works as the free space, but its free plan allows
-10,000 operations a month and pauses the store once they run out, which is why records live in
-Redis.
+| Variable                                                                                               | What it's for                                 |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`                                                | Sign-in, with [Clerk](https://clerk.com)      |
+| `BLIMP_SECRET_KEY`                                                                                     | Any long random string. Protects storage keys |
+| `GROQ_API_KEY`                                                                                         | Optional. AI, on Groq's free plan             |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                                             | Optional. Google Drive                        |
+| `BLIMP_FREE_ENDPOINT`, `BLIMP_FREE_BUCKET`, `BLIMP_FREE_ACCESS_KEY_ID`, `BLIMP_FREE_SECRET_ACCESS_KEY` | Optional. A bucket for free videos            |
 
 ### Releasing the desktop app
 
-Push a tag and GitHub builds the app for Windows, macOS and Linux and publishes it as a release:
+Push a tag, and GitHub builds and publishes it for Windows, macOS and Linux.
 
 ```bash
 npm --prefix desktop version 0.2.0 --no-git-tag-version   # the version must match the tag
 git commit -am "Desktop 0.2.0" && git tag v0.2.0 && git push --follow-tags
 ```
-
-The files keep the same names in every release, so the download links above always fetch the
-newest.
-
-## How it works
-
-```
-screen ─ MediaRecorder ─┬─ 5 MB parts ─ signed URL ─ your storage ─┐
-                        └─ IndexedDB backup                        ├─ two synced <video>s + edits = one canvas
-camera ─ MediaRecorder ─┬─ 5 MB parts ─ signed URL ─ your storage ─┘
-                        └─ IndexedDB backup
-```
-
-| Folder                   | Job                                                           |
-| ------------------------ | ------------------------------------------------------------- |
-| `src/recorder`           | Capture, recording, live upload, backup and rescue. No UI.    |
-| `src/render`             | Draws any moment onto a canvas, and makes MP4, GIF and PNG    |
-| `src/components/player`  | Plays two files as one video, skipping cuts                   |
-| `src/components/editor`  | Changes the edits, for videos and screenshots alike           |
-| `src/components/desktop` | The desktop app's windows, served by the site                 |
-| `src/server`             | Rules, plus swappable storage (Drive, buckets, Blob) and data |
-| `src/lib`                | Types and pure maths shared by all of the above               |
-| `desktop`                | The Electron shell: tray, floating windows, screen picking    |
-
-<details>
-<summary><b>Decisions worth explaining</b></summary>
-
-- **Separate files instead of one merged video.** Merging on a canvas is the usual approach, but it
-  fixes the camera in place forever, and browsers slow canvases down in background tabs.
-- **One renderer for everything.** `render/scene.ts` draws the player, both editors, screenshots
-  and exports. What you see while editing is what people get, because it is the same code.
-- **Edits are pinned to the original video.** Zooms and marks are saved against the original's
-  time and picture, so cutting, cropping or zooming never knocks them off what they point at.
-- **A screenshot is a recording of one still.** It reuses the same links, storage, editor and
-  rules.
-- **The screen's clock leads.** The camera is nudged up to 8% faster or slower to match it, and
-  only jumps when it is far out. See `playback.ts`.
-- **Uploads can be replayed.** The same recording always splits into the same parts, so a rescue
-  simply uploads over the top of the interrupted attempt. See `part-buffer.ts` and `rescue.ts`.
-- **MP4 first, WebM as a fallback.** Safari can then play what Chrome recorded.
-- **A link's picture is dropped the moment you edit.** The browser then draws and uploads a new
-  one. In between there is no picture, which is better than one showing what you just blurred.
-- **Your storage holds the videos.** Blimp's own records are only titles, edits, comments and who
-  owns what, so they fit in a small Redis.
-
-</details>
 
 ## Tests
 
@@ -235,25 +177,20 @@ npm run test:e2e    # the whole flow in real Chrome, against a running app
 
 ## Known limits
 
-- Auto zoom needs a display or area recorded in the desktop app. For a single
-  window or a browser recording, add zooms by hand or ask AI. There are no cursor effects yet.
-- Blur on a shared video covers it in the player, but the original file is still behind the link.
-  Export the video when something must stay private. Screenshots don't have this problem.
-- Google Drive isn't switched on at getblimp.vercel.app yet, so connect a storage bucket there. On
-  your own copy, it works once you add the two Google keys above.
-- A recording saved to Google Drive can't be rescued after a crash mid-upload, as bucket ones can.
-- The Focus shortcut is Windows only for now. On macOS it would need an extra permission.
-- The desktop app isn't signed, so Windows SmartScreen and macOS Gatekeeper ask before it opens.
+- Auto zoom works on display and area recordings from the desktop app, not single windows.
+- Blur on a shared video is drawn by the player. The original file isn't blurred, so export the video
+  if something must stay private.
+- Google Drive isn't switched on at getblimp.vercel.app yet.
+- The Focus shortcut (**Win + Shift + click**) is Windows only.
+- The desktop app isn't signed yet.
 
 ## License
 
-The code is under the [MIT license](LICENSE). The stock people and landscapes in the demos come from
-[Mixkit](https://mixkit.co) and keep their own license.
+[MIT](LICENSE) for the code. The people and landscapes in the demos are stock from
+[Mixkit](https://mixkit.co), under its own license.
 
 ## Credits
 
-[Cap](https://github.com/CapSoftware/Cap), Loom and Tella were studied for how screen recorders are
-built and what they offer. No code or artwork from them is used here. Built in two days as a
-rebuild of Loom by [@notyourgiantcoder](https://github.com/notyourgiantcoder).
-
-<img src=".github/assets/footer.jpg" alt="" width="100%">
+Built in two days as a rebuild of Loom by [@notyourgiantcoder](https://github.com/notyourgiantcoder).
+[Cap](https://github.com/CapSoftware/Cap), Loom and Tella were studied, but none of their code or
+artwork is used.
