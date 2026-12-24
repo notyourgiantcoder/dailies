@@ -37,8 +37,28 @@ export function createS3Storage(settings: S3Settings): VideoStorage & {
   const objectUrl = (key: string, query = "") =>
     `${bucketUrl}/${FOLDER}${key.split("/").map(encodeURIComponent).join("/")}${query}`;
 
+  /**
+   * Signs a request, then sends the original body with a plain fetch. Sending the signed Request
+   * itself can lose the body's length on the way (Next.js rewraps it), and Backblaze B2 then
+   * refuses it with 411. Busy or failing answers are tried again a couple of times.
+   */
+  async function call(url: string, init: RequestInit = {}) {
+    for (let attempt = 1; ; attempt++) {
+      const signed = await client.sign(url, init);
+      const response = await fetch(signed.url, {
+        method: signed.method,
+        headers: signed.headers,
+        body: init.body,
+      });
+      const isBusy = response.status >= 500 || response.status === 429;
+      if (!isBusy || attempt === 3) return response;
+      await response.body?.cancel();
+      await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
+    }
+  }
+
   async function send(url: string, init: RequestInit = {}) {
-    const response = await client.fetch(url, init);
+    const response = await call(url, init);
     if (!response.ok && response.status !== 404) {
       const detail = xmlValue(await response.text(), "Message") ?? response.statusText;
       throw new Error(`Storage said ${response.status}: ${detail}`);
@@ -146,16 +166,15 @@ export function createS3Storage(settings: S3Settings): VideoStorage & {
         `<ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds>` +
         `</CORSRule></CORSConfiguration>`;
       const body = new TextEncoder().encode(rules);
-      const cors = await client
-        .fetch(`${bucketUrl}?cors`, {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/xml",
-            // S3 insists on a checksum for this call.
-            "Content-MD5": createHash("md5").update(body).digest("base64"),
-          },
-          body,
-        })
+      const cors = await call(`${bucketUrl}?cors`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/xml",
+          // S3 insists on a checksum for this call.
+          "Content-MD5": createHash("md5").update(body).digest("base64"),
+        },
+        body,
+      })
         .then((response) => response.ok)
         .catch(() => false);
       return { cors };
