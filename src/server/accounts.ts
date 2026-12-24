@@ -72,7 +72,7 @@ export async function storageForNew(userId: string, siteOrigin: string) {
   if (!connection) {
     throw new HttpError(
       409,
-      "Connect Google Drive or a storage bucket before you record or take a screenshot.",
+      "Screenshots are saved to your own storage. Connect Google Drive or a storage bucket to take one.",
     );
   }
   return { storageId: connection.id, storage: open(connection, siteOrigin) };

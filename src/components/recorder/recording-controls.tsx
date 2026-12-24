@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Focus,
   LoaderCircle,
   PanelBottom,
   PanelTop,
@@ -10,7 +11,13 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import {
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  useRef,
+  useState,
+} from "react";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { formatTime } from "@/lib/format";
 import type { RecorderState } from "@/recorder/use-recorder";
@@ -31,7 +38,13 @@ export type ControlsProps = {
   onRetry: () => void;
   /** Missing when the browser can't float a window, or one is already open. */
   onFloat?: () => void;
-  onChangeStyle: (style: ControlStyle) => void;
+  /**
+   * The button that switches styles. The desktop app leaves it out, because the style is chosen
+   * in Settings there; on the web it explains that the notch is the desktop app's.
+   */
+  onChangeStyle?: (style: ControlStyle) => void;
+  /** Focus, offered by the desktop app's edge tab when there's more than one window to blur. */
+  focus?: { isOn: boolean; onToggle: () => void };
   /** Throws this take away and starts a new one. Only the desktop app offers it. */
   onRestart?: () => void;
 };
@@ -236,15 +249,17 @@ function SwitchControls({
           <PictureInPicture2 />
         </button>
       )}
-      <button
-        type="button"
-        aria-label={`Switch to the ${other}`}
-        title={`Switch to the ${other}`}
-        onClick={() => onChangeStyle(other)}
-        className={SMALL}
-      >
-        {other === "bar" ? <PanelBottom /> : <PanelTop />}
-      </button>
+      {onChangeStyle && (
+        <button
+          type="button"
+          aria-label={`Switch to the ${other}`}
+          title={`Switch to the ${other}`}
+          onClick={() => onChangeStyle(other)}
+          className={SMALL}
+        >
+          {other === "bar" ? <PanelBottom /> : <PanelTop />}
+        </button>
+      )}
     </>
   );
 }
@@ -390,4 +405,189 @@ export function FloatingControls({ style, ...props }: ControlsProps & { style: C
       <BarPill {...props} />
     </div>
   );
+}
+
+/**
+ * A small black tab on the side of the screen, out of the way of the app being recorded. It
+ * shows whether it's recording; hover it and it slides open into the controls. Drag the tab to
+ * move it up and down the edge, or across to the other side.
+ */
+export function EdgeControls({
+  side,
+  onDrag,
+  ...props
+}: ControlsProps & {
+  side: "left" | "right";
+  /** The pointer's place on the screen while the tab is dragged. */
+  onDrag?: (point: { x: number; y: number }) => void;
+}) {
+  const { state, elapsedMs, readLevel, focus, onDiscard, onRetry } = props;
+  const live = isLive(state);
+  // Some moments need a button straight away, so the tab stays open for them.
+  const isPinned = state.phase === "countdown" || state.phase === "failed";
+  const drag = useDrag(onDrag);
+
+  return (
+    <div
+      role="toolbar"
+      aria-label="Recording controls"
+      data-side={side}
+      data-pinned={isPinned || undefined}
+      data-dragging={drag.isDragging || undefined}
+      data-focus={focus?.isOn || undefined}
+      className={`edge-tab fixed top-1/2 z-40 flex -translate-y-1/2 items-stretch ${side === "right" ? "right-0 flex-row-reverse" : "left-0"}`}
+    >
+      <button
+        type="button"
+        aria-label={STATUS_LABEL[state.phase](state, elapsedMs)}
+        title={onDrag ? "Drag to move" : undefined}
+        {...drag.handlers}
+        className="edge-tab-handle grid w-8 shrink-0 cursor-grab touch-none place-items-center active:cursor-grabbing"
+      >
+        <EdgeSign state={state} isFocused={focus?.isOn ?? false} />
+      </button>
+      <div className="edge-tab-body grid">
+        <div className="min-w-0 overflow-hidden">
+          <div
+            className={`edge-tab-content flex h-full items-center gap-1 py-1.5 whitespace-nowrap ${side === "right" ? "pl-2" : "pr-2"}`}
+          >
+            {live ? (
+              <>
+                <span className="flex items-center gap-2 px-2 text-[0.875rem] font-semibold tabular-nums">
+                  <span role="timer" className={state.phase === "paused" ? "text-white/55" : ""}>
+                    {formatTime(elapsedMs)}
+                  </span>
+                  {state.phase === "paused" ? (
+                    <span className="text-xs text-amber-300">Paused</span>
+                  ) : (
+                    readLevel && (
+                      <LevelMeter readLevel={readLevel} className="h-3.5 text-[#30d158]" />
+                    )
+                  )}
+                </span>
+                <Divider />
+                <BarTake {...props} />
+                <StopButton onStop={props.onStop} />
+                {(props.recordingId || focus) && <Divider />}
+                <SideControls {...props} style="edge" />
+                {focus && (
+                  <button
+                    type="button"
+                    aria-pressed={focus.isOn}
+                    aria-label="Focus"
+                    title={
+                      focus.isOn
+                        ? "Stop blurring the other windows"
+                        : "Blur every window but this one"
+                    }
+                    onClick={focus.onToggle}
+                    className={`${SMALL} size-9 aria-pressed:bg-white aria-pressed:text-black [&_svg]:size-[1.125rem]`}
+                  >
+                    <Focus />
+                  </button>
+                )}
+              </>
+            ) : (
+              <span className="flex items-center gap-2 px-2 text-sm font-medium">
+                {STATUS[state.phase]?.(state)}
+                {state.phase === "countdown" && (
+                  <button
+                    type="button"
+                    onClick={onDiscard}
+                    className="h-8 rounded-full bg-white/10 px-3.5 text-sm font-semibold hover:bg-white/20"
+                  >
+                    Cancel
+                  </button>
+                )}
+                {state.phase === "failed" && (
+                  <button
+                    type="button"
+                    onClick={onRetry}
+                    className="h-8 rounded-full bg-white px-3.5 text-sm font-semibold text-black"
+                  >
+                    Try again
+                  </button>
+                )}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const STATUS_LABEL: Record<
+  ControlsProps["state"]["phase"],
+  (state: ControlsProps["state"], elapsedMs: number) => string
+> = {
+  preparing: () => "Getting ready",
+  countdown: (state) =>
+    state.phase === "countdown" ? `Recording in ${state.secondsLeft}` : "Recording soon",
+  recording: (_state, elapsedMs) => `Recording, ${formatTime(elapsedMs)}`,
+  paused: (_state, elapsedMs) => `Paused at ${formatTime(elapsedMs)}`,
+  saving: () => "Saving your video",
+  failed: () => "Upload stopped",
+};
+
+/** What the closed tab shows: a dot that says recording or paused, or a spinner while busy. */
+function EdgeSign({ state, isFocused }: { state: ControlsProps["state"]; isFocused: boolean }) {
+  if (state.phase === "countdown") {
+    return <span className="text-sm font-bold tabular-nums">{state.secondsLeft}</span>;
+  }
+  if (state.phase === "preparing" || state.phase === "saving") {
+    return <LoaderCircle className="size-3.5 animate-spin text-white/70" />;
+  }
+  if (state.phase === "failed") return <span className="size-2.5 rounded-full bg-amber-400" />;
+  return (
+    <span className="relative grid place-items-center">
+      {isFocused && <span className="absolute size-5 rounded-full ring-[1.5px] ring-white/70" />}
+      <span
+        className={`size-2.5 rounded-full ${state.phase === "paused" ? "bg-amber-400" : "animate-pulse bg-live shadow-[0_0_8px_var(--live)]"}`}
+      />
+    </span>
+  );
+}
+
+/** A press that moves past a few pixels becomes a drag; a still press is an ordinary click. */
+function useDrag(onDrag: ((point: { x: number; y: number }) => void) | undefined) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const moved = useRef(false);
+  if (!onDrag) return { isDragging: false, handlers: {} };
+  return {
+    isDragging,
+    handlers: {
+      onPointerDown(event: ReactPointerEvent<HTMLElement>) {
+        if (event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        start.current = { x: event.screenX, y: event.screenY };
+        moved.current = false;
+      },
+      onPointerMove(event: ReactPointerEvent<HTMLElement>) {
+        const from = start.current;
+        if (!from) return;
+        if (!moved.current && Math.hypot(event.screenX - from.x, event.screenY - from.y) < 4) {
+          return;
+        }
+        if (!moved.current) {
+          moved.current = true;
+          setIsDragging(true);
+        }
+        onDrag({ x: event.screenX, y: event.screenY });
+      },
+      onPointerUp() {
+        start.current = null;
+        setIsDragging(false);
+      },
+      onPointerCancel() {
+        start.current = null;
+        setIsDragging(false);
+      },
+      onClick(event: ReactMouseEvent<HTMLElement>) {
+        // The tab opens on hover; a click that ended a drag shouldn't do anything else.
+        if (moved.current) event.preventDefault();
+      },
+    },
+  };
 }

@@ -12,6 +12,7 @@ import {
   type TeamRole,
   type TeamSummary,
   type TeamView,
+  type VideoAccess,
 } from "@/lib/team";
 import { HttpError } from "./http";
 import { requireOwnerId } from "./owner";
@@ -421,6 +422,68 @@ export async function canEdit(recording: StoredRecording, userId: string | null)
 export async function teamNameOf(recording: StoredRecording) {
   if (!recording.teamId) return null;
   return (await findTeam(recording.teamId))?.name ?? null;
+}
+
+/** The person who made a video, as its viewers see them: name and picture, no email. */
+export async function ownerOf(recording: StoredRecording): Promise<Person> {
+  const found = (await peopleById([recording.ownerId])).get(recording.ownerId);
+  if (!found) return unknownPerson(recording.ownerId);
+  return { userId: found.userId, name: found.name, imageUrl: found.imageUrl };
+}
+
+async function findEditable(recordingId: string) {
+  const userId = await requireOwnerId();
+  const recording = await store.findRecording(recordingId);
+  if (!recording || !(await canEdit(recording, userId))) {
+    throw new HttpError(403, "Only the person who recorded this, or their team, can see this.");
+  }
+  return { userId, recording };
+}
+
+/** For the share window: the owner, and the team the video is shared with. */
+export async function accessFor(recordingId: string): Promise<VideoAccess> {
+  const { recording } = await findEditable(recordingId);
+  const team = recording.teamId ? await findTeam(recording.teamId) : null;
+  const people = await peopleById([
+    recording.ownerId,
+    ...(team?.members.map((member) => member.userId) ?? []),
+  ]);
+  return {
+    owner: people.get(recording.ownerId) ?? { ...unknownPerson(recording.ownerId), email: null },
+    team: team && {
+      id: team.id,
+      name: team.name,
+      members: team.members.map((member) => ({
+        ...(people.get(member.userId) ?? { ...unknownPerson(member.userId), email: null }),
+        role: member.role,
+      })),
+      invited: team.invites.map((invite) => invite.email),
+    },
+  };
+}
+
+/**
+ * Invites someone to edit a video with you. It goes through the video's team, and a video
+ * that isn't in one yet gets a team of its own, named after it.
+ */
+export async function inviteToVideo(recordingId: string, email: string) {
+  const { userId, recording } = await findEditable(recordingId);
+  let teamId = recording.teamId && (await findTeam(recording.teamId)) ? recording.teamId : null;
+  if (!teamId) {
+    if (recording.ownerId !== userId) {
+      throw new HttpError(403, "Only the person who recorded this can invite people to it.");
+    }
+    teamId = (await createTeam(recording.title.slice(0, 60))).id;
+    await setTeam(recording, teamId);
+  }
+  await inviteToTeam(teamId, email);
+  return accessFor(recordingId);
+}
+
+export async function cancelVideoInvite(recordingId: string, email: string) {
+  const { recording } = await findEditable(recordingId);
+  if (recording.teamId) await cancelInvite(recording.teamId, email);
+  return accessFor(recordingId);
 }
 
 /* Editing together */

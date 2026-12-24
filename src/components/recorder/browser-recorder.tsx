@@ -342,7 +342,7 @@ function FreeNote() {
         videos of {FREE_MINUTES} minutes each for {TRIAL.days} days, then tidy them away. To keep
         them for good,{" "}
         <Link
-          href="/settings"
+          href="/settings/storage"
           className="font-semibold text-accent-strong underline underline-offset-2"
         >
           connect Google Drive or a storage bucket

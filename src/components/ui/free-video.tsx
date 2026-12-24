@@ -18,7 +18,7 @@ function formatDay(iso: string, length: Length, timeZone?: string) {
 }
 
 /** The reader's own day. The server doesn't know where they are, so it starts with UTC. */
-function useDay(iso: string, length: Length = "long") {
+export function useDay(iso: string, length: Length = "long") {
   return useSyncExternalStore(
     neverChanges,
     () => formatDay(iso, length),
@@ -39,7 +39,7 @@ export function FreeVideoBanner({ expiresAt }: { expiresAt: string }) {
           We&apos;re keeping this one for you until {day}.
         </span>{" "}
         After that it&apos;s tidied away to make room for others. To keep it for good,{" "}
-        <Link href="/settings" className={link}>
+        <Link href="/settings/storage" className={link}>
           connect Google Drive or a storage bucket
         </Link>{" "}
         here or in the{" "}

@@ -3,6 +3,7 @@
 import { Apple, Bot, Check, Copy, Download, Monitor, Terminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AGENT_PROMPT, DOWNLOADS, REPO_URL } from "@/lib/project";
+import { copyText } from "@/lib/copy";
 
 /** GitHub's mark, for the link to the code. */
 export function GitHubMark({ className }: { className?: string }) {
@@ -31,12 +32,7 @@ function CopyPromptButton() {
     <button
       type="button"
       aria-live="polite"
-      onClick={() =>
-        void navigator.clipboard.writeText(AGENT_PROMPT).then(
-          () => setCopied(true),
-          () => window.prompt("Copy this prompt", AGENT_PROMPT),
-        )
-      }
+      onClick={() => void copyText(AGENT_PROMPT).then((isCopied) => setCopied(isCopied))}
       className="glossy inline-flex h-11 items-center gap-2 rounded-xl px-5 font-semibold transition-[filter,scale] active:scale-[0.97] [&_svg]:size-[1.125rem]"
     >
       {copied ? <Check /> : <Copy />}

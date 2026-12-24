@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { ControlStyle } from "@/components/recorder/use-control-style";
 import type { RecorderState } from "@/recorder/use-recorder";
 
 /** Types for `window.dailiesDesktop`, which only the desktop app's preload script adds. */
@@ -26,6 +27,22 @@ export type DesktopState = {
 export type DesktopCommand =
   "pause" | "resume" | "stop" | "discard" | "retry" | "restart" | "style:notch" | "style:bar";
 
+/** Where the edge tab sits, and whether Focus can be, or is, on. From the app, for the tab. */
+export type EdgeState = {
+  side: "left" | "right";
+  /** True while a screen is recorded and more than one window is on it. */
+  canFocus: boolean;
+  isFocused: boolean;
+};
+
+/** What the Focus window draws: the screen as it was, blurred, around the window in front. */
+export type FocusFrame = {
+  /** A small picture of the screen, taken just before Focus came on. */
+  backdrop?: string;
+  /** The window in front, from 0 to 1 across the screen. Null when nothing is in front. */
+  hole: { x: number; y: number; width: number; height: number } | null;
+};
+
 export type AreaCrop = { x: number; y: number; width: number; height: number };
 
 export type DesktopBridge = {
@@ -34,7 +51,7 @@ export type DesktopBridge = {
   prepare(choice: {
     sourceId: string | null;
     systemAudio: boolean;
-    controlStyle: "notch" | "bar";
+    controlStyle: ControlStyle;
   }): Promise<void>;
   pickArea(): Promise<{ sourceId: string; crop: AreaCrop } | null>;
   finishArea(crop: AreaCrop | null): void;
@@ -52,10 +69,21 @@ export type DesktopBridge = {
   sendCommand(command: DesktopCommand): void;
   onCommand(callback: (command: DesktopCommand) => void): () => void;
   setInteractive(interactive: boolean): void;
+  /**
+   * Moves the edge tab while it's dragged: the pointer's place on the screen. The app snaps it
+   * to the nearer side. This and the rest of the edge tab and Focus are missing before 0.1.3.
+   */
+  moveControls?(point: { x: number; y: number }): void;
+  onEdge?(callback: (state: EdgeState) => void): () => void;
+  /** Turns Focus on or off. */
+  setFocus?(on: boolean): void;
+  onFocusFrame?(callback: (frame: FocusFrame) => void): () => void;
   copyText(text: string): void;
   /** Shows the "link copied" card after an instant recording. */
   showShared(recordingId: string): void;
   open(pathname: string): void;
+  /** Opens the recorder. Missing from copies of the app older than 0.1.3. */
+  record?(): void;
   /** Opens a page of this site in the normal browser, for signing in. */
   openInBrowser(url: string): void;
   hide(): void;

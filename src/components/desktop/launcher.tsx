@@ -12,19 +12,18 @@ import {
   Library,
   Mic,
   Monitor,
-  PanelBottom,
-  PanelTop,
   RefreshCw,
   Volume2,
   X,
   Zap,
 } from "lucide-react";
+import { TRIAL } from "@/lib/trial";
 import { packImage } from "@/render/export-image";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { DeviceRow, MicLevel } from "@/components/recorder/setup-parts";
 import { AccountLine } from "./account-gate";
 import { useDevices } from "@/components/recorder/use-camera-preview";
-import { type ControlStyle, useControlStyle } from "@/components/recorder/use-control-style";
+import { useControlStyle } from "@/components/recorder/use-control-style";
 import { type RecordingMode, useRecordingMode } from "@/components/recorder/use-recording-mode";
 import { Mark } from "@/components/ui/mark";
 import { api, sharePath } from "@/lib/api";
@@ -88,11 +87,6 @@ const SCREENSHOT_TOOLS = [
   "Backgrounds",
 ];
 
-const STYLES: { value: ControlStyle; label: string; icon: ReactNode }[] = [
-  { value: "notch", label: "Notch", icon: <PanelTop /> },
-  { value: "bar", label: "Bar", icon: <PanelBottom /> },
-];
-
 /** Everything chosen in the launcher, kept for "start this take again". */
 type Choice = {
   mode: Mode;
@@ -114,10 +108,13 @@ export function Launcher({
   desktop,
   hasAi,
   email,
+  hasStorage,
 }: {
   desktop: DesktopBridge;
   hasAi: boolean;
   email: string;
+  /** Without it, videos are free ones for now; screenshots need it. */
+  hasStorage: boolean;
 }) {
   const [pickedMode, setMode] = useState<Mode>("display");
   const [sources, setSources] = useState<DesktopSource[]>([]);
@@ -131,7 +128,8 @@ export function Launcher({
   const [microphone, setMicrophone] = useState(true);
   const [microphoneId, setMicrophoneId] = useState<string>();
   const [systemAudio, setSystemAudio] = useState(desktop.platform === "win32");
-  const [style, setStyle] = useControlStyle();
+  // Chosen in Settings, under Preferences.
+  const [style] = useControlStyle();
   const { cameras, microphones } = useDevices(sources.length);
 
   const [recordingMode, setRecordingMode] = useRecordingMode();
@@ -342,8 +340,6 @@ export function Launcher({
             isRestarting.current = false;
           }
         })();
-      } else if (command === "style:notch" || command === "style:bar") {
-        setStyle(command.slice(6) as ControlStyle);
       }
     };
   });
@@ -386,7 +382,7 @@ export function Launcher({
             <HeaderButton label="Library" onClick={() => desktop.open("/library")}>
               <Library />
             </HeaderButton>
-            <HeaderButton label="Storage" onClick={() => desktop.open("/settings")}>
+            <HeaderButton label="Storage" onClick={() => desktop.open("/settings/storage")}>
               <HardDrive />
             </HeaderButton>
             <HeaderButton label="Hide" onClick={() => desktop.hide()}>
@@ -520,25 +516,6 @@ export function Launcher({
                     />
                   )}
                 </div>
-
-                <div className="flex items-center justify-between gap-3 pl-1">
-                  <span className="text-[0.8125rem] font-medium text-soft">Controls</span>
-                  <div role="radiogroup" aria-label="Controls" className="segmented flex">
-                    {STYLES.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={style === option.value}
-                        onClick={() => setStyle(option.value)}
-                        className="px-3"
-                      >
-                        {option.icon}
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </>
             )}
 
@@ -588,9 +565,24 @@ export function Launcher({
                 Start recording
               </button>
             )}
-            <p className="-mt-1 text-center text-xs text-soft">
-              {RECORDING_MODES.find((option) => option.value === recordingMode)?.note}
-            </p>
+            {hasStorage ? (
+              <p className="-mt-1 text-center text-xs text-soft">
+                {RECORDING_MODES.find((option) => option.value === recordingMode)?.note}
+              </p>
+            ) : (
+              <p className="-mt-1 text-center text-xs text-soft">
+                {isScreenshot
+                  ? "Screenshots are saved to your own storage."
+                  : `Free for now: up to ${TRIAL.maxMs / 60_000} minutes, kept ${TRIAL.days} days.`}{" "}
+                <button
+                  type="button"
+                  onClick={() => desktop.open("/settings/storage")}
+                  className="font-semibold text-accent-strong underline underline-offset-2"
+                >
+                  {isScreenshot ? "Connect storage" : "Connect storage to keep it"}
+                </button>
+              </p>
+            )}
             <AccountLine email={email} />
           </main>
         )}

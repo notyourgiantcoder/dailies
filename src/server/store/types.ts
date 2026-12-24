@@ -10,12 +10,18 @@ export type StoredRecording = Omit<Recording, "tracks"> & {
   teamId?: string;
   /** Who saved the latest edit, so teammates see who changed it. */
   editedBy?: string;
+  /** A duplicate plays the video files of the recording it was copied from, kept under that id. */
+  mediaOf?: string;
 };
 
 export type RecordingChanges = Partial<
   Pick<
     StoredRecording,
     | "title"
+    | "description"
+    | "chapters"
+    | "tags"
+    | "viewer"
     | "edit"
     | "status"
     | "durationMs"

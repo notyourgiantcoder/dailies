@@ -1,11 +1,13 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus, TriangleAlert } from "lucide-react";
 import { nanoid } from "nanoid";
+import { useSyncExternalStore } from "react";
 import type { Playback } from "@/components/player/playback";
 import type { Edit, Layout } from "@/lib/edit";
 import { formatTime } from "@/lib/format";
 import { placeSpan } from "@/lib/timeline";
+import { cutoutTrouble, usesCutout } from "@/render/segment";
 import { Section } from "../controls";
 import { layoutName, LAYOUTS } from "../options";
 import type { Select } from "../selection";
@@ -74,6 +76,8 @@ export function LayoutPanel({
   onSelect: Select;
 }) {
   const canMix = hasScreen && hasCamera;
+  const trouble = useSyncExternalStore(cutoutTrouble.subscribe, cutoutTrouble.get, () => null);
+  const cutoutProblem = usesCutout(edit) ? trouble : null;
   const options = LAYOUTS.filter(
     ({ value }) => canMix || value === (hasScreen ? "screen" : "camera"),
   );
@@ -113,6 +117,14 @@ export function LayoutPanel({
           ))}
         </div>
         <p className="text-sm text-soft">Used for the whole video, except the parts below.</p>
+        {cutoutProblem && (
+          <p
+            role="status"
+            className="flex gap-2 rounded-xl bg-[#fff6e6] px-3 py-2.5 text-sm text-[#7a4b00] [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0"
+          >
+            <TriangleAlert /> {cutoutProblem}
+          </p>
+        )}
       </Section>
 
       {canMix && playback && (

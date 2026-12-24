@@ -1,5 +1,6 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
+import { Tooltips } from "@/components/ui/tooltips";
 import "@fontsource-variable/anybody/standard.css";
 import "@fontsource-variable/instrument-sans";
 import "./globals.css";
@@ -59,6 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         >
           {children}
+          <Tooltips />
         </ClerkProvider>
       </body>
     </html>

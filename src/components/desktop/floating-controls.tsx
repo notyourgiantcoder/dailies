@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BarControls,
   type ControlsProps,
+  EdgeControls,
   NotchControls,
 } from "@/components/recorder/recording-controls";
 import type { ControlStyle } from "@/components/recorder/use-control-style";
-import type { DesktopBridge, DesktopState } from "@/lib/desktop";
+import type { DesktopBridge, DesktopState, EdgeState } from "@/lib/desktop";
 import type { RecorderState } from "@/recorder/use-recorder";
 
 function toRecorderState(state: DesktopState): Exclude<RecorderState, { phase: "idle" }> | null {
@@ -17,7 +18,7 @@ function toRecorderState(state: DesktopState): Exclude<RecorderState, { phase: "
 }
 
 /**
- * The notch or the bar, alone in a see-through window that floats above every app and is left
+ * The edge tab, the notch or the bar, alone in a see-through window that floats above every app and is left
  * out of the video. The launcher does the recording; this only shows it and passes on presses.
  */
 export function FloatingControls({
@@ -38,6 +39,8 @@ export function FloatingControls({
     [desktop],
   );
   const readLevel = useCallback(() => level.current, []);
+  const [edge, setEdge] = useState<EdgeState>({ side: "right", canFocus: false, isFocused: false });
+  useEffect(() => desktop.onEdge?.(setEdge), [desktop]);
 
   // Clicks go through to the app underneath, except on the controls themselves.
   useEffect(() => {
@@ -76,7 +79,22 @@ export function FloatingControls({
     onDiscard: () => send("discard"),
     onRetry: () => send("retry"),
     onRestart: () => send("restart"),
-    onChangeStyle: (next) => send(`style:${next}`),
+    // The style is chosen in Settings, so the controls don't offer to switch.
   };
+  if (style === "edge") {
+    const { setFocus, moveControls } = desktop;
+    return (
+      <EdgeControls
+        {...props}
+        side={edge.side}
+        onDrag={moveControls}
+        focus={
+          setFocus && (edge.canFocus || edge.isFocused)
+            ? { isOn: edge.isFocused, onToggle: () => setFocus(!edge.isFocused) }
+            : undefined
+        }
+      />
+    );
+  }
   return style === "notch" ? <NotchControls {...props} /> : <BarControls {...props} />;
 }

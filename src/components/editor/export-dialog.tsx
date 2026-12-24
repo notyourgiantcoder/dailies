@@ -2,7 +2,7 @@
 
 import { Download, X } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { backgroundPath, loadPicture } from "@/components/player/use-picture";
 import { Button, IconButton } from "@/components/ui/button";
 import { saveFile } from "@/components/ui/save-file";
@@ -32,11 +32,14 @@ export function ExportDialog({
   title,
   edit,
   onOpen,
+  trigger,
 }: {
   recording: Recording;
   title: string;
   edit: Edit;
   onOpen: () => void;
+  /** The button that opens it, when "Export" isn't the right word. */
+  trigger?: ReactNode;
 }) {
   const [format, setFormat] = useState<VideoFormat>("mp4");
   const [size, setSize] = useState(DEFAULTS.mp4.size);
@@ -91,9 +94,11 @@ export function ExportDialog({
       }}
     >
       <Dialog.Trigger asChild>
-        <Button variant="outline">
-          <Download /> Export
-        </Button>
+        {trigger ?? (
+          <Button variant="outline" title="Export a file" className="max-sm:!px-3">
+            <Download /> <span className="max-sm:sr-only">Export</span>
+          </Button>
+        )}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-[rgb(24_12_60/0.38)] backdrop-blur-[3px]" />

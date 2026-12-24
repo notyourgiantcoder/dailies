@@ -31,7 +31,7 @@ export default async function Page({
                 ? error
                 : "New videos go to the Blimp folder in your Drive. If you started in the desktop app, you can close this tab and go back to it."}
           </p>
-          <ButtonLink href="/settings" variant="outline" className="mt-6">
+          <ButtonLink href="/settings/storage" variant="outline" className="mt-6">
             Back to storage
           </ButtonLink>
         </div>

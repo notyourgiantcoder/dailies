@@ -1,8 +1,19 @@
 "use client";
 
-import { FileText, LoaderCircle, RotateCcw, Scissors, X } from "lucide-react";
+import {
+  FileText,
+  LoaderCircle,
+  MicOff,
+  MousePointerClick,
+  RotateCcw,
+  Scissors,
+  TextSelect,
+  TriangleAlert,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { nanoid } from "nanoid";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { Playback } from "@/components/player/playback";
 import type { Clip } from "@/lib/edit";
 import { formatTime } from "@/lib/format";
@@ -53,9 +64,12 @@ export function ScriptPanel({
   change,
   playback,
   onClose,
+  onRetry,
 }: {
   words: Word[];
   notes: AiNotes | undefined;
+  /** Asks for the notes again after they failed. Only the owner can. */
+  onRetry?: () => Promise<void>;
   clips: Clip[];
   change: ChangeEdit;
   playback: Playback;
@@ -109,8 +123,11 @@ export function ScriptPanel({
   };
 
   return (
-    <aside aria-label="Script" className="mat relative flex min-h-0 flex-col overflow-hidden">
-      <header className="flex items-center gap-2 border-b border-line px-4 py-3">
+    <aside
+      aria-label="Script"
+      className="relative flex min-h-0 flex-col overflow-hidden border-line bg-panel max-lg:order-4 max-lg:min-h-80 max-lg:border-t lg:border-l"
+    >
+      <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-line pr-3 pl-5">
         <FileText className="size-[1.125rem] text-accent" />
         <h2 className="flex-1 font-semibold">Script</h2>
         <button
@@ -124,20 +141,7 @@ export function ScriptPanel({
       </header>
 
       {words.length === 0 ? (
-        <div className="grid flex-1 place-items-center p-6 text-center text-sm text-soft">
-          <p className="grid justify-items-center gap-2">
-            {notes?.status === "working" ? (
-              <>
-                <LoaderCircle className="size-5 animate-spin text-accent" />
-                Writing the transcript…
-              </>
-            ) : notes?.status === "silent" ? (
-              "Nobody speaks in this video."
-            ) : (
-              "The script comes with AI notes. Once they're ready, you can cut the video by deleting words."
-            )}
-          </p>
-        </div>
+        <NoScript notes={notes} onRetry={onRetry} />
       ) : (
         <>
           <div
@@ -233,5 +237,100 @@ export function ScriptPanel({
         </>
       )}
     </aside>
+  );
+}
+
+/** What the panel says while there are no words: why, and what to do instead. */
+function NoScript({
+  notes,
+  onRetry,
+}: {
+  notes: AiNotes | undefined;
+  onRetry?: () => Promise<void>;
+}) {
+  const [isRetrying, setIsRetrying] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const status = notes?.status;
+
+  const { icon, title, body } =
+    status === "working"
+      ? {
+          icon: <LoaderCircle className="animate-spin" />,
+          title: "Writing the script…",
+          body: "Blimp is listening to the video. It usually takes under a minute, and shows up here by itself.",
+        }
+      : status === "silent"
+        ? {
+            icon: <MicOff />,
+            title: "Nobody speaks in this video",
+            body: "There's nothing to write down, so cut it on the timeline instead.",
+          }
+        : status === "failed"
+          ? {
+              icon: <TriangleAlert />,
+              title: "The script couldn't be written",
+              body: "Something went wrong while listening to the video. You can still cut it on the timeline.",
+            }
+          : {
+              icon: <FileText />,
+              title: "No script for this video",
+              body: "Blimp writes one from what you say when a video is recorded with AI notes on. Cut this one on the timeline instead.",
+            };
+
+  const retry = async () => {
+    if (!onRetry) return;
+    setIsRetrying(true);
+    setError(null);
+    try {
+      await onRetry();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "That didn't work. Try again.");
+    } finally {
+      setIsRetrying(false);
+    }
+  };
+
+  return (
+    <div className="scroll-slim flex flex-1 flex-col overflow-y-auto px-6 pt-12 pb-6">
+      <div className="flex flex-col items-center text-center">
+        <span className="grid size-12 place-items-center rounded-2xl bg-accent/10 text-accent [&_svg]:size-6">
+          {icon}
+        </span>
+        <h3 className="mt-4 font-semibold">{title}</h3>
+        <p className="mt-1.5 max-w-[30ch] text-sm text-soft">{body}</p>
+        {status === "failed" && onRetry && (
+          <Button variant="outline" className="mt-4" disabled={isRetrying} onClick={retry}>
+            <RotateCcw /> {isRetrying ? "Starting…" : "Try again"}
+          </Button>
+        )}
+        {error && (
+          <p role="alert" className="mt-2 text-sm font-medium text-[#c4283a]">
+            {error}
+          </p>
+        )}
+      </div>
+
+      {(status === undefined || status === "working") && (
+        <div className="mt-auto pt-10">
+          <p className="text-xs font-semibold tracking-wide text-soft uppercase">
+            Once there&apos;s a script
+          </p>
+          <ol className="mt-3 grid gap-2">
+            <Step icon={<MousePointerClick />}>Click a word to jump to it</Step>
+            <Step icon={<TextSelect />}>Drag across words to pick them</Step>
+            <Step icon={<Scissors />}>Press Delete to cut them from the video</Step>
+          </ol>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Step({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-3 rounded-xl bg-hover/60 px-3 py-2.5 text-sm">
+      <span className="text-accent [&_svg]:size-4">{icon}</span>
+      {children}
+    </li>
   );
 }

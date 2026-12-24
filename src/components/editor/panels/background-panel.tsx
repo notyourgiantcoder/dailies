@@ -5,6 +5,7 @@ import { Tabs } from "radix-ui";
 import { useRef, useState } from "react";
 import { backgroundPath, usePicture } from "@/components/player/use-picture";
 import { BackgroundSwatch } from "@/components/ui/background-swatch";
+import { ColorPopover } from "@/components/ui/color-popover";
 import { Button } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choices";
 import { api } from "@/lib/api";
@@ -206,15 +207,23 @@ function GradientPicker({
         <>
           <div className="grid grid-cols-2 gap-2.5 text-sm">
             {(["from", "to"] as const).map((end) => (
-              <label key={end} className="field flex items-center justify-between">
-                {end === "from" ? "Start" : "End"}
-                <input
-                  type="color"
-                  value={value[end]}
-                  onChange={(event) => onChange({ ...value, [end]: event.target.value })}
-                  className="size-7 cursor-pointer rounded-md"
-                />
-              </label>
+              <ColorPopover
+                key={end}
+                value={value[end]}
+                onChange={(color) => onChange({ ...value, [end]: color })}
+                label={`Gradient ${end === "from" ? "start" : "end"} colour`}
+              >
+                <button
+                  type="button"
+                  className="field flex cursor-pointer items-center justify-between text-left hover:bg-hover"
+                >
+                  {end === "from" ? "Start" : "End"}
+                  <span
+                    style={{ background: value[end] }}
+                    className="size-7 rounded-md shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)]"
+                  />
+                </button>
+              </ColorPopover>
             ))}
           </div>
           <Slider

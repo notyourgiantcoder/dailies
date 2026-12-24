@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import type { Clip } from "@/lib/edit";
 import { formatTime } from "@/lib/format";
-import type { AiNotes, Recording } from "@/lib/recording";
+import type { AiNotes, Chapter, Recording } from "@/lib/recording";
 import { toWatched } from "@/lib/timeline";
 
 const CHECK_EVERY_MS = 4000;
@@ -26,33 +26,31 @@ export function useNotesArriving(recording: Recording, onChange: (recording: Rec
   }, [isWorking, recording.id, onChange]);
 }
 
-/** Which note tabs a viewer gets: a transcript only once there is one. */
-export function noteTabs(notes: AiNotes | undefined, isOwner: boolean) {
-  if (!notes || (notes.status === "failed" && !isOwner))
+/**
+ * Which note tabs a viewer gets: a transcript only once there is one, and neither when the
+ * owner turned them off for viewers.
+ */
+export function noteTabs(notes: AiNotes | undefined, isOwner: boolean, isAllowed = true) {
+  if (!notes || !isAllowed || (notes.status === "failed" && !isOwner))
     return { summary: false, transcript: false };
   return {
-    summary: notes.status !== "ready" || Boolean(notes.summary || notes.chapters?.length),
+    summary: notes.status !== "ready" || Boolean(notes.summary),
     transcript: notes.status === "ready" && (notes.transcript?.length ?? 0) > 0,
   };
 }
 
 const sparkle = <Sparkles className="size-4 shrink-0 text-accent" />;
 
-/** The summary and chapters, or what the AI is up to. */
+/** The summary, or what the AI is up to. Chapters are listed beside the video instead. */
 export function SummaryPanel({
   recording,
   isOwner,
-  playback,
-  clips,
   onChange,
 }: {
   recording: Recording;
   isOwner: boolean;
-  playback: Playback;
-  clips: Clip[];
   onChange: (recording: Recording) => void;
 }) {
-  const { timeMs } = usePlaybackState(playback);
   const [retryError, setRetryError] = useState<string | null>(null);
   const notes = recording.ai;
   if (!notes) return null;
@@ -101,8 +99,6 @@ export function SummaryPanel({
     );
   }
 
-  const chapters = notes.chapters ?? [];
-  const currentChapter = chapters.findLastIndex((chapter) => chapter.atMs <= timeMs);
   return (
     <div className="p-5">
       {notes.summary && (
@@ -113,29 +109,45 @@ export function SummaryPanel({
           <p className="mt-2 leading-relaxed">{notes.summary}</p>
         </>
       )}
-      {chapters.length > 0 && (
-        <>
-          <h3 className="mt-6 text-xs font-semibold tracking-wide text-soft uppercase">Chapters</h3>
-          <ol className="-mx-2 mt-1.5">
-            {chapters.map((chapter, index) => (
-              <li key={`${chapter.atMs}-${index}`}>
-                <button
-                  type="button"
-                  onClick={() => playback.seek(chapter.atMs)}
-                  aria-current={index === currentChapter ? "true" : undefined}
-                  className="group flex w-full items-baseline gap-3 rounded-xl px-2 py-2 text-left hover:bg-hover aria-[current=true]:bg-hover"
-                >
-                  <span className="w-11 shrink-0 text-sm font-medium text-accent tabular-nums">
-                    {formatTime(toWatched(clips, chapter.atMs))}
-                  </span>
-                  <span className="group-aria-[current=true]:font-semibold">{chapter.title}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
     </div>
+  );
+}
+
+/** The video's chapters. The one playing is marked, and a click jumps to one. */
+export function ChapterList({
+  chapters,
+  playback,
+  clips,
+}: {
+  chapters: Chapter[];
+  playback: Playback;
+  clips: Clip[];
+}) {
+  const { timeMs } = usePlaybackState(playback);
+  const current = chapters.findLastIndex((chapter) => chapter.atMs <= timeMs);
+  return (
+    <section aria-label="Chapters">
+      <h3 className="font-semibold">Chapters</h3>
+      <ol className="-mx-2 mt-1.5">
+        {chapters.map((chapter, index) => (
+          <li key={`${chapter.atMs}-${index}`}>
+            <button
+              type="button"
+              onClick={() => playback.seek(chapter.atMs)}
+              aria-current={index === current ? "true" : undefined}
+              className="group flex w-full items-baseline gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-hover aria-[current=true]:bg-accent/8"
+            >
+              <span className="w-11 shrink-0 text-sm font-semibold text-accent-strong tabular-nums">
+                {formatTime(toWatched(clips, chapter.atMs))}
+              </span>
+              <span className="text-[0.9375rem] group-aria-[current=true]:font-semibold">
+                {chapter.title}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

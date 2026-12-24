@@ -1,13 +1,14 @@
 import { Check, Pipette } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
+import { ColorPopover } from "@/components/ui/color-popover";
 import { COLORS } from "@/lib/backdrops";
 
 /** The small set of controls every panel is built from. */
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-3 border-t border-line pt-5 first:border-0 first:pt-0">
-      <h3 className="font-semibold">{title}</h3>
+    <section className="space-y-3 pt-7 first:pt-0">
+      <h3 className="text-sm font-medium text-soft">{title}</h3>
       {children}
     </section>
   );
@@ -132,26 +133,23 @@ export function ColorPicker({
           className={swatch}
         />
       ))}
-      <label
-        role="radio"
-        aria-checked={isOwn}
-        title="Pick any colour"
-        style={{ background: isOwn ? value : undefined }}
-        className={`${swatch} col-span-2 !aspect-auto cursor-pointer bg-hover`}
-      >
-        {isOwn ? (
-          <Check className="size-4 text-white mix-blend-difference" />
-        ) : (
-          <Pipette className="size-4" />
-        )}
-        <input
-          type="color"
+      <ColorPopover value={value} onChange={onChange} label={`${name}, any colour`}>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={isOwn}
           aria-label={`${name}, any colour`}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className="absolute inset-0 size-full cursor-pointer opacity-0"
-        />
-      </label>
+          title="Pick any colour"
+          style={{ background: isOwn ? value : undefined }}
+          className={`${swatch} col-span-2 !aspect-auto cursor-pointer bg-hover`}
+        >
+          {isOwn ? (
+            <Check className="size-4 text-white mix-blend-difference" />
+          ) : (
+            <Pipette className="size-4" />
+          )}
+        </button>
+      </ColorPopover>
     </div>
   );
 }

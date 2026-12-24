@@ -49,6 +49,30 @@ export type AiNotes = {
   words?: TranscriptLine[];
 };
 
+/** A titled part of the video, from where it starts. Times are in the original video. */
+export type Chapter = { atMs: number; title: string };
+
+/** What people watching through the link may do. Everything is on until the owner says. */
+export type ViewerSettings = {
+  /** Read and write comments. */
+  comments: boolean;
+  /** React with emoji. */
+  reactions: boolean;
+  /** See the AI summary and transcript. */
+  notes: boolean;
+};
+export const VIEWER_DEFAULTS: ViewerSettings = { comments: true, reactions: true, notes: true };
+export const viewerSettingsOf = (recording: { viewer?: Partial<ViewerSettings> }) => ({
+  ...VIEWER_DEFAULTS,
+  ...recording.viewer,
+});
+
+/** Chapters the owner wrote win over AI's. */
+export const chaptersOf = (recording: { chapters?: Chapter[]; ai?: AiNotes }) =>
+  recording.chapters ?? recording.ai?.chapters ?? [];
+
+export const MAX_TAGS = 10;
+
 /** Speech is sent as small audio-only files, well under Vercel's 4.5 MB request limit. */
 export const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
 export const AUDIO_TYPES = ["audio/webm", "audio/mp4", "audio/ogg"];
@@ -91,6 +115,13 @@ export type Recording = {
   expiresAt?: string;
   /** Missing while there is no link preview that matches the latest edit. */
   posterVersion?: string;
+  /** A few words from the owner, shown beside the video. */
+  description?: string;
+  /** Set once the owner has written or changed the chapters, even to none. */
+  chapters?: Chapter[];
+  /** The owner's own labels, for finding it in the library. */
+  tags?: string[];
+  viewer?: Partial<ViewerSettings>;
   createdAt: string;
 };
 
@@ -145,7 +176,23 @@ export const completeSchema = z.object({
 });
 
 export const updateRecordingSchema = z
-  .object({ title: z.string().trim().min(1).max(120), edit: editSchema, cursor: cursorSchema })
+  .object({
+    title: z.string().trim().min(1).max(120),
+    description: z.string().trim().max(2000),
+    chapters: z
+      .array(z.object({ atMs: milliseconds, title: z.string().trim().min(1).max(80) }))
+      .max(50)
+      .transform((chapters) => chapters.toSorted((a, b) => a.atMs - b.atMs)),
+    tags: z
+      .array(z.string().trim().min(1).max(24))
+      .max(MAX_TAGS)
+      .transform((tags) => [...new Set(tags)]),
+    viewer: z
+      .object({ comments: z.boolean(), reactions: z.boolean(), notes: z.boolean() })
+      .partial(),
+    edit: editSchema,
+    cursor: cursorSchema,
+  })
   .partial();
 
 export const createCommentSchema = z.object({

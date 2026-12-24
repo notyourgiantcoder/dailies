@@ -32,6 +32,18 @@ export type TeamView = {
   recordings: (Recording & { owner: Person })[];
 };
 
+/** Who can reach a video: its owner, and the team it's shared with, if any. */
+export type VideoAccess = {
+  owner: Person & { email: string | null };
+  team: {
+    id: string;
+    name: string;
+    members: (Person & { role: TeamRole; email: string | null })[];
+    /** Emails invited who haven't joined yet. */
+    invited: string[];
+  } | null;
+};
+
 export type InviteView = { teamId: string; teamName: string; invitedBy: Person };
 
 /** Someone with a video open in Studio right now. */
@@ -61,3 +73,13 @@ export const initialsOf = (name: string) =>
     .slice(0, 2)
     .map((part) => part[0]!.toUpperCase())
     .join("") || "?";
+
+/** The team settings show: the one asked for, else the first you own, else the first. */
+export function chooseTeam<T extends { id: string; role: TeamRole }>(teams: T[], wanted?: string) {
+  return (
+    teams.find((team) => team.id === wanted) ??
+    teams.find((team) => team.role === "owner") ??
+    teams[0] ??
+    null
+  );
+}

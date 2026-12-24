@@ -15,14 +15,18 @@ import {
   TRACK_KINDS,
   type TrackKind,
   type updateRecordingSchema,
+  type ViewerSettings,
+  viewerSettingsOf,
 } from "@/lib/recording";
 import { TRIAL, trialExpiry } from "@/lib/trial";
 import { activeStorage, storageFor, storageForNew } from "./accounts";
 import { canSaveRecordings } from "./config";
 import { HttpError } from "./http";
 import { claimLegacyRecordings, getOwnerId, requireOwnerId, siteOrigin } from "./owner";
-import { canEdit, checkIn, checkOut, saveEdit, teamNameOf } from "./teams";
+import { canEdit, checkIn, checkOut, ownerOf, saveEdit, teamNameOf } from "./teams";
 import { storage as blimpStorage } from "./storage";
+import { forgetFromPlaylists } from "./playlists";
+import { forgetReactions } from "./reactions";
 import { store, type StoredRecording } from "./store";
 import {
   checkTrialRoom,
@@ -35,6 +39,14 @@ import {
 /** Every rule about recordings lives here; routes only parse and respond. */
 
 export const storageKey = (id: string, kind: MediaKind | "audio") => `${id}/${kind}`;
+
+/** A duplicate's video files are the original's, kept under the original's id. */
+const filesOf = (recording: StoredRecording, kind: MediaKind) =>
+  recording.mediaOf && recording.kind !== "screenshot" && isTrack(kind)
+    ? recording.mediaOf
+    : recording.id;
+const isTrack = (kind: string): kind is TrackKind =>
+  (TRACK_KINDS as readonly string[]).includes(kind);
 
 export function toPublic(recording: StoredRecording): Recording {
   const tracks: Recording["tracks"] = {};
@@ -58,6 +70,10 @@ export function toPublic(recording: StoredRecording): Recording {
     editVersion: recording.editVersion ?? 0,
     expiresAt: recording.expiresAt,
     posterVersion: recording.posterVersion,
+    description: recording.description,
+    chapters: recording.chapters,
+    tags: recording.tags,
+    viewer: recording.viewer,
     createdAt: recording.createdAt,
   };
 }
@@ -211,13 +227,39 @@ export async function getRecording(id: string) {
   const [recording, ownerId] = await Promise.all([find(id), getOwnerId()]);
   if (!recording || (await dropIfExpired(recording))) return null;
   const isOwner = recording.ownerId === ownerId;
+  const mayEdit = isOwner || (await canEdit(recording, ownerId));
   return {
-    recording: toPublic(recording),
+    recording: forViewer(toPublic(recording), mayEdit),
     isOwner,
     /** The owner, or someone in the team it's shared with. */
-    canEdit: isOwner || (await canEdit(recording, ownerId)),
+    canEdit: mayEdit,
     teamName: await teamNameOf(recording),
   };
+}
+
+/** Leaves out what the owner turned off for people watching. Subtitles still need the words. */
+function forViewer(recording: Recording, mayEdit: boolean): Recording {
+  if (mayEdit || viewerSettingsOf(recording).notes || !recording.ai) return recording;
+  return { ...recording, ai: { ...recording.ai, summary: undefined, transcript: undefined } };
+}
+
+/** Whether someone watching may comment or react. Its owner and team always may. */
+export async function mayJoinIn(recording: StoredRecording, what: keyof ViewerSettings) {
+  if (viewerSettingsOf(recording)[what]) return true;
+  const userId = await getOwnerId();
+  return recording.ownerId === userId || (await canEdit(recording, userId));
+}
+
+/** Whether the comments or reactions should be shown to whoever is asking. */
+export async function isOpenTo(id: string, what: keyof ViewerSettings) {
+  const recording = await find(id);
+  return recording ? mayJoinIn(recording, what) : false;
+}
+
+/** Who made it, by name and picture, shown beside the video. Null if Clerk can't say. */
+export async function authorOf(id: string) {
+  const recording = await find(id);
+  return recording ? ownerOf(recording).catch(() => null) : null;
 }
 
 /** For an open editor: who else is there, and the edit if someone else changed it. */
@@ -263,6 +305,7 @@ export async function updateRecording(id: string, changes: z.infer<typeof update
   if (!isOwner && !(await canEdit(recording, userId))) {
     throw new HttpError(403, "Only the person who recorded this, or their team, can change it.");
   }
+  if (rest.viewer) rest.viewer = { ...viewerSettingsOf(recording), ...rest.viewer };
   if (Object.keys(rest).length > 0) await store.updateRecording(id, rest);
   if (!edit) return { editVersion: recording.editVersion ?? 0 };
   return { editVersion: await saveEdit(recording, edit, userId!) };
@@ -272,11 +315,59 @@ export async function deleteRecording(id: string) {
   const recording = await findOwnedOrThrow(id);
   // Disconnected storage can't be cleaned, but the recording can still go.
   const storage = await storageFor(recording).catch(() => null);
+  // A duplicate, or the video it was copied from, still plays these files.
+  const files = filesOf(recording, "screen");
+  const isShared =
+    recording.kind !== "screenshot" &&
+    (await store.listRecordings(recording.ownerId)).some(
+      (other) => other.id !== id && (other.mediaOf ?? other.id) === files,
+    );
   // Includes files that may not exist, such as a background that was swapped out.
   for (const kind of [...TRACK_KINDS, ...IMAGE_KINDS, "audio" as const]) {
-    await storage?.remove(storageKey(id, kind));
+    if (isTrack(kind) && isShared) continue;
+    await storage?.remove(storageKey(isTrack(kind) ? files : id, kind));
   }
   await store.deleteRecording(recording);
+  await forgetReactions(id);
+  await forgetFromPlaylists(recording.ownerId, id);
+}
+
+/**
+ * A copy to change separately, with its own link, edit and chapters. Its video plays from the
+ * original's files rather than copies of them, which stay until neither needs them.
+ */
+export async function duplicateRecording(id: string) {
+  const source = await findOwnedOrThrow(id);
+  if (source.status !== "ready") throw new HttpError(409, "It can be copied once it's ready.");
+  if (source.expiresAt) {
+    throw new HttpError(
+      409,
+      "Free videos can't be copied yet. Connect Google Drive or a storage bucket in Settings, and then they can.",
+    );
+  }
+  const copyId = nanoid(12);
+  const storage = await storageFor(source);
+  // Pictures are small, so each copy gets its own. A screenshot is a picture too.
+  const pictures: MediaKind[] =
+    source.kind === "screenshot" ? ["screen", ...IMAGE_KINDS] : [...IMAGE_KINDS];
+  for (const kind of pictures) {
+    const file = await storage.open(storageKey(source.id, kind), null).catch(() => null);
+    if (!file?.ok) continue;
+    const type = file.headers.get("content-type") ?? "image/png";
+    await storage.saveImage(storageKey(copyId, kind), await file.arrayBuffer(), type);
+  }
+  const copy: StoredRecording = {
+    ...source,
+    id: copyId,
+    title: `${source.title} (copy)`.slice(0, 120),
+    mediaOf: source.kind === "screenshot" ? undefined : (source.mediaOf ?? source.id),
+    teamId: undefined,
+    editedBy: undefined,
+    editVersion: 0,
+    createdAt: new Date().toISOString(),
+  };
+  await store.insertRecording(copy);
+  return toPublic(copy);
 }
 
 export async function getPlaybackUrl(id: string, kind: TrackKind) {
@@ -285,7 +376,7 @@ export async function getPlaybackUrl(id: string, kind: TrackKind) {
     throw new HttpError(404, "This video isn't ready yet.");
   }
   const storage = await storageFor(recording);
-  return storage.playbackUrl(storageKey(id, kind));
+  return storage.playbackUrl(storageKey(filesOf(recording, kind), kind));
 }
 
 export async function openMedia(id: string, kind: MediaKind, range: string | null) {
@@ -296,13 +387,15 @@ export async function openMedia(id: string, kind: MediaKind, range: string | nul
   if (kind === "poster" && !recording.posterVersion)
     throw new HttpError(404, "That file isn't here.");
   const storage = await storageFor(recording);
-  const file = await storage.open(storageKey(id, kind), range);
+  const file = await storage.open(storageKey(filesOf(recording, kind), kind), range);
   if (!file) throw new HttpError(404, "That file isn't here.");
   return file;
 }
 
 export async function addComment(id: string, input: z.infer<typeof createCommentSchema>) {
-  await findOrThrow(id);
+  if (!(await mayJoinIn(await findOrThrow(id), "comments"))) {
+    throw new HttpError(403, "Comments are turned off for this video.");
+  }
   const comment = { id: nanoid(12), createdAt: new Date().toISOString(), ...input };
   await store.insertComment(id, comment);
   return comment;

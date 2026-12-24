@@ -8,29 +8,43 @@ import {
   Crop as CropIcon,
   FileText,
   LayoutDashboard,
+  Minus,
+  Pause,
+  Play,
+  Plus,
   Palette,
   PenTool,
   RectangleHorizontal,
   Redo2,
   Scissors,
+  SkipBack,
+  SkipForward,
+  Trash2,
   Undo2,
   UserRound,
   ZoomIn,
 } from "lucide-react";
 import { nanoid } from "nanoid";
-import Link from "next/link";
 import { Tabs } from "radix-ui";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Playback } from "@/components/player/playback";
 import { shapeOf, Stage } from "@/components/player/stage";
 import { usePlaybackState } from "@/components/player/use-playback";
 import { Button, IconButton } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import { formatTime } from "@/lib/format";
 import { wordsOf } from "@/lib/words";
-import { Mark as Logo } from "@/components/ui/mark";
-import { Title } from "@/components/watch/title";
+import { WorkspaceMenu } from "@/components/ui/workspace-menu";
 import { type Aspect, type Clip, type Edit, FULL_CROP, type MarkType } from "@/lib/edit";
 import type { Recording } from "@/lib/recording";
-import { clamp, isShowing, splitClip } from "@/lib/timeline";
+import { clamp, isShowing, splitClip, totalLength, toWatched } from "@/lib/timeline";
 import type { Picture } from "@/render/background";
 import type { Size } from "@/render/geometry";
 import { planFrame, type Ratio } from "@/render/scene";
@@ -55,8 +69,12 @@ import type { Editor } from "./use-editor";
 import "./editor.css";
 
 const NEW_MARK_MS = 3000;
+const MAX_TIMELINE_SCALE = 12;
 const NUDGE = 0.005;
 const SKIP_MS = 5000;
+
+/** "00:05", as editors write it. */
+const formatClock = (ms: number) => formatTime(ms).padStart(5, "0");
 
 const STATUS_TEXT = {
   saved: "Saved",
@@ -72,7 +90,10 @@ type Props = {
   editor: Editor;
   /** Buttons on the right of the bar: exporting, sharing and leaving. */
   actions: ReactNode;
-  onTitle?: (title: string) => void;
+  /** The video's name, with its menu for whoever owns it. */
+  title: ReactNode;
+  /** Asks for the AI notes again after they failed. Given only to the owner. */
+  onRetryNotes?: () => Promise<void>;
 } & (
   | { playback: Playback; clips: Clip[]; still?: undefined }
   | { playback?: undefined; clips?: undefined; still: Picture }
@@ -86,7 +107,8 @@ export function EditorShell({
   playback,
   clips = [],
   still,
-  onTitle,
+  title,
+  onRetryNotes,
 }: Props) {
   const { edit, change, undo, redo, status } = editor;
   const { isPlaying, timeMs } = usePlaybackState(playback ?? NOTHING_TO_PLAY);
@@ -106,7 +128,11 @@ export function EditorShell({
   const words = useMemo(() => wordsOf(recording.ai), [recording.ai]);
   const loudness = useLoudness(recording, !isScreenshot);
   const [tab, setTab] = useState(isScreenshot ? "draw" : "cut");
-  const [isScriptOpen, setIsScriptOpen] = useState(!isScreenshot);
+  // Until someone picks, the script shows only where there's room for it beside the video.
+  const isWide = useSyncExternalStore(watchWidth, isWideNow, () => true);
+  const [scriptChoice, setScriptChoice] = useState<boolean | null>(null);
+  const isScriptOpen = scriptChoice ?? (!isScreenshot && isWide);
+  const [timelineScale, setTimelineScale] = useState(1);
 
   const isPlacingZoom = selection?.list === "zooms" && !isPlaying;
   // While cropping or placing a zoom, the picture shows with nothing else in the way.
@@ -134,6 +160,12 @@ export function EditorShell({
     if (next) setSelection(null);
   };
 
+  const splitHere = useCallback(() => {
+    if (!playback) return;
+    const next = splitClip(clips, playback.getState().timeMs, nanoid(8));
+    if (next.length > clips.length) change((current) => ({ ...current, clips: next }));
+  }, [playback, clips, change]);
+
   const removeSelected = useCallback(() => {
     if (!selection || (selection.list === "clips" && clips.length < 2)) return;
     change((current) =>
@@ -155,11 +187,7 @@ export function EditorShell({
     };
     const keys: Record<string, () => void> = {
       " ": () => playback?.toggle(),
-      s: () => {
-        if (!playback) return;
-        const next = splitClip(clips, playback.getState().timeMs, nanoid(8));
-        if (next.length > clips.length) change((current) => ({ ...current, clips: next }));
-      },
+      s: splitHere,
       Delete: removeSelected,
       Backspace: removeSelected,
       Escape: () => {
@@ -202,7 +230,7 @@ export function EditorShell({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [playback, clips, change, undo, redo, selection, removeSelected, isScreenshot]);
+  }, [playback, change, undo, redo, selection, splitHere, removeSelected, isScreenshot]);
 
   const overlay = (size: Size) => {
     const frame = planFrame(shown, size, ratio, moment, {
@@ -349,191 +377,346 @@ export function EditorShell({
     selection &&
     (selection.list === "clips" || edit[selection.list].some(({ id }) => id === selection.id));
 
-  return (
-    <div className="studio relative isolate flex min-h-dvh flex-col gap-3 px-3 pb-3 text-ink lg:h-dvh">
-      <div className="room fixed inset-0 -z-10" />
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-3">
-        <Link href="/library" aria-label="Library" className="rounded-md">
-          <Logo className="size-10" />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <Title
-            key={recording.title}
-            recordingId={recording.id}
-            title={recording.title}
-            isOwner={Boolean(onTitle)}
-            isSmall
-            onSaved={onTitle}
-          />
+  const scaleFill = `${((timelineScale - 1) / (MAX_TIMELINE_SCALE - 1)) * 100}%`;
+  const watchedMs = toWatched(clips, timeMs);
+  const transport = (
+    <div className="@container border-t border-line bg-panel">
+      {/* The side columns never get narrower than what they hold, so nothing can spill into the
+          middle. Narrow, the three groups sit side by side and wrap onto a second row instead. */}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2.5 @max-lg:flex @max-lg:flex-wrap @max-lg:justify-between @max-lg:gap-2 @max-lg:px-3">
+        <div className="flex items-center gap-1">
+          {playback && (
+            <span className="mr-1.5 text-[0.9375rem] font-medium whitespace-nowrap tabular-nums">
+              {formatClock(watchedMs)}
+              <span className="text-soft @max-2xl:hidden">
+                {" "}
+                / {formatClock(totalLength(clips))}
+              </span>
+            </span>
+          )}
+          {isCropping ? (
+            <>
+              <Button onClick={() => change((current) => ({ ...current, crop: FULL_CROP }))}>
+                Reset
+              </Button>
+              <Button variant="accent" onClick={() => setIsCropping(false)}>
+                <Check /> Done <span className="@max-3xl:hidden">cropping</span>
+              </Button>
+            </>
+          ) : (
+            <>
+              <Select
+                label="Shape of the video"
+                value={edit.aspect}
+                onChange={(aspect) => change((current) => ({ ...current, aspect }))}
+                choices={ASPECT_NAMES.map(({ value, label, detail }) => ({
+                  value,
+                  label,
+                  detail,
+                  icon: <ShapeIcon aspect={value} />,
+                }))}
+                chevronClassName="@max-3xl:hidden"
+                className="h-9 !border-transparent !bg-transparent px-2.5 hover:!bg-hover data-[state=open]:!bg-hover"
+              >
+                <span title="Shape of the video" className="flex items-center gap-2">
+                  <RectangleHorizontal className="size-4 text-soft" />
+                  <span className="@max-3xl:sr-only">
+                    {ASPECT_NAMES.find(({ value }) => value === edit.aspect)?.label}
+                  </span>
+                </span>
+              </Select>
+              <Button
+                className="h-9 shrink-0 !rounded-xl !px-3 text-sm"
+                onClick={() => {
+                  pickTool(null);
+                  setSelection(null);
+                  setIsCropping(true);
+                }}
+              >
+                <CropIcon /> <span className="@max-3xl:sr-only">Crop</span>
+              </Button>
+            </>
+          )}
         </div>
-        <span role="status" className="text-sm text-soft max-sm:hidden">
+
+        {playback && (
+          <div className="flex items-center gap-1">
+            <IconButton
+              label="Back to the start"
+              onClick={() => playback.seek(clips[0]?.startMs ?? 0)}
+              className="@max-sm:hidden"
+            >
+              <SkipBack fill="currentColor" />
+            </IconButton>
+            <button
+              type="button"
+              aria-label={isPlaying ? "Pause" : "Play"}
+              title={isPlaying ? "Pause (space)" : "Play (space)"}
+              onClick={playback.toggle}
+              className="glossy grid size-11 place-items-center rounded-full [&_svg]:size-5"
+            >
+              {isPlaying ? (
+                <Pause fill="currentColor" />
+              ) : (
+                <Play fill="currentColor" className="translate-x-px" />
+              )}
+            </button>
+            <IconButton
+              label="Skip to the end"
+              onClick={() => playback.seek(Math.max(0, (clips.at(-1)?.endMs ?? 1) - 1))}
+              className="@max-sm:hidden"
+            >
+              <SkipForward fill="currentColor" />
+            </IconButton>
+          </div>
+        )}
+
+        <div className="flex items-center justify-end gap-1">
+          {playback && (
+            <>
+              {/* Splitting and deleting work on clips, so they step aside while the crop is set. */}
+              {!isCropping && (
+                <>
+                  <Button
+                    onClick={splitHere}
+                    title="Split the clip here (S)"
+                    className="h-9 shrink-0 !rounded-xl !px-3 text-sm"
+                  >
+                    <Scissors /> <span className="@max-3xl:sr-only">Split</span>
+                  </Button>
+                  <IconButton
+                    label="Delete the selected item"
+                    onClick={removeSelected}
+                    disabled={!selection || (selection.list === "clips" && clips.length < 2)}
+                    className="size-9"
+                  >
+                    <Trash2 />
+                  </IconButton>
+                  <span aria-hidden className="mx-1.5 h-6 w-px bg-line @max-2xl:hidden" />
+                </>
+              )}
+              <label className="flex w-36 shrink-0 items-center gap-1.5 text-soft @max-2xl:hidden">
+                <button
+                  type="button"
+                  aria-label="Zoom the timeline out"
+                  onClick={() => setTimelineScale((scale) => Math.max(1, scale - 1))}
+                  className="grid size-6 place-items-center rounded-md hover:bg-hover hover:text-ink"
+                >
+                  <Minus className="size-4" />
+                </button>
+                <span className="sr-only">Timeline zoom</span>
+                <input
+                  type="range"
+                  className="range"
+                  min={1}
+                  max={MAX_TIMELINE_SCALE}
+                  step={0.1}
+                  value={timelineScale}
+                  style={{ "--fill": scaleFill } as React.CSSProperties}
+                  onChange={(event) => setTimelineScale(event.target.valueAsNumber)}
+                />
+                <button
+                  type="button"
+                  aria-label="Zoom the timeline in"
+                  onClick={() =>
+                    setTimelineScale((scale) => Math.min(MAX_TIMELINE_SCALE, scale + 1))
+                  }
+                  className="grid size-6 place-items-center rounded-md hover:bg-hover hover:text-ink"
+                >
+                  <Plus className="size-4" />
+                </button>
+              </label>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="studio relative isolate flex min-h-dvh flex-col text-ink lg:h-dvh">
+      <div className="calm fixed inset-0 -z-10" />
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+        <WorkspaceMenu />
+        <div className="flex min-w-0 flex-1">{title}</div>
+        <span role="status" className="flex items-center gap-1.5 text-sm text-soft max-sm:hidden">
+          <span
+            data-status={status}
+            className="size-1.5 rounded-full bg-[#2f9e44] data-[status=failed]:bg-live data-[status=saving]:animate-pulse data-[status=saving]:bg-soft"
+          />
           {STATUS_TEXT[status]}
         </span>
         <div className="flex">
-          <IconButton label="Undo" onClick={undo} disabled={!editor.canUndo}>
+          <IconButton label="Undo" onClick={undo} disabled={!editor.canUndo} className="size-9">
             <Undo2 />
           </IconButton>
-          <IconButton label="Redo" onClick={redo} disabled={!editor.canRedo}>
+          <IconButton label="Redo" onClick={redo} disabled={!editor.canRedo} className="size-9">
             <Redo2 />
           </IconButton>
         </div>
         {!isScreenshot && (
           <Button
             aria-pressed={isScriptOpen}
-            onClick={() => setIsScriptOpen(!isScriptOpen)}
-            className="aria-pressed:bg-hover aria-pressed:text-accent-strong"
+            onClick={() => setScriptChoice(!isScriptOpen)}
+            title="Script"
+            className="aria-pressed:bg-accent/10 aria-pressed:text-accent-strong max-sm:!px-3"
           >
-            <FileText /> Script
+            <FileText /> <span className="max-sm:sr-only">Script</span>
           </Button>
         )}
-        <div className="flex gap-2">{actions}</div>
+        {/* On a phone these take a row of their own under the title. */}
+        <div className="flex items-center gap-2 max-sm:basis-full max-sm:justify-end">
+          {actions}
+        </div>
       </header>
 
-      <Tabs.Root
-        value={activeTab}
-        onValueChange={(next) => {
-          setTab(next);
-          setSelection(null);
-        }}
-        orientation="vertical"
-        className={`grid min-h-0 flex-1 gap-3 max-lg:contents ${
-          isScriptOpen && !isScreenshot
-            ? "lg:grid-cols-[4.25rem_19.5rem_minmax(0,1fr)_20rem]"
-            : "lg:grid-cols-[4.25rem_19.5rem_minmax(0,1fr)]"
-        }`}
-      >
-        <Tabs.List
-          aria-label="Tools"
-          className="mat scroll-slim flex gap-1 overflow-auto p-1.5 max-lg:order-2 lg:flex-col"
+      <div className="mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] border border-line bg-panel shadow-[0_30px_80px_-40px_rgb(42_24_110/0.45)] max-lg:overflow-visible">
+        <Tabs.Root
+          value={activeTab}
+          onValueChange={(next) => {
+            setTab(next);
+            setSelection(null);
+          }}
+          orientation="vertical"
+          className={`grid min-h-0 flex-1 max-lg:flex max-lg:flex-col lg:grid-rows-[minmax(0,1fr)] ${
+            isScriptOpen && !isScreenshot
+              ? "lg:grid-cols-[4.25rem_19.5rem_minmax(0,1fr)_20rem]"
+              : "lg:grid-cols-[4.25rem_19.5rem_minmax(0,1fr)]"
+          }`}
         >
-          {tabs.map(({ id, label, icon }) => (
-            <Tabs.Trigger
-              key={id}
-              value={id}
-              className="flex min-w-14 shrink-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[0.6875rem] font-semibold text-soft transition-colors hover:bg-hover hover:text-ink data-[state=active]:bg-accent data-[state=active]:text-on-accent [&_svg]:size-5"
-            >
-              {icon}
-              {label}
-            </Tabs.Trigger>
-          ))}
-        </Tabs.List>
-
-        <aside
-          aria-label="Settings"
-          className="mat scroll-slim min-h-0 overflow-y-auto p-5 max-lg:order-3"
-        >
-          {hasItemPanel ? (
-            <div className="space-y-6">
-              {activeTab === "draw" && (
-                <DrawPanel tool={tool} onTool={pickTool} isScreenshot={isScreenshot} />
-              )}
-              <ItemPanel
-                edit={{ ...edit, clips }}
-                change={change}
-                selection={selection}
-                onSelect={setSelection}
-                isScreenshot={isScreenshot}
-              />
-            </div>
-          ) : (
-            tabs.map(({ id, panel }) => (
-              <Tabs.Content key={id} value={id} className="focus-visible:outline-none">
-                {panel}
-              </Tabs.Content>
-            ))
-          )}
-        </aside>
-
-        <div className="flex min-h-0 min-w-0 flex-col items-center gap-3 max-lg:order-1">
-          <div className="grid w-full flex-1 place-items-center [container-type:size] max-lg:h-[min(56dvh,75vw)] max-lg:flex-none">
-            <div
-              style={{ aspectRatio: shape, width: `min(100cqw, 100cqh * ${shape})` }}
-              className="relative overflow-hidden rounded-2xl shadow-[0_24px_60px_-24px_rgb(52_28_130/0.35)]"
-            >
-              <Stage
-                recording={recording}
-                edit={shown}
-                playback={playback}
-                still={still}
-                isEditing
-                ignoreZoom={isPlacingZoom || isCropping}
-                onRatio={setVideoRatio}
+          <Tabs.List
+            aria-label="Tools"
+            className="scroll-slim flex gap-1.5 border-line p-2.5 max-lg:order-2 max-lg:overflow-x-auto max-lg:border-t lg:flex-col lg:items-center lg:border-r"
+          >
+            {tabs.map(({ id, label, icon }) => (
+              <Tabs.Trigger
+                key={id}
+                value={id}
+                aria-label={label}
+                className="group relative grid size-11 shrink-0 place-items-center rounded-xl text-soft transition-colors hover:bg-hover hover:text-ink data-[state=active]:bg-accent data-[state=active]:text-on-accent data-[state=active]:shadow-[0_6px_16px_-6px_rgb(91_52_224/0.7)] [&_svg]:size-5"
               >
-                {overlay}
-              </Stage>
-            </div>
-          </div>
-          <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
-            {isCropping ? (
-              <>
-                <Button onClick={() => change((current) => ({ ...current, crop: FULL_CROP }))}>
-                  Reset
-                </Button>
-                <Button variant="accent" onClick={() => setIsCropping(false)}>
-                  <Check /> Done cropping
-                </Button>
-              </>
-            ) : (
-              <>
-                <label className="relative flex items-center">
-                  <span className="sr-only">Canvas size</span>
-                  <RectangleHorizontal className="pointer-events-none absolute left-3 size-4 text-soft" />
-                  <select
-                    aria-label="Shape of the video"
-                    value={edit.aspect}
-                    onChange={(event) =>
-                      change((current) => ({ ...current, aspect: event.target.value as Aspect }))
-                    }
-                    className="field h-9 !w-auto !rounded-xl !pl-9 text-sm font-medium"
-                  >
-                    {ASPECT_NAMES.map(({ value, label, detail }) => (
-                      <option key={value} value={value}>
-                        {label}, {detail}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <Button
-                  variant="outline"
-                  className="h-9"
-                  onClick={() => {
-                    pickTool(null);
-                    setSelection(null);
-                    setIsCropping(true);
-                  }}
+                {icon}
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute top-1/2 left-full z-50 ml-2.5 -translate-y-1/2 rounded-lg bg-ink px-2 py-1 text-xs font-semibold whitespace-nowrap text-white opacity-0 shadow-lg transition-opacity delay-150 group-hover:opacity-100 max-lg:hidden"
                 >
-                  <CropIcon /> Crop
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
+                  {label}
+                </span>
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
 
-        {isScriptOpen && playback && (
-          <ScriptPanel
-            words={words}
-            notes={recording.ai}
-            clips={clips}
+          <aside
+            aria-label="Settings"
+            className="scroll-slim min-h-0 overflow-y-auto border-line p-5 max-lg:order-3 max-lg:border-t lg:border-r"
+          >
+            {hasItemPanel ? (
+              <div className="space-y-6">
+                {activeTab === "draw" && (
+                  <DrawPanel tool={tool} onTool={pickTool} isScreenshot={isScreenshot} />
+                )}
+                <ItemPanel
+                  edit={{ ...edit, clips }}
+                  change={change}
+                  selection={selection}
+                  onSelect={setSelection}
+                  isScreenshot={isScreenshot}
+                />
+              </div>
+            ) : (
+              tabs.map(({ id, panel }) => (
+                <Tabs.Content key={id} value={id} className="focus-visible:outline-none">
+                  {panel}
+                </Tabs.Content>
+              ))
+            )}
+          </aside>
+
+          <div className="flex min-h-0 min-w-0 flex-col bg-[#f6f4fd] max-lg:order-1">
+            <div className="grid w-full flex-1 place-items-center p-6 [container-type:size] max-lg:h-[min(56dvh,75vw)] max-lg:flex-none max-lg:p-3">
+              <div
+                style={{ aspectRatio: shape, width: `min(100cqw, 100cqh * ${shape})` }}
+                className="relative overflow-hidden rounded-2xl shadow-[0_24px_60px_-24px_rgb(52_28_130/0.4)] ring-1 ring-black/5"
+              >
+                <Stage
+                  recording={recording}
+                  edit={shown}
+                  playback={playback}
+                  still={still}
+                  isEditing
+                  ignoreZoom={isPlacingZoom || isCropping}
+                  onRatio={setVideoRatio}
+                >
+                  {overlay}
+                </Stage>
+              </div>
+            </div>
+            {transport}
+          </div>
+
+          {isScriptOpen && playback && (
+            <ScriptPanel
+              words={words}
+              notes={recording.ai}
+              clips={clips}
+              change={change}
+              playback={playback}
+              onClose={() => setScriptChoice(false)}
+              onRetry={onRetryNotes}
+            />
+          )}
+        </Tabs.Root>
+
+        {playback && (
+          <Timeline
+            recording={recording}
+            edit={edit}
             change={change}
+            clips={clips}
             playback={playback}
-            onClose={() => setIsScriptOpen(false)}
+            selection={selection}
+            onSelect={setSelection}
+            scale={timelineScale}
+            hasScenes={hasScreen && hasCamera}
+            loudness={loudness.status === "ready" ? loudness.loudness : null}
           />
         )}
-      </Tabs.Root>
-
-      {playback && (
-        <Timeline
-          recording={recording}
-          edit={edit}
-          change={change}
-          clips={clips}
-          playback={playback}
-          selection={selection}
-          onSelect={setSelection}
-          hasScenes={hasScreen && hasCamera}
-          loudness={loudness.status === "ready" ? loudness.loudness : null}
-        />
-      )}
+      </div>
     </div>
+  );
+}
+
+const WIDE = "(min-width: 64rem)";
+
+function watchWidth(onChange: () => void) {
+  const query = matchMedia(WIDE);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function isWideNow() {
+  return matchMedia(WIDE).matches;
+}
+
+const SHAPES: Record<Aspect, string> = {
+  auto: "16 / 10",
+  wide: "16 / 9",
+  vertical: "9 / 16",
+  square: "1 / 1",
+  classic: "4 / 3",
+  tall: "3 / 4",
+};
+
+/** A small outline of each shape, so the list reads at a glance. */
+function ShapeIcon({ aspect }: { aspect: Aspect }) {
+  const [width, height] = SHAPES[aspect].split(" / ").map(Number);
+  const isTall = height > width;
+  return (
+    <span aria-hidden className="grid size-[1.125rem] shrink-0 place-items-center">
+      <span
+        style={{ aspectRatio: SHAPES[aspect] }}
+        className={`rounded-[3px] border-[1.5px] border-current text-soft ${isTall ? "h-full" : "w-full"} ${aspect === "auto" ? "border-dashed" : ""}`}
+      />
+    </span>
   );
 }

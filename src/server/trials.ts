@@ -11,6 +11,7 @@ import { activeStorage } from "./accounts";
 import { HttpError } from "./http";
 import { storage as blimpStorage } from "./storage";
 import type { VideoStorage } from "./storage/types";
+import { forgetReactions } from "./reactions";
 import { store, type StoredRecording } from "./store";
 
 /**
@@ -49,6 +50,7 @@ async function removeTrial(recording: StoredRecording) {
     await blimpStorage.remove(storageKey(recording.id, kind)).catch(() => undefined);
   }
   await store.deleteRecording(recording);
+  await forgetReactions(recording.id);
 }
 
 /**

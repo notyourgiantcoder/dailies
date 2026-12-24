@@ -3,12 +3,19 @@
 import { STORAGE_NAME } from "@/lib/storage-name";
 import { savedChoice } from "./saved-choice";
 
-export type ControlStyle = "notch" | "bar";
+/**
+ * How the desktop app's recording controls look: a tab on the side of the screen, a notch at
+ * the top, or a bar at the bottom. The browser recorder always uses the bar.
+ */
+export type ControlStyle = "edge" | "notch" | "bar";
 
-/** A saved choice wins. Otherwise Macs get the notch and everyone else the bar. */
+/**
+ * Chosen in Settings, and the edge tab until then. The key is new: the old launcher picker set
+ * notch or bar for everyone, and the edge tab is meant to be what people start with.
+ */
 export const useControlStyle = savedChoice<ControlStyle>(
-  `${STORAGE_NAME}:controls`,
-  ["notch", "bar"],
-  () => (/Mac/.test(navigator.userAgent) ? "notch" : "bar"),
-  "notch",
+  `${STORAGE_NAME}:controls-style`,
+  ["edge", "notch", "bar"],
+  () => "edge",
+  "edge",
 );

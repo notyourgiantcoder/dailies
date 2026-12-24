@@ -5,14 +5,17 @@ import { type ReactNode, useState } from "react";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { useEditor } from "@/components/editor/use-editor";
 import { backgroundPath, loadPicture, usePicture } from "@/components/player/use-picture";
+import { collaboratorsOf, InviteButton, useAccess } from "@/components/share/share-controls";
+import { ShareDialog, useShareDialog } from "@/components/share/share-dialog";
 import { Button } from "@/components/ui/button";
+import { VideoMenu } from "@/components/watch/video-menu";
 import { saveFile } from "@/components/ui/save-file";
-import { SlackButton } from "@/components/ui/slack-button";
 import { api, imagePath, sharePath } from "@/lib/api";
 import type { Edit } from "@/lib/edit";
 import type { Recording } from "@/lib/recording";
 import { packImage, renderScreenshot } from "@/render/export-image";
 import { renderScreenshotPoster } from "@/render/poster";
+import { copyText } from "@/lib/copy";
 
 export function ScreenshotEditor({ recording: loaded }: { recording: Recording }) {
   const [recording, setRecording] = useState(loaded);
@@ -22,6 +25,8 @@ export function ScreenshotEditor({ recording: loaded }: { recording: Recording }
     recording.sharedVersion ? recording.edit : null,
   );
   const { edit } = editor;
+  const shareDialog = useShareDialog();
+  const { access, setAccess } = useAccess(recording.id, true);
 
   if (!still) {
     return (
@@ -52,36 +57,60 @@ export function ScreenshotEditor({ recording: loaded }: { recording: Recording }
       setSharedEdit(edit);
     }
     const url = new URL(sharePath(recording.id), location.origin).href;
-    await navigator.clipboard.writeText(url).catch(() => window.prompt("Copy this link", url));
+    if (!(await copyText(url))) throw new Error("The link couldn't be copied. Try once more.");
   };
   const isOutOfDate = sharedEdit !== null && sharedEdit !== edit;
 
   return (
-    <EditorShell
-      recording={recording}
-      editor={editor}
-      still={still}
-      onTitle={(title) => setRecording((current) => ({ ...current, title }))}
-      actions={
-        <>
-          <ActionButton icon={<Copy />} label="Copy image" done="Copied" onRun={copyImage} />
-          <ActionButton
-            icon={<Download />}
-            label="Save PNG"
-            done="Saved"
-            onRun={async () => saveFile(await toPng(), `${recording.title}.png`)}
+    <>
+      <EditorShell
+        recording={recording}
+        editor={editor}
+        still={still}
+        title={
+          <VideoMenu
+            recording={recording}
+            isOwner
+            clips={[]}
+            onChange={(changes) => setRecording((current) => ({ ...current, ...changes }))}
           />
-          <SlackButton recordingId={recording.id} />
-          <ActionButton
-            icon={<Link2 />}
-            label={isOutOfDate ? "Update link" : "Share link"}
-            done="Link copied"
-            onRun={share}
-            isMain
-          />
-        </>
-      }
-    />
+        }
+        actions={
+          <>
+            <ActionButton icon={<Copy />} label="Copy image" done="Copied" onRun={copyImage} />
+            <ActionButton
+              icon={<Download />}
+              label="Save PNG"
+              done="Saved"
+              onRun={async () => saveFile(await toPng(), `${recording.title}.png`)}
+            />
+            <InviteButton
+              people={collaboratorsOf(access)}
+              onInvite={() => shareDialog.openAt("share", true)}
+            />
+            <ActionButton
+              icon={<Link2 />}
+              label={isOutOfDate ? "Update link" : "Share link"}
+              done="Link copied"
+              onRun={share}
+              isMain
+            />
+          </>
+        }
+      />
+      <ShareDialog
+        recording={{ ...recording, edit }}
+        open={shareDialog.open}
+        onOpenChange={shareDialog.setOpen}
+        tab={shareDialog.tab}
+        onTab={shareDialog.setTab}
+        focusInvite={shareDialog.focusInvite}
+        canEdit
+        isOwner
+        access={access}
+        onAccess={setAccess}
+      />
+    </>
   );
 }
 

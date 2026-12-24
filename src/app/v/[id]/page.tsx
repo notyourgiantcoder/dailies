@@ -6,7 +6,9 @@ import { ScreenshotPage } from "@/components/screenshot/screenshot-page";
 import { WaitingPage } from "@/components/watch/waiting-page";
 import { WatchPage } from "@/components/watch/watch-page";
 import { imagePath } from "@/lib/api";
-import { getRecording, listComments } from "@/server/recordings";
+import { viewerSettingsOf } from "@/lib/recording";
+import { listReactions } from "@/server/reactions";
+import { authorOf, getRecording, listComments } from "@/server/recordings";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -22,7 +24,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!found) return { title: "Not found", robots };
 
   const { id, title, kind, posterVersion } = found.recording;
-  const description = kind === "screenshot" ? "A screenshot on Blimp" : "Watch it on Blimp";
+  const description =
+    found.recording.description?.slice(0, 200) ||
+    (kind === "screenshot" ? "A screenshot on Blimp" : "Watch it on Blimp");
   const url = posterVersion && imagePath(id, "poster", posterVersion);
   const images = url ? [{ url, width: 1200, height: 675, alt: title }] : [];
   return {
@@ -49,11 +53,20 @@ export default async function Page({ params, searchParams }: Props) {
       <ScreenshotPage recording={recording} />
     );
   }
-  const query = await searchParams;
+  // What the owner turned off for viewers isn't sent to them at all.
+  const viewer = viewerSettingsOf(recording);
+  const [query, comments, reactions, author] = await Promise.all([
+    searchParams,
+    canEdit || viewer.comments ? listComments(id) : [],
+    canEdit || viewer.reactions ? listReactions(id) : [],
+    authorOf(id),
+  ]);
   return (
     <WatchPage
       recording={recording}
-      initialComments={await listComments(id)}
+      initialComments={comments}
+      initialReactions={reactions}
+      author={author}
       isOwner={isOwner}
       canEdit={canEdit}
       teamName={teamName}

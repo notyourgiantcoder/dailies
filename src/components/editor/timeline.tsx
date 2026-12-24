@@ -1,22 +1,10 @@
 "use client";
 
-import {
-  Clapperboard,
-  Film,
-  Pause,
-  PenTool,
-  Play,
-  Scissors,
-  SkipBack,
-  Trash2,
-  ZoomIn,
-} from "lucide-react";
+import { Clapperboard, Film, PenTool, ZoomIn } from "lucide-react";
 import { nanoid } from "nanoid";
-import { type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import type { Playback } from "@/components/player/playback";
-import { usePlaybackState } from "@/components/player/use-playback";
 import { useSize } from "@/components/player/use-size";
-import { Button, IconButton } from "@/components/ui/button";
 import { startDrag } from "@/components/ui/start-drag";
 import type { Clip, Edit, Mark, Span } from "@/lib/edit";
 import { formatTime } from "@/lib/format";
@@ -29,21 +17,17 @@ import {
   placeSpan,
   type Range,
   type SpanPart,
-  splitClip,
   stackSpans,
-  totalLength,
-  toWatched,
 } from "@/lib/timeline";
 import { Filmstrip } from "./filmstrip";
 import { layoutName, markName } from "./options";
-import { removeItem, type Select, type Selection } from "./selection";
+import type { Select, Selection } from "./selection";
 import type { ChangeEdit } from "./use-editor";
 
 const NEW_SPAN_MS = 3000;
 const NUDGE_MS = 100;
 const TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120].map((seconds) => seconds * 1000);
 const TICK_PIXELS = 72;
-const MAX_SCALE = 12;
 
 type Props = {
   recording: Recording;
@@ -53,6 +37,8 @@ type Props = {
   playback: Playback;
   selection: Selection;
   onSelect: Select;
+  /** How far the timeline is zoomed in: 1 shows the whole video. */
+  scale: number;
   hasScenes: boolean;
   /** Drawn behind the clips as a waveform, once the sound has been read. */
   loudness?: Loudness | null;
@@ -63,11 +49,9 @@ type Props = {
  * Cut parts stay visible as gaps, so dragging a clip's edge brings them back.
  */
 export function Timeline(props: Props) {
-  const { recording, edit, change, clips, playback, selection, onSelect, hasScenes, loudness } =
-    props;
+  const { recording, edit, change, clips, playback, selection, onSelect, scale, hasScenes } = props;
+  const { loudness } = props;
   const { durationMs } = recording;
-  const { isPlaying, timeMs } = usePlaybackState(playback);
-  const [scale, setScale] = useState(1);
   const scroller = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
@@ -126,62 +110,14 @@ export function Timeline(props: Props) {
     playback.seek((place.startMs + place.endMs) / 2);
   };
 
-  const split = () => {
-    const next = splitClip(clips, playback.getState().timeMs, nanoid(8));
-    if (next.length > clips.length) change((current) => ({ ...current, clips: next }));
-  };
-  const canRemove = selection && (selection.list !== "clips" || clips.length > 1);
-  const remove = () => {
-    if (!selection) return;
-    change((current) => removeItem({ ...current, clips }, selection));
-    onSelect(null);
-  };
-
   const lane = { durationMs, toMs, selection, onSelect };
   const markRows = stackSpans(edit.marks);
   const step = TICK_STEPS.find((ms) => (ms / durationMs) * width >= TICK_PIXELS) ?? 120_000;
 
   return (
-    <section aria-label="Timeline" className="mat p-3">
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
-        <IconButton label="Back to the start" onClick={() => playback.seek(0)}>
-          <SkipBack />
-        </IconButton>
-        <IconButton
-          label={isPlaying ? "Pause" : "Play"}
-          onClick={playback.toggle}
-          className="bg-accent text-on-accent hover:!bg-accent-strong"
-        >
-          {isPlaying ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
-        </IconButton>
-        <span className="px-2 text-sm font-medium whitespace-nowrap tabular-nums">
-          {formatTime(toWatched(clips, timeMs))} / {formatTime(totalLength(clips))}
-        </span>
-        <span className="mx-1 h-6 w-px bg-line max-sm:hidden" />
-        <Button onClick={split} title="Split the clip here (S)" className="!px-3">
-          <Scissors /> Split
-        </Button>
-        <IconButton label="Delete the selected item" onClick={remove} disabled={!canRemove}>
-          <Trash2 />
-        </IconButton>
-        <label className="ml-auto flex w-36 items-center gap-2 text-sm text-soft max-lg:hidden">
-          <span className="sr-only">Timeline zoom</span>
-          <ZoomIn className="size-4 shrink-0" />
-          <input
-            type="range"
-            className="range"
-            min={1}
-            max={MAX_SCALE}
-            step={0.1}
-            value={scale}
-            style={{ "--fill": `${((scale - 1) / (MAX_SCALE - 1)) * 100}%` } as React.CSSProperties}
-            onChange={(event) => setScale(event.target.valueAsNumber)}
-          />
-        </label>
-      </div>
-
-      <div className="mt-2 grid max-h-[14.75rem] grid-cols-[auto_minmax(0,1fr)] gap-x-3 overflow-y-auto scroll-slim">
-        <div className="space-y-1.5 pt-7 text-sm font-medium text-soft">
+    <section aria-label="Timeline" className="border-t border-line bg-panel px-3 pt-2 pb-3">
+      <div className="scroll-slim grid max-h-[15.5rem] grid-cols-[auto_minmax(0,1fr)] gap-x-2 overflow-y-auto">
+        <div className="space-y-1.5 pt-8 text-soft">
           <LaneName icon={<Film />} isTall>
             Clips
           </LaneName>
@@ -200,7 +136,7 @@ export function Timeline(props: Props) {
             className="relative space-y-1.5 select-none"
           >
             <div
-              className="relative h-[1.375rem] cursor-pointer touch-none text-xs text-soft tabular-nums"
+              className="relative h-7 cursor-pointer touch-none text-xs text-soft tabular-nums"
               onPointerDown={(event) => {
                 const from = timeAt(event);
                 playback.seek(from);
@@ -211,9 +147,9 @@ export function Timeline(props: Props) {
                 <span
                   key={i}
                   style={{ left: `${((i * step) / durationMs) * 100}%` }}
-                  className="absolute top-0 bottom-0 border-l border-line pl-1.5"
+                  className="absolute top-0 bottom-0 pt-0.5 not-first:-translate-x-1/2 after:absolute after:bottom-0 after:left-0 after:h-1.5 after:w-px after:bg-line not-first:after:left-1/2"
                 >
-                  {formatTime(i * step)}
+                  {formatTime(i * step).padStart(5, "0")}
                 </span>
               ))}
             </div>
@@ -306,7 +242,7 @@ export function Timeline(props: Props) {
 
             <div
               ref={playhead}
-              className="pointer-events-none absolute inset-y-0 z-20 !mt-0 w-0.5 -translate-x-1/2 rounded-full bg-live before:absolute before:top-0 before:left-1/2 before:h-3 before:w-2.5 before:-translate-x-1/2 before:rounded-b-full before:bg-live"
+              className="pointer-events-none absolute inset-y-0 z-20 !mt-0 w-0.5 -translate-x-1/2 rounded-full bg-live shadow-[0_0_0_1px_rgb(255_255_255/0.6)] before:absolute before:top-3 before:left-1/2 before:size-3 before:-translate-x-1/2 before:rounded-full before:bg-live before:shadow-[0_0_0_2px_#fff]"
             />
           </div>
         </div>
@@ -356,7 +292,7 @@ function Waveform({ loudness, durationMs }: { loudness: Loudness; durationMs: nu
   );
 }
 
-const laneHeight = (isTall: boolean) => (isTall ? "h-12" : "h-8");
+const laneHeight = (isTall: boolean) => (isTall ? "h-14" : "h-9");
 
 function LaneName({
   icon,
@@ -368,9 +304,12 @@ function LaneName({
   children: ReactNode;
 }) {
   return (
-    <span className={`${laneHeight(isTall)} flex items-center gap-2 [&_svg]:size-4`}>
+    <span
+      title={String(children)}
+      className={`${laneHeight(isTall)} flex w-8 items-center justify-center [&_svg]:size-4`}
+    >
       {icon}
-      <span className="max-sm:sr-only">{children}</span>
+      <span className="sr-only">{children}</span>
     </span>
   );
 }
@@ -389,10 +328,10 @@ function Lane({
   return (
     <div
       onClick={(event) => event.target === event.currentTarget && onAdd?.(event)}
-      className={`relative rounded-lg bg-hover ${laneHeight(isTall)} ${onAdd ? "cursor-copy" : ""}`}
+      className={`relative rounded-xl bg-[#f4f2fb] ${laneHeight(isTall)} ${onAdd ? "cursor-copy hover:bg-[#efecf9]" : ""}`}
     >
       {hint && (
-        <span className="pointer-events-none sticky left-0 flex h-full w-full items-center justify-center truncate px-3 text-sm text-soft">
+        <span className="pointer-events-none sticky left-0 flex h-full w-full items-center justify-center truncate px-3 text-[0.8125rem] text-soft/80">
           {hint}
         </span>
       )}
@@ -404,7 +343,7 @@ function Lane({
 const TONES = {
   clip: "text-on-accent outline-2 -outline-offset-2 outline-accent outline-solid aria-pressed:outline-4 aria-pressed:-outline-offset-4 aria-pressed:outline-ink",
   plain:
-    "border-2 border-accent bg-panel text-accent-strong aria-pressed:bg-accent aria-pressed:text-on-accent",
+    "border border-accent/35 bg-[#e9e3fd] text-accent-strong shadow-[0_1px_2px_rgb(42_24_110/0.08)] aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent",
 };
 
 function SpanBlock({
@@ -452,7 +391,7 @@ function SpanBlock({
         const by = { ArrowLeft: -NUDGE_MS, ArrowRight: NUDGE_MS }[event.key];
         if (by) onAdjust(span, part, by);
       }}
-      className={`absolute inset-y-0 flex w-3 cursor-ew-resize touch-none items-center justify-center ${part === "start" ? "left-0" : "right-0"} ${tone === "clip" ? `bg-accent ${part === "start" ? "rounded-l-lg" : "rounded-r-lg"}` : ""}`}
+      className={`absolute inset-y-0 flex w-3 cursor-ew-resize touch-none items-center justify-center ${part === "start" ? "left-0" : "right-0"} ${tone === "clip" ? `bg-accent ${part === "start" ? "rounded-l-xl" : "rounded-r-xl"}` : ""}`}
     >
       <span className="h-3.5 w-[3px] rounded-full bg-current opacity-45" />
     </span>
@@ -470,7 +409,7 @@ function SpanBlock({
       }}
       onPointerDown={(event) => (isFixed ? select() : drag(event, "body"))}
       onKeyDown={(event) => event.key === "Enter" && select()}
-      className={`absolute inset-y-0 flex touch-none items-center justify-center rounded-lg px-3.5 text-sm font-semibold tabular-nums ${TONES[tone]} ${isFixed ? "" : "cursor-grab active:cursor-grabbing"}`}
+      className={`absolute inset-y-0 flex touch-none items-center justify-center rounded-xl px-3.5 text-[0.8125rem] font-semibold tabular-nums ${TONES[tone]} ${isFixed ? "" : "cursor-grab active:cursor-grabbing"}`}
     >
       {edge("start")}
       <span className="pointer-events-none truncate">{children}</span>

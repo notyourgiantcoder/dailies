@@ -110,6 +110,11 @@
       radial-gradient(45% 50% at 0% 100%, #ddd1ff, transparent 70%),
       radial-gradient(40% 40% at 100% 0%, #ebe4ff, transparent 70%), #f4f0ff;
   }
+  /* A quieter room for watching and editing: near white, a breath of violet at the top. */
+  .calm {
+    background:
+      radial-gradient(80% 50% at 50% -10%, rgb(107 67 224 / 0.07), transparent 70%), #fbfaff;
+  }
   /* A panel held in a thin white rim, like the icon's tile. */
   .mat {
     border-radius: 1.5rem;
@@ -161,6 +166,7 @@
   }
   /* Black hardware: the notch, its floating twin, and the player in full screen. */
   .hardware,
+  .on-video,
   .player:fullscreen {
     --ink: #ffffff;
     --soft: #b9b3cb;
@@ -171,6 +177,9 @@
     --accent-strong: #b9a5ff;
     --on-accent: #110d1c;
     color: var(--ink);
+  }
+  .hardware,
+  .player:fullscreen {
     background: var(--panel);
   }
   /* The two small curves that make the notch look cut from the screen's edge. */
@@ -272,6 +281,67 @@
       opacity: 1;
       filter: none;
       transform: none;
+    }
+  }
+
+  /*
+   * The edge tab: black, flush with the side of the screen, rounded on the inside. Hover, or tab
+   * into it, and it slides open into the controls. Right is the default; left mirrors it.
+   */
+  .edge-tab {
+    --edge-radius: 0.875rem;
+    min-height: 3.25rem;
+    color: #fff;
+    background: #000;
+    border-radius: var(--edge-radius) 0 0 var(--edge-radius);
+    box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0);
+    transition:
+      border-radius 420ms var(--settle),
+      box-shadow 420ms var(--settle);
+  }
+  .edge-tab[data-side="left"] {
+    border-radius: 0 var(--edge-radius) var(--edge-radius) 0;
+  }
+  .edge-tab[data-focus] .edge-tab-handle {
+    color: #fff;
+  }
+  .edge-tab-body {
+    grid-template-columns: 0fr;
+    transition: grid-template-columns 460ms var(--spring);
+  }
+  .edge-tab-content {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateX(8px) scale(0.96);
+    transition:
+      opacity 200ms ease,
+      filter 300ms ease,
+      transform 420ms var(--settle);
+  }
+  .edge-tab[data-side="left"] .edge-tab-content {
+    transform: translateX(-8px) scale(0.96);
+  }
+  .edge-tab:is(:hover, :has(:focus-visible), [data-pinned]):not([data-dragging]) {
+    --edge-radius: 1.625rem;
+    box-shadow: 0 18px 40px -14px rgb(0 0 0 / 0.55);
+  }
+  .edge-tab:is(:hover, :has(:focus-visible), [data-pinned]):not([data-dragging]) .edge-tab-body {
+    grid-template-columns: 1fr;
+  }
+  .edge-tab:is(:hover, :has(:focus-visible), [data-pinned]):not([data-dragging]) .edge-tab-content {
+    opacity: 1;
+    filter: none;
+    transform: none;
+    transition-delay: 60ms;
+  }
+
+  /* Focus fades in over the screen rather than snapping on. */
+  .focus-in {
+    animation: focus-in 360ms var(--settle) both;
+  }
+  @keyframes focus-in {
+    from {
+      opacity: 0;
     }
   }
 
@@ -565,6 +635,12 @@
   .step-in {
     animation: focus-in 420ms var(--settle) backwards;
   }
+  .tip-in {
+    animation: tip-in 160ms ease-out backwards;
+  }
+  .tip-in-below {
+    animation: tip-in-below 160ms ease-out backwards;
+  }
   .drop-in {
     animation: drop-in 520ms var(--settle) backwards;
     transform-origin: top;
@@ -589,6 +665,10 @@
   }
   .sound {
     animation: sound 700ms ease-in-out infinite alternate;
+  }
+  /* A reaction rising over the video, swaying a little, then gone. */
+  .reaction-float {
+    animation: reaction-float 1800ms cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
   }
 
   [data-reveal="waiting"] {
@@ -865,5 +945,37 @@
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+@keyframes reaction-float {
+  0% {
+    transform: translate(-50%, 0) scale(0.4);
+    opacity: 0;
+  }
+  12% {
+    transform: translate(-50%, -12%) scale(1.15);
+    opacity: 1;
+  }
+  55% {
+    transform: translate(-30%, -160%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-60%, -320%) scale(0.9);
+    opacity: 0;
+  }
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    translate: 0 3px;
+  }
+}
+@keyframes tip-in-below {
+  from {
+    opacity: 0;
+    translate: 0 -3px;
   }
 }

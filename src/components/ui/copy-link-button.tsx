@@ -4,6 +4,7 @@ import { Check, Link2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "./button";
 import { forgetCopiedOnStop, shareUrl, wasCopiedOnStop } from "./copy-link";
+import { copyText } from "@/lib/copy";
 
 const SHOWN_MS = 3000;
 
@@ -29,15 +30,7 @@ export function CopyLinkButton({
   }, [copied]);
 
   const copy = async () => {
-    const url = shareUrl(recordingId);
-    try {
-      // The desktop app's floating controls can't use the browser's clipboard.
-      if (window.dailiesDesktop) window.dailiesDesktop.copyText(url);
-      else await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      window.prompt("Copy this link", url);
-    }
+    if (await copyText(shareUrl(recordingId))) setCopied(true);
   };
 
   if (iconClassName) {

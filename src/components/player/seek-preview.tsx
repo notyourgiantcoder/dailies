@@ -23,6 +23,7 @@ export function SeekPreview({
   clips,
   watchedMs,
   x,
+  chapter,
 }: {
   recording: Recording;
   edit: Edit;
@@ -30,6 +31,8 @@ export function SeekPreview({
   watchedMs: number;
   /** Pixels from the start of the bar. */
   x: number;
+  /** The chapter at that moment. */
+  chapter?: string;
 }) {
   const [ratio, setRatio] = useState<Ratio>({});
   const [playback] = useState(() => new Playback(clips, recording.cameraOffsetMs));
@@ -50,8 +53,9 @@ export function SeekPreview({
       <div style={{ aspectRatio: shape }} className="relative overflow-hidden rounded-lg">
         <Stage recording={recording} edit={edit} playback={playback} onRatio={setRatio} />
       </div>
-      <p className="py-0.5 text-center text-xs font-semibold tabular-nums">
-        {formatTime(watchedMs)}
+      <p className="truncate px-1 py-0.5 text-center text-xs font-semibold tabular-nums">
+        {chapter && <span className="text-ink">{chapter} · </span>}
+        <span className={chapter ? "text-soft" : ""}>{formatTime(watchedMs)}</span>
       </p>
     </div>
   );

@@ -5,6 +5,7 @@ import { AlertDialog } from "radix-ui";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { AccountState, S3SettingsInput } from "@/lib/storage";
+import { Select } from "@/components/ui/select";
 
 type Account = Pick<AccountState, "storage" | "canUseDrive">;
 
@@ -178,22 +179,17 @@ function BucketCard({
       </h3>
       <p className="mt-1 text-soft">Any S3-compatible storage. Blimp checks it before saving.</p>
       <form key={provider.id} onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-sm font-medium sm:col-span-2">
-          Service
-          <select
+        <div className="grid gap-1 text-sm font-medium sm:col-span-2">
+          <label htmlFor="storage-service">Service</label>
+          <Select
+            id="storage-service"
+            label="Service"
             value={provider.id}
-            onChange={(event) =>
-              setProvider(PROVIDERS.find(({ id }) => id === event.target.value) ?? PROVIDERS[0])
-            }
-            className={field}
-          >
-            {PROVIDERS.map(({ id, label }) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(id) => setProvider(PROVIDERS.find((each) => each.id === id) ?? PROVIDERS[0])}
+            choices={PROVIDERS.map(({ id, label }) => ({ value: id, label }))}
+            className="w-full"
+          />
+        </div>
         {provider.id !== "aws" && (
           <label className="grid gap-1 text-sm font-medium sm:col-span-2">
             Endpoint

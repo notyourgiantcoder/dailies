@@ -15,6 +15,7 @@ import {
   shell,
   Tray,
 } from "electron";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -68,6 +69,7 @@ const windows = {
   area: null,
   app: null,
   shared: null,
+  focus: null,
 };
 let tray = null;
 let quitting = false;
@@ -76,7 +78,8 @@ let quitting = false;
 let pending = { sourceId: null, systemAudio: false };
 /** The display that is being recorded, so the controls sit on the right screen. */
 let recordedDisplay = null;
-let controlStyle = "bar";
+let controlStyle = "edge";
+const CONTROL_STYLES = ["edge", "notch", "bar"];
 let cameraDeviceId = null;
 let lastState = { phase: "idle" };
 /** "Start this take again" passes through idle, which shouldn't flash the launcher. */
@@ -114,17 +117,20 @@ function overlayWindow(options) {
   return win;
 }
 
+/** Web pages open in the normal browser, and email links in the mail app. Nothing else does. */
+const isOutsideLink = (url) => url.startsWith("https://") || url.startsWith("mailto:");
+
 /** Keeps every window on our own pages, and sends other links to the normal browser. */
 function guard(win) {
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (isOurs(url)) openApp(new URL(url).pathname + new URL(url).search);
-    else if (url.startsWith("https://")) void shell.openExternal(url);
+    else if (isOutsideLink(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (event, url) => {
     if (isOurs(url) || isSignInHop(url)) return;
     event.preventDefault();
-    if (url.startsWith("https://")) void shell.openExternal(url);
+    if (isOutsideLink(url)) void shell.openExternal(url);
   });
 }
 
@@ -169,12 +175,55 @@ function showLauncher() {
   if (cameraDeviceId) showCamera();
 }
 
-// ─── The controls: a notch at the top of the screen or a bar at the bottom ───────────────────
+// ─── The controls: a tab on the side, a notch at the top, or a bar at the bottom ─────────────
 
-const CONTROL_SIZES = { notch: { width: 620, height: 170 }, bar: { width: 820, height: 260 } };
+const CONTROL_SIZES = {
+  edge: { width: 480, height: 120 },
+  notch: { width: 620, height: 170 },
+  bar: { width: 820, height: 260 },
+};
+
+/**
+ * Where the edge tab sits: which side, and how far down the screen its middle is, from 0 to 1.
+ * Dragging it changes this, and it's kept for next time.
+ */
+let edgePlace = { side: "right", y: 0.3 };
+const edgeFile = () => path.join(app.getPath("userData"), "controls.json");
+function loadEdgePlace() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(edgeFile(), "utf8"));
+    if ((saved.side === "left" || saved.side === "right") && saved.y >= 0 && saved.y <= 1) {
+      edgePlace = { side: saved.side, y: saved.y };
+    }
+  } catch {
+    // Not moved yet, so it starts on the right.
+  }
+}
+let edgeSaveTimer = null;
+function saveEdgePlace() {
+  clearTimeout(edgeSaveTimer);
+  edgeSaveTimer = setTimeout(() => {
+    fs.promises.writeFile(edgeFile(), JSON.stringify(edgePlace)).catch(() => undefined);
+  }, 400);
+}
+
+function edgeBounds(display) {
+  const { width, height } = CONTROL_SIZES.edge;
+  const { bounds, workArea } = display;
+  const middle = workArea.y + edgePlace.y * workArea.height;
+  return {
+    width,
+    height,
+    x: edgePlace.side === "right" ? bounds.x + bounds.width - width : bounds.x,
+    y: Math.round(
+      Math.min(Math.max(middle - height / 2, workArea.y), workArea.y + workArea.height - height),
+    ),
+  };
+}
 
 function placeControls(style) {
   const display = recordedDisplay ?? screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  if (style === "edge") return edgeBounds(display);
   const { width, height } = CONTROL_SIZES[style];
   const area = style === "notch" ? display.bounds : display.workArea;
   return {
@@ -183,6 +232,32 @@ function placeControls(style) {
     x: Math.round(area.x + (area.width - width) / 2),
     y: style === "notch" ? area.y : Math.round(area.y + area.height - height),
   };
+}
+
+/** Follows the pointer while the edge tab is dragged, snapping to the nearer side. */
+function moveEdge(point) {
+  const win = windows.controls;
+  if (!win || win.isDestroyed() || win.dailiesStyle !== "edge") return;
+  const display = screen.getDisplayNearestPoint(point);
+  const { bounds, workArea } = display;
+  const side = point.x < bounds.x + bounds.width / 2 ? "left" : "right";
+  const y = Math.min(Math.max((point.y - workArea.y) / workArea.height, 0), 1);
+  const turned = side !== edgePlace.side;
+  edgePlace = { side, y };
+  win.setBounds(edgeBounds(display));
+  if (turned) sendEdge();
+  saveEdgePlace();
+}
+
+/** Tells the edge tab which side it's on, and whether Focus can be or is on. */
+function sendEdge() {
+  const win = windows.controls;
+  if (!win || win.isDestroyed() || win.dailiesStyle !== "edge") return;
+  win.webContents.send("desktop:edge", {
+    side: edgePlace.side,
+    canFocus,
+    isFocused: Boolean(windows.focus && !windows.focus.isDestroyed()),
+  });
 }
 
 function showControls() {
@@ -197,14 +272,185 @@ function showControls() {
   win.once("ready-to-show", () => {
     win.showInactive();
     win.webContents.send("desktop:state", lastState);
+    sendEdge();
   });
   void win.loadURL(page(`/desktop/controls?style=${style}`));
   windows.controls = win;
+  watchWindows();
 }
 
 function closeControls() {
+  stopFocus();
+  stopWatchingWindows();
   windows.controls?.destroy();
   windows.controls = null;
+}
+
+// ─── Focus: every window but the one in front blurs, in the video too ────────────────────────
+
+/** get-windows tells which window is in front and where. Loaded once, and only when needed. */
+let windowLibrary = null;
+const loadWindowLibrary = () =>
+  (windowLibrary ??= import("get-windows").catch((error) => {
+    console.warn("Focus is off: can't see other windows here.", error);
+    return null;
+  }));
+/** macOS would otherwise ask for permissions that Focus doesn't need. */
+const WINDOW_OPTIONS = { accessibilityPermission: false, screenRecordingPermission: false };
+
+const ownProcesses = () => new Set(app.getAppMetrics().map((metric) => metric.pid));
+
+/**
+ * A window's place in the same units as the screen module. Windows reports real pixels, and its
+ * windows carry invisible borders for resizing, a few pixels outside what you see.
+ */
+function windowRect(bounds) {
+  if (process.platform !== "win32") return bounds;
+  const rect = screen.screenToDipRect(null, bounds);
+  const border = 7;
+  return {
+    x: rect.x + border,
+    y: rect.y,
+    width: Math.max(0, rect.width - border * 2),
+    height: Math.max(0, rect.height - border),
+  };
+}
+
+/** The part of a rectangle on a display, from 0 to 1 across it, or null if hardly any is. */
+function onDisplay(rect, display) {
+  const { x, y, width, height } = display.bounds;
+  const left = Math.max(rect.x, x);
+  const top = Math.max(rect.y, y);
+  const right = Math.min(rect.x + rect.width, x + width);
+  const bottom = Math.min(rect.y + rect.height, y + height);
+  if (right - left < 80 || bottom - top < 60) return null;
+  return {
+    x: (left - x) / width,
+    y: (top - y) / height,
+    width: (right - left) / width,
+    height: (bottom - top) / height,
+  };
+}
+
+/** Focus is offered while a screen is recorded and more than one window is on it. */
+let canFocus = false;
+let windowWatch = null;
+
+function isRecordingScreen() {
+  return (
+    Boolean(recordedDisplay) &&
+    Boolean(pending.sourceId?.startsWith("screen:")) &&
+    (lastState.phase === "recording" || lastState.phase === "paused")
+  );
+}
+
+async function countWindows() {
+  const library = isRecordingScreen() ? await loadWindowLibrary() : null;
+  let next = false;
+  if (library && recordedDisplay) {
+    try {
+      const own = ownProcesses();
+      const open = await library.openWindows(WINDOW_OPTIONS);
+      const shown = open.filter(
+        (candidate) =>
+          !own.has(candidate.owner?.processId) &&
+          onDisplay(windowRect(candidate.bounds), recordedDisplay),
+      );
+      next = shown.length > 1;
+    } catch {
+      next = false;
+    }
+  }
+  if (next !== canFocus) {
+    canFocus = next;
+    sendEdge();
+  }
+}
+
+function watchWindows() {
+  if (windowWatch || controlStyle !== "edge") return;
+  void countWindows();
+  windowWatch = setInterval(() => void countWindows(), 1500);
+}
+
+function stopWatchingWindows() {
+  clearInterval(windowWatch);
+  windowWatch = null;
+  canFocus = false;
+}
+
+let focusWatch = null;
+let lastHole = null;
+
+async function startFocus() {
+  const display = recordedDisplay;
+  if (!display || (windows.focus && !windows.focus.isDestroyed())) return;
+  const library = await loadWindowLibrary();
+  if (!library) return;
+
+  // A small picture of the screen as it is now, blurred later. Blimp's own windows aren't in it.
+  const width = 480;
+  const height = Math.round((width * display.size.height) / display.size.width);
+  const sources = await desktopCapturer.getSources({
+    types: ["screen"],
+    thumbnailSize: { width, height },
+  });
+  const source =
+    sources.find((candidate) => candidate.display_id === String(display.id)) ?? sources[0];
+  if (!source || source.thumbnail.isEmpty()) return;
+  const backdrop = `data:image/jpeg;base64,${source.thumbnail.toJPEG(70).toString("base64")}`;
+
+  const win = overlayWindow({ ...display.bounds, focusable: false });
+  // Unlike the rest of Blimp, Focus belongs in the video.
+  win.setContentProtection(false);
+  win.setIgnoreMouseEvents(true);
+  windows.focus = win;
+  lastHole = null;
+  win.on("closed", () => {
+    if (windows.focus === win) windows.focus = null;
+  });
+  win.webContents.once("did-finish-load", async () => {
+    win.webContents.send("desktop:focus-frame", { backdrop, hole: await frontHole(library) });
+    win.showInactive();
+    // The controls and the camera stay above it.
+    windows.controls?.moveTop();
+    windows.camera?.moveTop();
+    sendEdge();
+  });
+  void win.loadURL(page("/desktop/focus"));
+
+  const every = process.platform === "darwin" ? 250 : 120;
+  focusWatch = setInterval(async () => {
+    if (win.isDestroyed()) return;
+    const hole = await frontHole(library);
+    if (hole === undefined || JSON.stringify(hole) === JSON.stringify(lastHole)) return;
+    lastHole = hole;
+    win.webContents.send("desktop:focus-frame", { hole });
+  }, every);
+}
+
+/**
+ * The window in front, on the recorded display. Undefined when it's one of Blimp's own, so the
+ * hole stays where it was while the controls are used.
+ */
+async function frontHole(library) {
+  try {
+    const front = await library.activeWindow(WINDOW_OPTIONS);
+    if (!front) return null;
+    if (ownProcesses().has(front.owner?.processId)) return undefined;
+    return recordedDisplay ? onDisplay(windowRect(front.bounds), recordedDisplay) : null;
+  } catch {
+    return undefined;
+  }
+}
+
+function stopFocus() {
+  clearInterval(focusWatch);
+  focusWatch = null;
+  const win = windows.focus;
+  windows.focus = null;
+  if (win && !win.isDestroyed()) win.destroy();
+  sendEdge();
 }
 
 // ─── The camera bubble: floats above everything, and is added to the video later ─────────────
@@ -436,7 +682,7 @@ handle("desktop:prepare", (_event, choice) => {
     sourceId: typeof choice?.sourceId === "string" ? choice.sourceId : null,
     systemAudio: Boolean(choice?.systemAudio),
   };
-  controlStyle = choice?.controlStyle === "notch" ? "notch" : "bar";
+  controlStyle = CONTROL_STYLES.includes(choice?.controlStyle) ? choice.controlStyle : "bar";
 });
 
 handle("desktop:pick-area", () => pickArea());
@@ -491,6 +737,7 @@ on("desktop:state", (_event, state) => {
     }
     showControls();
   }
+  if (state.phase !== "recording" && state.phase !== "paused") stopFocus();
   windows.controls?.webContents.send("desktop:state", state);
   tray?.setToolTip(state.phase === "recording" ? "Blimp: recording" : "Blimp");
 });
@@ -505,6 +752,17 @@ on("desktop:command", (_event, command) => {
   windows.launcher?.webContents.send("desktop:command", command);
 });
 
+on("desktop:move-controls", (_event, point) => {
+  if (point && Number.isFinite(point.x) && Number.isFinite(point.y)) {
+    moveEdge({ x: Math.round(point.x), y: Math.round(point.y) });
+  }
+});
+
+on("desktop:focus", (_event, isOn) => {
+  if (!isOn) return stopFocus();
+  if (canFocus && isRecordingScreen()) void startFocus();
+});
+
 on("desktop:interactive", (event, interactive) => {
   BrowserWindow.fromWebContents(event.sender)?.setIgnoreMouseEvents(!interactive, {
     forward: true,
@@ -515,6 +773,9 @@ on("desktop:interactive", (event, interactive) => {
 on("desktop:browser", (_event, url) => {
   if (typeof url === "string" && isOurs(url)) void shell.openExternal(url);
 });
+
+// "Record a video" in the app's menu opens the recorder, as the tray does.
+on("desktop:record", () => showLauncher());
 
 on("desktop:open", (_event, pathname) => {
   if (typeof pathname === "string" && pathname.startsWith("/") && !pathname.startsWith("//")) {
@@ -604,6 +865,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     app.setAppUserModelId("app.dailies.desktop");
     allowMediaFromOurPages(session.fromPartition(PARTITION));
+    loadEdgePlace();
     makeTray();
     showLauncher();
   });

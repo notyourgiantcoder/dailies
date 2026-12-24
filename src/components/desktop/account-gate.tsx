@@ -1,7 +1,7 @@
 "use client";
 
 import { useClerk, useSignIn } from "@clerk/nextjs";
-import { Cloud, ExternalLink, HardDrive, Loader2, LogOut, X } from "lucide-react";
+import { ExternalLink, Loader2, LogOut, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Mark } from "@/components/ui/mark";
 import type { DesktopBridge } from "@/lib/desktop";
@@ -46,8 +46,8 @@ const randomCode = () =>
     .replace(/=+$/, "");
 
 /**
- * Recording waits for two things: being signed in, and somewhere to keep the videos. Until
- * then the launcher shows what's missing, and moves on by itself once it's done.
+ * Recording waits only for signing in. Storage can come later: until it's connected, videos are
+ * free ones in Blimp's own space, and Studio asks for storage before they're edited.
  */
 export function AccountGate({
   desktop,
@@ -57,7 +57,7 @@ export function AccountGate({
   children: (account: AccountState & { refresh: () => Promise<void> }) => ReactNode;
 }) {
   const { account, failed, refresh } = useAccountState();
-  const isReady = Boolean(account?.signedIn && account.storage);
+  const isReady = Boolean(account?.signedIn);
 
   // The camera bubble belongs to the launcher; it hides until recording is possible.
   useEffect(() => {
@@ -75,10 +75,8 @@ export function AccountGate({
         ) : (
           <Loader2 className="m-auto size-6 animate-spin text-soft" />
         )
-      ) : !account.signedIn ? (
-        <SignInStep desktop={desktop} onSignedIn={refresh} />
       ) : (
-        <StorageStep desktop={desktop} account={account} onCheck={refresh} />
+        <SignInStep desktop={desktop} onSignedIn={refresh} />
       )}
     </Shell>
   );
@@ -213,58 +211,6 @@ function SignInStep({
         </div>
       )}
     </>
-  );
-}
-
-/** Signed in, but nowhere to keep videos yet. Settings open in a window of their own. */
-function StorageStep({
-  desktop,
-  account,
-  onCheck,
-}: {
-  desktop: DesktopBridge;
-  account: AccountState;
-  onCheck: () => Promise<void>;
-}) {
-  // While the settings window is open, keep checking, so this moves on by itself.
-  useEffect(() => {
-    const timer = setInterval(onCheck, 3000);
-    return () => clearInterval(timer);
-  }, [onCheck]);
-  return (
-    <>
-      <div className="mt-4 px-2 text-center">
-        <h1 className="display text-2xl">Where should videos go?</h1>
-        <p className="mt-2 text-sm text-soft">
-          Blimp saves to storage you own. Connect one and recording unlocks.
-        </p>
-      </div>
-      <div className="card grid">
-        <Choice icon={<Cloud />} title="Google Drive" detail="Sign in with Google. Two clicks." />
-        <Choice
-          icon={<HardDrive />}
-          title="Your own bucket"
-          detail="S3, R2, B2, Wasabi or MinIO."
-        />
-      </div>
-      <span className="flex-1" />
-      <button type="button" onClick={() => desktop.open("/settings")} className="start-button">
-        Choose storage
-      </button>
-      <AccountLine email={account.user?.email ?? ""} />
-    </>
-  );
-}
-
-function Choice({ icon, title, detail }: { icon: ReactNode; title: string; detail: string }) {
-  return (
-    <div className="flex items-center gap-3 p-2.5">
-      <span className="row-icon">{icon}</span>
-      <span>
-        <span className="block text-sm font-semibold">{title}</span>
-        <span className="block text-xs text-soft">{detail}</span>
-      </span>
-    </div>
   );
 }
 

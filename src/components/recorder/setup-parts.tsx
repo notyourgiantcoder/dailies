@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef } from "react";
+import { Select } from "@/components/ui/select";
 
 // Parts shared by the desktop launcher and the web recorder's setup panel. Both wrap them in
 // `.kit`, which styles them for a dark or a light background.
@@ -80,24 +81,26 @@ export function DeviceRow({
   onDevice?: (id: string) => void;
   children?: ReactNode;
 }) {
+  const named = devices.filter((device) => device.deviceId);
   return (
     <div className={disabled ? "opacity-40" : ""}>
       <div className="flex h-12 items-center gap-2.5 pr-2 pl-1.5">
         <span className={`row-icon ${isOn ? "" : "text-soft"}`}>{icon}</span>
-        {devices.length > 0 && onDevice && isOn ? (
-          <select
-            aria-label={`Which ${label.toLowerCase()}`}
-            value={deviceId ?? devices[0].deviceId}
-            onChange={(event) => onDevice(event.target.value)}
+        {/* Before permission is given, devices have no ids yet, so there's nothing to pick. */}
+        {named.length > 0 && onDevice && isOn ? (
+          <Select
+            label={`Which ${label.toLowerCase()}`}
+            value={
+              named.some((device) => device.deviceId === deviceId) ? deviceId! : named[0].deviceId
+            }
+            onChange={onDevice}
             disabled={disabled}
-            className="device-select"
-          >
-            {devices.map((device) => (
-              <option key={device.deviceId} value={device.deviceId}>
-                {device.label || label}
-              </option>
-            ))}
-          </select>
+            choices={named.map((device) => ({
+              value: device.deviceId,
+              label: device.label || label,
+            }))}
+            className="device-select !h-8 !border-0"
+          />
         ) : (
           <span className={`flex-1 truncate text-sm font-medium ${isOn ? "" : "text-soft"}`}>
             {isOn ? label : `No ${label.toLowerCase()}`}

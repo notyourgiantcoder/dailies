@@ -1,17 +1,21 @@
 import type { BackdropId } from "./backdrops";
 import type { Edit } from "./edit";
+import type { Playlist } from "./playlists";
 import type {
   AiNotes,
+  Chapter,
   Comment,
   CursorTrack,
   ImageKind,
+  ViewerSettings,
   MediaKind,
   Recording,
   TrackKind,
   UploadedParts,
   UploadTarget,
 } from "./recording";
-import type { LiveState, TeamSummary, TeamView } from "./team";
+import type { Reaction } from "./reactions";
+import type { LiveState, TeamSummary, TeamView, VideoAccess } from "./team";
 
 /** Typed calls from the browser to our own API. */
 
@@ -63,10 +67,43 @@ export const api = {
   /** Comes back with the edit's version, which teammates' editors use to spot changes. */
   updateRecording: async (
     id: string,
-    changes: { title?: string; edit?: Edit; cursor?: CursorTrack },
+    changes: {
+      title?: string;
+      description?: string;
+      chapters?: Chapter[];
+      tags?: string[];
+      viewer?: Partial<ViewerSettings>;
+      edit?: Edit;
+      cursor?: CursorTrack;
+    },
   ): Promise<{ editVersion: number }> => (await send("PATCH", `/recordings/${id}`, changes)).json(),
 
   deleteRecording: (id: string) => send("DELETE", `/recordings/${id}`),
+
+  duplicateRecording: async (id: string): Promise<Recording> =>
+    (await send("POST", `/recordings/${id}/duplicate`)).json(),
+
+  /* Playlists and tags */
+
+  listPlaylists: async (): Promise<Playlist[]> => (await send("GET", "/playlists")).json(),
+
+  createPlaylist: async (name: string, recordingId?: string): Promise<Playlist[]> =>
+    (await send("POST", "/playlists", { name, recordingId })).json(),
+
+  putInPlaylist: async (
+    playlistId: string,
+    recordingId: string,
+    isIn: boolean,
+  ): Promise<Playlist[]> =>
+    (await send("PATCH", `/playlists/${playlistId}`, { recordingId, isIn })).json(),
+
+  renamePlaylist: async (playlistId: string, name: string): Promise<Playlist[]> =>
+    (await send("PATCH", `/playlists/${playlistId}`, { name })).json(),
+
+  deletePlaylist: async (playlistId: string): Promise<Playlist[]> =>
+    (await send("DELETE", `/playlists/${playlistId}`)).json(),
+
+  listTags: async (): Promise<string[]> => (await send("GET", "/tags")).json(),
 
   addComment: async (
     id: string,
@@ -80,7 +117,18 @@ export const api = {
   saveImage: async (id: string, kind: ImageKind, image: Blob): Promise<{ version: string }> =>
     (await send("PUT", `/recordings/${id}/images/${kind}`, image)).json(),
 
+  react: (id: string, reaction: Reaction) => send("POST", `/recordings/${id}/reactions`, reaction),
+
   /* Teams */
+
+  getAccess: async (id: string): Promise<VideoAccess> =>
+    (await send("GET", `/recordings/${id}/access`)).json(),
+
+  inviteToVideo: async (id: string, email: string): Promise<VideoAccess> =>
+    (await send("POST", `/recordings/${id}/access`, { email })).json(),
+
+  cancelVideoInvite: async (id: string, email: string): Promise<VideoAccess> =>
+    (await send("DELETE", `/recordings/${id}/access`, { email })).json(),
 
   checkIn: async (id: string, since: number): Promise<LiveState> =>
     (await send("POST", `/recordings/${id}/live`, { since })).json(),

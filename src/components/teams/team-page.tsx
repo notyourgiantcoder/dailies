@@ -6,9 +6,11 @@ import { type FormEvent, useState } from "react";
 import { LibraryItem } from "@/components/library/library-list";
 import { Avatar } from "@/components/ui/avatars";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { Room } from "@/components/ui/room";
 import { api, joinPath } from "@/lib/api";
 import type { TeamView } from "@/lib/team";
+import { copyText } from "@/lib/copy";
 
 /** One team: its shared videos, its people, and ways to bring more in. */
 export function TeamPage({
@@ -55,20 +57,14 @@ export function TeamPage({
   };
 
   const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(joinUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    } catch {
-      window.prompt("Copy this link", joinUrl);
-    }
+    if (!(await copyText(joinUrl))) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
   };
 
+  const [isLeaving, setIsLeaving] = useState(false);
   const leaveOrDelete = async () => {
-    const question = isOwner
-      ? `Delete ${team.name}? Its videos stay with their owners, but nobody else can edit them.`
-      : `Leave ${team.name}? Your videos leave the team with you.`;
-    if (!window.confirm(question)) return;
+    setIsLeaving(false);
     setError(null);
     try {
       if (isOwner) await api.deleteTeam(team.id);
@@ -231,12 +227,34 @@ export function TeamPage({
 
           <button
             type="button"
-            onClick={() => void leaveOrDelete()}
+            onClick={() => setIsLeaving(true)}
             className="inline-flex items-center gap-2 justify-self-start rounded-xl px-3 py-2 text-sm font-medium text-soft hover:bg-hover hover:text-[#c4283a]"
           >
             {isOwner ? <Trash2 className="size-4" /> : <LogOut className="size-4" />}
             {isOwner ? "Delete team" : "Leave team"}
           </button>
+          <Modal
+            open={isLeaving}
+            onOpenChange={setIsLeaving}
+            title={isOwner ? `Delete ${team.name}?` : `Leave ${team.name}?`}
+            footer={
+              <>
+                <Button onClick={() => setIsLeaving(false)}>Stay</Button>
+                <Button
+                  onClick={() => void leaveOrDelete()}
+                  className="bg-[#d92d43] text-white hover:bg-[#c4283a]"
+                >
+                  {isOwner ? "Delete team" : "Leave team"}
+                </Button>
+              </>
+            }
+          >
+            <p className="text-soft">
+              {isOwner
+                ? "Its videos stay with their owners, but nobody else can edit them."
+                : "Your videos leave the team with you."}
+            </p>
+          </Modal>
         </aside>
       </main>
     </Room>
