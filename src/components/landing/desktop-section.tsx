@@ -1,9 +1,12 @@
 "use client";
 
-import { Apple, Bot, Check, Copy, Download, Monitor, Terminal } from "lucide-react";
-import { useEffect, useState } from "react";
-import { AGENT_PROMPT, DOWNLOADS, REPO_URL } from "@/lib/project";
+import { ArrowDownToLine, Check, ChevronDown, Copy } from "lucide-react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { copyText } from "@/lib/copy";
+import { AGENT_PROMPT, DOWNLOADS, REPO_URL } from "@/lib/project";
+import { Heading } from "./features/heading";
+import { AGENT_LOGOS, APPLE_PATH, LINUX_PATH } from "./logos";
+import { type Platform, usePlatform, WindowsLogo } from "./platforms";
 
 /** GitHub's mark, for the link to the code. */
 export function GitHubMark({ className }: { className?: string }) {
@@ -14,89 +17,143 @@ export function GitHubMark({ className }: { className?: string }) {
   );
 }
 
-const DOWNLOAD_LINKS = [
-  { href: DOWNLOADS.windows, label: "Windows", icon: <Monitor /> },
-  { href: DOWNLOADS.macArm, label: "Mac (Apple silicon)", icon: <Apple /> },
-  { href: DOWNLOADS.macIntel, label: "Mac (Intel)", icon: <Apple /> },
-  { href: DOWNLOADS.linux, label: "Linux", icon: <Terminal /> },
-];
+const Logo = ({ path }: { path: string }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d={path} />
+  </svg>
+);
 
-function CopyPromptButton() {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2500);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  return (
-    <button
-      type="button"
-      aria-live="polite"
-      onClick={() => void copyText(AGENT_PROMPT).then((isCopied) => setCopied(isCopied))}
-      className="glossy inline-flex h-11 items-center gap-2 rounded-xl px-5 font-semibold transition-[filter,scale] active:scale-[0.97] [&_svg]:size-[1.125rem]"
-    >
-      {copied ? <Check /> : <Copy />}
-      {copied ? "Copied. Paste it into your agent" : "Copy prompt for your agent"}
-    </button>
-  );
-}
+/** `isFor` marks the one to offer on that system. Nearly every Mac sold since 2020 is Apple silicon. */
+const SYSTEMS: {
+  name: string;
+  detail: string;
+  href: string;
+  logo: React.ReactNode;
+  isFor?: Platform;
+}[] = [
+  {
+    name: "Windows",
+    detail: "10 and 11",
+    href: DOWNLOADS.windows,
+    logo: <WindowsLogo />,
+    isFor: "windows",
+  },
+  {
+    name: "Mac",
+    detail: "Apple silicon",
+    href: DOWNLOADS.macArm,
+    logo: <Logo path={APPLE_PATH} />,
+    isFor: "mac",
+  },
+  { name: "Mac", detail: "Intel", href: DOWNLOADS.macIntel, logo: <Logo path={APPLE_PATH} /> },
+  {
+    name: "Linux",
+    detail: "AppImage",
+    href: DOWNLOADS.linux,
+    logo: <Logo path={LINUX_PATH} />,
+    isFor: "linux",
+  },
+];
 
 /** The desktop app: download it, or hand a prompt to a coding agent and let it do the rest. */
 export function DesktopSection() {
+  const platform = usePlatform();
   return (
-    <section className="pt-28 sm:pt-40">
-      <h2 id="desktop" className="display scroll-mt-24 text-[clamp(2.1rem,5vw,4rem)]">
-        Blimp on your desktop
-      </h2>
-      <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-soft">
-        Record any app, not just a browser tab. The notch or the bar floats above everything and
-        stays out of the video, and links work for anyone, just like here.
-      </p>
-      <div className="mt-8 grid gap-4 sm:mt-12 lg:grid-cols-[2fr_3fr]">
-        <div className="mat flex flex-col gap-3 p-6">
-          <h3 className="flex items-center gap-2 text-lg font-semibold [&_svg]:size-5 [&_svg]:text-accent">
-            <Download /> Download
-          </h3>
-          <p className="text-soft">Free. Open it and press record.</p>
-          <div className="mt-1 grid gap-2">
-            {DOWNLOAD_LINKS.map(({ href, label, icon }) => (
-              <a
-                key={href}
-                href={href}
-                className="frosted flex h-11 items-center gap-2.5 rounded-xl px-4 font-medium transition-colors [&_svg]:size-[1.125rem] [&_svg]:text-accent"
-              >
-                {icon}
-                {label}
-              </a>
-            ))}
-          </div>
-          <p className="mt-auto pt-2 text-sm text-soft">
-            The app isn&apos;t signed yet, so Windows and macOS ask you to confirm the first time.
+    <section className="fx-section">
+      <Heading
+        id="desktop"
+        eyebrow="Desktop app"
+        title="Blimp on your desktop."
+        quiet="Any app, not just a tab."
+      >
+        The controls float above everything and stay out of the video. Free for Windows, Mac and
+        Linux.
+      </Heading>
+
+      <div className="get">
+        <div className="get-card">
+          <h3>Download it</h3>
+          <p>Open it, sign in and press record.</p>
+          <ul className="get-systems">
+            {SYSTEMS.map(({ name, detail, href, logo, isFor }) => {
+              const isYours = platform !== null && isFor === platform;
+              return (
+                <li key={href}>
+                  <a href={href} data-yours={isYours || undefined}>
+                    {logo}
+                    <span>
+                      <b>{name}</b>
+                      <small>{detail}</small>
+                    </span>
+                    <ArrowDownToLine className="get-arrow" />
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="get-note">
+            It isn&apos;t signed yet, so Windows and macOS ask you to confirm the first time.
           </p>
         </div>
 
-        <div className="mat flex min-w-0 flex-col gap-3 p-6">
-          <h3 className="flex items-center gap-2 text-lg font-semibold [&_svg]:size-5 [&_svg]:text-accent">
-            <Bot /> Or let your coding agent set it up
-          </h3>
-          <p className="text-soft">
-            Paste this into Claude Code, Cursor, Codex or any agent that can run commands. It
-            downloads the right version, installs it and opens it. Nothing to set up.
-          </p>
-          <pre className="hardware ink-well scroll-slim max-h-56 overflow-auto rounded-xl p-4 text-[0.8125rem] leading-relaxed whitespace-pre-wrap">
-            {AGENT_PROMPT}
-          </pre>
-          <div className="flex flex-wrap items-center gap-3">
-            <CopyPromptButton />
-            <a
-              href={REPO_URL}
-              className="frosted inline-flex h-11 items-center gap-2 rounded-xl px-4 font-medium transition-colors"
-            >
-              <GitHubMark className="size-[1.125rem]" /> View on GitHub
-            </a>
-          </div>
-        </div>
+        <AgentCard />
       </div>
     </section>
+  );
+}
+
+function AgentCard() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
+  useEffect(() => {
+    if (!isCopied) return;
+    const timer = setTimeout(() => setIsCopied(false), 2500);
+    return () => clearTimeout(timer);
+  }, [isCopied]);
+
+  return (
+    <div className="get-card">
+      <h3>
+        Or ask your agent
+        <span aria-hidden="true" className="get-agents">
+          {AGENT_LOGOS.slice(0, 4).map(({ name, color, path }, index) => (
+            <i key={name} style={{ color, "--i": index } as CSSProperties}>
+              <Logo path={path} />
+            </i>
+          ))}
+        </span>
+      </h3>
+      <p>Paste this into Claude Code, Cursor or any coding agent.</p>
+      <div className="get-prompt" data-open={isOpen || undefined}>
+        <div id="agent-prompt" className="scroll-slim" tabIndex={isOpen ? 0 : undefined}>
+          {AGENT_PROMPT}
+        </div>
+        <footer>
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            aria-controls="agent-prompt"
+            onClick={() => setIsOpen(!isOpen)}
+            className="get-more"
+          >
+            {isOpen ? "Show less" : "Read it all"} <ChevronDown />
+          </button>
+          <button
+            type="button"
+            aria-live="polite"
+            onClick={() => void copyText(AGENT_PROMPT).then(setIsCopied)}
+            className="glossy get-copy"
+          >
+            {isCopied ? <Check /> : <Copy />} {isCopied ? "Copied" : "Copy prompt"}
+          </button>
+        </footer>
+      </div>
+      <p className="get-note">
+        It finds the right version, installs it and opens it.{" "}
+        <a href={REPO_URL}>
+          <GitHubMark /> See the code
+        </a>
+      </p>
+    </div>
   );
 }

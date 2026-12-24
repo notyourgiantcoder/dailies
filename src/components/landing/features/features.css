@@ -57,6 +57,7 @@
 }
 .fx-heading h2 > span {
   display: block;
+  text-wrap: balance;
 }
 .fx-heading h2 > span:first-child {
   font-family: var(--font-display);

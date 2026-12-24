@@ -52,6 +52,7 @@ import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { Airship } from "@/components/ui/mark";
 import { BLIMP } from "@/lib/blimp";
 import { BACKDROPS, type BackdropId, backdropStyle } from "@/lib/backdrops";
+import { Heading } from "./heading";
 import {
   type HeroProps,
   ISLAND,
@@ -108,31 +109,6 @@ export function FeatureSections() {
       <Looks />
       <YourStorage />
     </div>
-  );
-}
-
-function Heading({
-  eyebrow,
-  title,
-  quiet,
-  children,
-  id,
-}: {
-  eyebrow: string;
-  title: ReactNode;
-  quiet: ReactNode;
-  children?: ReactNode;
-  id?: string;
-}) {
-  return (
-    <header className="fx-heading">
-      <p className="fx-eyebrow">{eyebrow}</p>
-      <h2 id={id} className="scroll-mt-28">
-        <span>{title}</span>
-        <span className="fx-quiet">{quiet}</span>
-      </h2>
-      {children && <p className="fx-lede">{children}</p>}
-    </header>
   );
 }
 

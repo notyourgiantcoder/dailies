@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import { DOWNLOADS } from "@/lib/project";
 
 /** Windows' four panes. */
-function WindowsLogo({ className }: { className?: string }) {
+export function WindowsLogo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" className={className} fill="currentColor" aria-hidden="true">
       <path d="M0 2.3 6.5 1.4v6.1H0zM7.3 1.3 16 0v7.5H7.3zM0 8.3h6.5v6.3L0 13.7zM7.3 8.3H16V16l-8.7-1.2z" />
