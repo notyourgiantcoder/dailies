@@ -5,9 +5,8 @@ import { ChevronDown, Download, LogIn } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
 import { backdropStyle } from "@/lib/backdrops";
-import { FeatureReel } from "./feature-reel";
-import { Kit } from "./kit";
 import { DesktopSection } from "./desktop-section";
+import { FeatureSections } from "./features";
 import { delay } from "./focus-text";
 import { Hero } from "./hero";
 import { SiteFooter } from "./site-footer";
@@ -83,18 +82,9 @@ export function LandingPage() {
             </div>
           </section>
 
-          <div id="features" className="mt-28 sm:mt-40">
-            <FeatureReel />
-          </div>
+          <FeatureSections />
 
           <div className="mx-auto w-full max-w-6xl px-4 sm:px-7">
-            <section className="pt-28 sm:pt-40">
-              <h2 className="display text-3xl sm:text-4xl">The rest of the kit</h2>
-              <div className="mt-8 sm:mt-12">
-                <Kit />
-              </div>
-            </section>
-
             <DesktopSection />
 
             <section className="mx-auto max-w-3xl pt-28 sm:pt-40">

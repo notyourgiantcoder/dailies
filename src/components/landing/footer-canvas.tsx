@@ -146,6 +146,8 @@ export function DotWordmark({ text }: { text: string }) {
     (context, width) => {
       const gap = Math.max(5, Math.min(9, width / 180));
       const columns = Math.floor(width / gap);
+      // While the page is being laid out the canvas can briefly have no width.
+      if (columns < 1) return;
       // Spell it small, one pixel per dot, then read which pixels are ink.
       const sample = document.createElement("canvas");
       const ink = sample.getContext("2d", { willReadFrequently: true })!;
