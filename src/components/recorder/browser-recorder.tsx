@@ -65,10 +65,13 @@ const useCanShareScreen = () => useSyncExternalStore(neverChanges, canShareScree
  */
 export function BrowserRecorder({
   storageLabel,
+  canRecordFree,
   hasAi,
 }: {
   /** Where recordings will be saved, or null when no storage is connected yet. */
   storageLabel: string | null;
+  /** False while free videos are paused, so storage comes first. */
+  canRecordFree: boolean;
   hasAi: boolean;
 }) {
   const router = useRouter();
@@ -101,7 +104,8 @@ export function BrowserRecorder({
   const isIdle = state.phase === "idle";
   const preview = useCameraPreview(camera && isIdle, cameraId);
   const { cameras, microphones } = useDevices(preview);
-  const canStart = (recordsScreen || camera) && isIdle;
+  const needsStorage = !storageLabel && !canRecordFree;
+  const canStart = (recordsScreen || camera) && isIdle && !needsStorage;
   const isFree = !storageLabel;
 
   const start = () =>
@@ -301,7 +305,7 @@ export function BrowserRecorder({
               {state.error}
             </p>
           )}
-          {isFree && <FreeNote />}
+          {needsStorage ? <StorageNote /> : isFree && <FreeNote />}
           <button
             type="button"
             disabled={!canStart}
@@ -331,6 +335,25 @@ const formatLeft = (ms: number) => {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
+
+/** While free videos are paused: where to connect storage, so recording can start. */
+function StorageNote() {
+  return (
+    <div className="rounded-2xl border border-accent/15 bg-accent/[0.07] px-4 py-3 text-left text-[13px] leading-relaxed text-ink/85">
+      <p className="font-semibold text-ink">Connect storage to record</p>
+      <p className="mt-1">
+        Blimp saves videos to storage you own. Free recordings without it are paused for now.{" "}
+        <Link
+          href="/settings/storage"
+          className="font-semibold text-accent-strong underline underline-offset-2"
+        >
+          Connect Google Drive or a storage bucket
+        </Link>
+        , then come back here.
+      </p>
+    </div>
+  );
+}
 
 /** Says kindly what a free recording is, and how to keep it. */
 function FreeNote() {

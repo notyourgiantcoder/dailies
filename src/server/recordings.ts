@@ -20,7 +20,7 @@ import {
 } from "@/lib/recording";
 import { TRIAL, trialExpiry } from "@/lib/trial";
 import { activeStorage, storageFor, storageForNew } from "./accounts";
-import { canSaveRecordings } from "./config";
+import { canSaveRecordings, freeVideosOn } from "./config";
 import { HttpError } from "./http";
 import { claimLegacyRecordings, getOwnerId, requireOwnerId, siteOrigin } from "./owner";
 import { canEdit, checkIn, checkOut, ownerOf, saveEdit, teamNameOf } from "./teams";
@@ -115,6 +115,9 @@ export function hasDefaultTitle(title: string) {
 export async function createRecording(input: z.infer<typeof createRecordingSchema>) {
   const ownerId = await requireOwnerId();
   const own = await activeStorage(ownerId, await siteOrigin());
+  if (!own && !freeVideosOn) {
+    throw new HttpError(409, "Connect Google Drive or a storage bucket to record.");
+  }
   if (!own) await checkTrialRoom(ownerId);
   const { storageId, storage } = own ?? { storageId: undefined, storage: blimpStorage };
   const id = nanoid(12);

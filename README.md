@@ -39,7 +39,7 @@ Install and open Blimp, a free screen recorder, on this computer. Don't clone th
    - macOS: mount the .dmg with hdiutil, copy Blimp.app to /Applications (or ~/Applications if that fails), then detach it. The app isn't signed by Apple, so run xattr -cr on the copied app, then codesign --force --deep --sign - on it, then open it with open -a.
    - Linux: move the AppImage to ~/Applications, make it executable, and start it in the background.
 4. Check it started: a Blimp process is running, and its small launcher window is in the corner of my screen (it also lives in the tray or menu bar).
-5. Tell me in a few lines how to use it: pick Display, Window, Area or Camera; pick Instant (stop and the link is copied), Studio (an editor opens to polish it) or Screenshot (snap a still and mark it up); pick Notch or Bar for the floating controls; press Start recording. On macOS, say I'll be asked to allow Screen Recording, Camera and Microphone in System Settings, and may need to restart Blimp after allowing Screen Recording.
+5. Tell me in a few lines how to use it: pick Display, Window, Area or Camera; pick Instant (stop and the link is copied), Studio (an editor opens to polish it) or Screenshot (snap a still and mark it up); press Start recording, and the controls sit in a small tab on the edge of the screen (hover it to open it, drag it to move it; Settings can switch it to a top notch or a bottom bar). On macOS, say I'll be asked to allow Screen Recording, Camera and Microphone in System Settings, and may need to restart Blimp after allowing Screen Recording.
 
 If a download fails because no release exists yet, stop and tell me, rather than building from source.
 ```
@@ -141,15 +141,20 @@ camera ─ MediaRecorder ─┬─ 5 MB parts ─ signed URL ─ storage ─┘
 ## Deploy
 
 1. Import the repo into Vercel.
-2. Under **Storage**, create a **private** Blob store and connect it to the project.
-3. Redeploy.
+2. Under **Storage**, add **Upstash for Redis** (the free plan is plenty) and connect it to the
+   project. It keeps Blimp's records: videos, owners, comments, accounts and teams.
+3. Add these environment variables:
+   - Clerk's keys (`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`), for signing in.
+   - `BLIMP_SECRET_KEY`, any long random string. It seals people's storage keys and Drive tokens.
+   - Optional: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, so people can pick Google Drive.
+   - Optional: `AI_GATEWAY_API_KEY`, for titles, chapters and scripts.
+4. Redeploy.
 
-Blob holds the videos and a small JSON file for each recording, so there is nothing else to set up.
-Uploads go straight from the browser to Blob, and videos play through signed links that expire.
-
-Recordings stop at 10 minutes, and new ones are refused at 650 MB, or once a visitor keeps 50. That keeps the project inside
-Vercel's free 1 GB, which locks for 30 days if it's passed. Change `MAX_DURATION_MS` and
-`FULL_AT_BYTES` on a paid plan.
+The videos themselves go to each person's own Google Drive or bucket, straight from their
+computer. Optionally, also connect a **private** Blob store: it holds free videos, recorded before
+someone connects storage, for 7 days. Without Blob, or with `BLIMP_FREE_VIDEOS=off`, recording asks
+for storage first. Blob's free plan allows 10,000 operations a month and pauses the store for 30
+days once they run out, which is why the records live in Redis.
 
 ## Release the desktop app
 

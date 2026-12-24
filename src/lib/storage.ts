@@ -22,4 +22,6 @@ export type AccountState = {
   user: { name: string; email: string; imageUrl: string } | null;
   storage: { id: string; kind: StorageKind; label: string } | null;
   canUseDrive: boolean;
+  /** Whether videos can be recorded before storage is connected. Missing means yes. */
+  canRecordFree?: boolean;
 };
