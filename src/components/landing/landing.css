@@ -1,29 +1,8 @@
-/* The current step of the walkthrough fills up, then hands over to the next. */
-.story-fill {
-  position: absolute;
-  inset: 0;
-  transform-origin: left;
-  background: color-mix(in oklab, var(--accent) 18%, transparent);
-  animation: story-fill 6500ms linear forwards;
-}
-@keyframes story-fill {
-  from {
-    transform: scaleX(0);
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
   }
 }
-/* Without this it would flick through every step in an instant. */
-@media (prefers-reduced-motion: reduce) {
-  .story-fill {
-    animation: none !important;
-  }
-}
-
 /* ---- The home page: one rounded card on white, with the sky at its top. ---- */
 
 .landing-page {
@@ -283,5 +262,566 @@
   .dusk-ship-light,
   .hill {
     animation: none;
+  }
+}
+
+/* ---- "Say it once": a sentence with live icons in it. ---- */
+
+.say {
+  /* Above the end of the sky, which reaches down past the video. */
+  position: relative;
+  z-index: 1;
+  overflow-x: clip;
+  padding: clamp(5.5rem, 12vw, 9.5rem) 0 clamp(1rem, 4vw, 3rem);
+  text-align: center;
+}
+.say-lines {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 100;
+  font-weight: 700;
+  font-size: clamp(1.45rem, 5.4vw, 4.75rem);
+  letter-spacing: -0.035em;
+  line-height: 1.32;
+}
+.say-lines p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.say-lede {
+  max-width: 46ch;
+  margin: clamp(1.5rem, 3vw, 2.25rem) auto 0;
+  padding-inline: 1.25rem;
+  color: var(--soft);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+.say-stack {
+  --tile: 1.06em;
+  --peek: 0.27em;
+  /* From one card to the next when they're fanned out. */
+  --step: calc(var(--tile) * 1.08);
+  position: relative;
+  flex: none;
+  width: calc(var(--tile) + var(--peek) * 3);
+  height: var(--tile);
+  margin-inline: 0.26em;
+  cursor: default;
+  transition: width 620ms var(--settle);
+}
+/* A little more to hover than the cards themselves, so they don't slip from under the pointer. */
+.say-stack::before {
+  content: "";
+  position: absolute;
+  inset: -0.12em -0.1em;
+}
+.say-stack[data-open] {
+  width: calc((var(--count) - 1) * var(--step) + var(--tile));
+}
+.say-tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: var(--tile);
+  height: var(--tile);
+  border-radius: 0.27em;
+  background: linear-gradient(180deg, #fff, #f3f4f0);
+  box-shadow:
+    0 0 0 1px rgb(20 22 28 / 0.06),
+    0 0.02em 0.04em rgb(20 22 28 / 0.08),
+    0 0.12em 0.26em -0.08em rgb(20 22 28 / 0.28);
+  transform: translateX(calc(var(--place) * var(--peek))) rotate(calc(var(--place) * 2.5deg))
+    scale(calc(1 - var(--place) * 0.07));
+  transition:
+    transform 620ms var(--settle),
+    opacity 320ms ease;
+}
+.say-tile svg {
+  width: 56%;
+  height: 56%;
+}
+.say-tile[data-place="hidden"] {
+  opacity: 0;
+}
+/* The card just dealt lifts off the front before it goes round to the back. */
+.say-tile[data-place="leaving"] {
+  z-index: 20 !important;
+  opacity: 0;
+  transform: translate(-0.5em, -0.1em) rotate(-16deg) scale(0.82);
+}
+.say-stack[data-open] .say-tile {
+  opacity: 1;
+  transform: translateX(calc(var(--i) * var(--step)));
+  transition-delay: calc(var(--i) * 24ms);
+}
+.say-tile small {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 50%;
+  z-index: 30;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.5rem;
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--font-sans, system-ui);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  letter-spacing: 0;
+  line-height: 1.2;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -0.3rem);
+  transition:
+    opacity 140ms ease,
+    transform 220ms var(--settle);
+}
+.say-rec {
+  display: inline-flex;
+  align-items: center;
+  height: 1.06em;
+  margin-left: 0.26em;
+  padding-inline: 0.36em;
+  border-radius: 99em;
+  background: linear-gradient(180deg, #26272d, #111216);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.1),
+    0 0.16em 0.34em -0.1em rgb(20 22 28 / 0.55);
+  color: #fff;
+  font-size: 0.86em;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  cursor: default;
+}
+.say-rec i {
+  width: 0.34em;
+  height: 0.34em;
+  margin-right: 0.24em;
+  border-radius: 50%;
+  background: #ff3b4e;
+  box-shadow: 0 0 0.3em rgb(255 59 78 / 0.7);
+  animation: say-blink 1.6s ease-in-out infinite;
+}
+/* These numerals sit a touch high in their line. */
+.say-rec > .tabular-nums {
+  translate: 0 0.06em;
+}
+.say-rec-more {
+  display: flex;
+  gap: 0.32em;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width 560ms var(--settle),
+    opacity 260ms ease;
+}
+.say-rec-more svg {
+  flex: none;
+  width: 0.46em;
+  height: 0.46em;
+}
+.say-rec-more svg:first-child {
+  margin-left: 0.36em;
+}
+.say-rec[data-open] .say-rec-more {
+  width: 2.4em;
+  opacity: 1;
+}
+@media (width < 40rem) {
+  .say-stack {
+    --step: calc(var(--tile) * 0.78);
+  }
+}
+@media (hover: hover) {
+  .say-stack[data-open] .say-tile:hover {
+    z-index: 25 !important;
+    transform: translate(calc(var(--i) * var(--step)), -0.1em) scale(1.1);
+    transition-delay: 0ms;
+  }
+  .say-stack[data-open] .say-tile:hover small {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+@keyframes say-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ---- The last card: a clumsy take that edits itself clean. ---- */
+
+.take {
+  --um: #ff5a1f;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: clamp(7rem, 14vw, 10rem);
+  padding: clamp(1.75rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem) clamp(2.5rem, 6vw, 4.5rem);
+  border-radius: 1.75rem;
+  /* A viewfinder's thirds, drawn faintly over flat grey. */
+  background:
+    linear-gradient(rgb(20 22 28 / 0.07) 0 0) 0 33.33% / 100% 1px no-repeat,
+    linear-gradient(rgb(20 22 28 / 0.07) 0 0) 0 66.66% / 100% 1px no-repeat,
+    linear-gradient(rgb(20 22 28 / 0.07) 0 0) 33.33% 0 / 1px 100% no-repeat,
+    linear-gradient(rgb(20 22 28 / 0.07) 0 0) 66.66% 0 / 1px 100% no-repeat,
+    linear-gradient(180deg, #e3e4e0, #eeefec);
+  text-align: center;
+}
+/* The finished look, opening out of the end of the take. */
+.take-bloom {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(60% 50% at 50% 108%, rgb(255 255 255 / 0.9), transparent 75%),
+    linear-gradient(180deg, #a9e23f 0%, #c4ee74 46%, #e8f8c4 100%);
+  clip-path: circle(0% at 72% 66%);
+  transition: clip-path 500ms ease;
+}
+.take[data-clean] .take-bloom {
+  clip-path: circle(130% at 72% 66%);
+  transition: clip-path 1300ms 260ms cubic-bezier(0.5, 0, 0.1, 1);
+}
+.take-bloom i {
+  position: absolute;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.6);
+  filter: blur(26px);
+  animation: take-cloud 26s ease-in-out infinite alternate;
+}
+.take-bloom i:nth-child(1) {
+  top: 16%;
+  left: -4%;
+  width: 34%;
+  height: 13%;
+}
+.take-bloom i:nth-child(2) {
+  top: 8%;
+  right: 2%;
+  width: 26%;
+  height: 10%;
+  animation-duration: 34s;
+}
+.take-bloom i:nth-child(3) {
+  top: 52%;
+  right: -6%;
+  width: 32%;
+  height: 12%;
+  animation-duration: 30s;
+  animation-direction: alternate-reverse;
+}
+@keyframes take-cloud {
+  to {
+    transform: translateX(3.5rem);
+  }
+}
+/* The marks of a camera's viewfinder, while it's still a raw take. */
+.take-corners i {
+  position: absolute;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 2px solid rgb(20 22 28 / 0.3);
+  transition:
+    opacity 400ms ease,
+    transform 700ms var(--settle);
+}
+.take-corners i:nth-child(1) {
+  top: 1.25rem;
+  left: 1.25rem;
+  border-width: 2px 0 0 2px;
+  --out: translate(-1rem, -1rem);
+}
+.take-corners i:nth-child(2) {
+  top: 1.25rem;
+  right: 1.25rem;
+  border-width: 2px 2px 0 0;
+  --out: translate(1rem, -1rem);
+}
+.take-corners i:nth-child(3) {
+  bottom: 1.25rem;
+  left: 1.25rem;
+  border-width: 0 0 2px 2px;
+  --out: translate(-1rem, 1rem);
+}
+.take-corners i:nth-child(4) {
+  right: 1.25rem;
+  bottom: 1.25rem;
+  border-width: 0 2px 2px 0;
+  --out: translate(1rem, 1rem);
+}
+.take[data-clean] .take-corners i {
+  opacity: 0;
+  transform: var(--out);
+}
+
+.take-top {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(4.25rem, 9vw, 6.5rem);
+}
+.take-top > * {
+  grid-area: 1 / 1;
+}
+.take-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 99rem;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition:
+    opacity 300ms ease,
+    transform 500ms var(--settle);
+}
+.take-label i {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #ff3b4e;
+  animation: say-blink 1.6s ease-in-out infinite;
+}
+.take[data-clean] .take-label {
+  opacity: 0;
+  transform: translateY(-0.5rem) scale(0.9);
+}
+/* The airship tows the line in from the right and holds it over the headline. */
+.take-tow {
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  transform: translateX(48rem);
+}
+.take[data-clean] .take-tow {
+  opacity: 1;
+  transform: none;
+  transition:
+    transform 2600ms 500ms cubic-bezier(0.12, 0.7, 0.2, 1),
+    opacity 200ms 500ms;
+}
+.take-ship {
+  flex: none;
+  width: clamp(4.25rem, 10vw, 7rem);
+  height: auto;
+  filter: drop-shadow(0 0.75rem 0.75rem rgb(40 70 0 / 0.28));
+  animation: take-bob 5s ease-in-out infinite;
+}
+.take-rope {
+  width: clamp(0.75rem, 3vw, 2.25rem);
+  height: 0;
+  border-top: 2px solid rgb(20 22 28 / 0.55);
+}
+.take-banner {
+  padding: 0.5rem 1.5rem 0.5rem 0.95rem;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.7rem) 50%, 100% 100%, 0 100%);
+  font-size: clamp(0.8125rem, 2.4vw, 1.0625rem);
+  font-weight: 600;
+  white-space: nowrap;
+  transform-origin: left;
+  animation: take-wave 5s ease-in-out infinite;
+}
+@keyframes take-bob {
+  0%,
+  100% {
+    transform: translateY(-3px) rotate(-5deg);
+  }
+  50% {
+    transform: translateY(4px) rotate(-2deg);
+  }
+}
+@keyframes take-wave {
+  0%,
+  100% {
+    transform: rotate(1.4deg) skewY(-1deg);
+  }
+  50% {
+    transform: rotate(-1deg) skewY(1.2deg);
+  }
+}
+
+/* Room for the longer, clumsier sentence, so nothing below moves as it gets shorter. */
+.take-words {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  min-height: 4.6em;
+  margin-top: 0.35em;
+  font-size: clamp(2rem, 5.6vw, 4.5rem);
+  line-height: 1.04;
+}
+.take-words > div {
+  position: relative;
+  max-width: 15.5ch;
+  margin-inline: auto;
+}
+.take-word,
+.take-um {
+  display: inline-block;
+}
+.take-word[data-now] {
+  color: var(--accent-strong);
+}
+.take-um {
+  position: relative;
+  padding-inline: 0.08em;
+  color: var(--um);
+  font-family: "Caveat Variable", cursive;
+  font-size: 1.12em;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 0.8;
+  rotate: -3deg;
+  cursor: pointer;
+}
+.take-um::after {
+  content: "";
+  position: absolute;
+  top: 55%;
+  right: 0;
+  left: 0;
+  height: 0.07em;
+  border-radius: 1em;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 260ms ease-out;
+}
+.take-um[data-now]::after,
+.take-um[data-gone]::after,
+.take-um:hover::after {
+  transform: none;
+}
+/* Cut words drop to the cutting-room floor. */
+.take-um[data-gone] {
+  position: absolute;
+  z-index: -1;
+  animation: take-drop 900ms cubic-bezier(0.45, 0, 0.9, 0.6) forwards;
+  pointer-events: none;
+}
+@keyframes take-drop {
+  18% {
+    opacity: 0.8;
+    transform: translateY(-0.22em) rotate(calc(var(--lean) * -0.4));
+  }
+  60% {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(3.4em) rotate(calc(var(--lean) * 2));
+  }
+}
+
+.take-track {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  width: 100%;
+  margin-top: 1.25rem;
+}
+.take-wave {
+  --wave: min(33rem, 100vw - 9.75rem);
+  position: relative;
+  display: flex;
+  flex: none;
+  height: 3.25rem;
+}
+.take-wave > span:not(.take-playhead) {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  overflow: hidden;
+  width: calc(var(--share) * var(--wave));
+  transition:
+    width 480ms var(--settle),
+    opacity 240ms ease;
+}
+.take-wave > span[data-gone]:not(.take-playhead) {
+  width: 0;
+  opacity: 0;
+}
+.take-wave i {
+  flex: none;
+  width: clamp(1.5px, 0.4vw, 3px);
+  border-radius: 1rem;
+  background: var(--ink);
+}
+.take-wave [data-um] i {
+  background: var(--um);
+}
+.take-playhead {
+  position: absolute;
+  top: -0.35rem;
+  bottom: -0.35rem;
+  left: -1px;
+  width: 2px;
+  border-radius: 1rem;
+  background: #ff3b4e;
+}
+.take-playhead::before {
+  content: "";
+  position: absolute;
+  top: -0.3rem;
+  left: 50%;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: inherit;
+  translate: -50% 0;
+}
+.take-clock {
+  width: 2.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.take-hint {
+  display: grid;
+  place-items: center;
+  height: 2.5rem;
+  margin: 0.75rem 0 1.25rem;
+  color: rgb(20 22 28 / 0.72);
+  font-size: 0.9375rem;
+}
+.take-hint button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 99rem;
+  font-weight: 550;
+}
+.take-hint button:hover {
+  background: rgb(255 255 255 / 0.55);
+  color: var(--ink);
+}
+.take-hint svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .say-rec i,
+  .take-label i,
+  .take-bloom i,
+  .take-ship,
+  .take-banner {
+    animation: none;
+  }
+  .take-um[data-gone] {
+    display: none;
   }
 }

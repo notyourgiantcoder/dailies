@@ -28,7 +28,7 @@ type Item = { href: string; title: string; text: string; icon: ReactNode };
 
 const PRODUCT: Item[] = [
   {
-    href: "#how",
+    href: "#features",
     title: "Instant mode",
     text: "Stop, and the link is already copied",
     icon: <Zap />,

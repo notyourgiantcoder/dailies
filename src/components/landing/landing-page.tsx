@@ -3,17 +3,16 @@ import "@fontsource-variable/source-serif-4/wght-italic.css";
 import "@fontsource-variable/caveat/wght.css";
 import { ChevronDown, Download, LogIn } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
-import { Reveal } from "@/components/ui/reveal";
-import { backdropStyle } from "@/lib/backdrops";
 import { DesktopSection } from "./desktop-section";
 import { FeatureSections } from "./features";
+import { FirstTake } from "./first-take";
 import { delay } from "./focus-text";
 import { Hero } from "./hero";
 import { SiteFooter } from "./site-footer";
 import { SiteNav } from "./site-nav";
 import { Sky } from "./sky";
 import { ProductVideo } from "./product-video";
-import { TakeStory } from "./take-story";
+import { SayItOnce } from "./say-it-once";
 import "./landing.css";
 
 const QUESTIONS = [
@@ -73,14 +72,7 @@ export function LandingPage() {
             </div>
           </div>
 
-          <section className="mx-auto w-full max-w-6xl px-4 pt-28 sm:px-7 sm:pt-40">
-            <h2 id="how" className="display scroll-mt-24 text-[clamp(2.1rem,5vw,4rem)]">
-              One take, start to finish
-            </h2>
-            <div className="mt-8 sm:mt-12">
-              <TakeStory />
-            </div>
-          </section>
+          <SayItOnce />
 
           <FeatureSections />
 
@@ -104,23 +96,12 @@ export function LandingPage() {
               </div>
             </section>
 
-            <section
-              style={backdropStyle("paper")}
-              className="set mt-28 flex flex-col items-center rounded-[1.75rem] px-6 py-20 text-center sm:mt-40 sm:py-28"
-            >
-              <Reveal>
-                <h2 className="display mx-auto max-w-[14ch] text-[clamp(2.1rem,5vw,4rem)]">
-                  Your first take doesn&apos;t have to be good.
-                </h2>
-              </Reveal>
-              <p className="mt-5 max-w-[36ch] text-lg">That&apos;s what Studio is for.</p>
-              <div className="mt-8 flex flex-wrap justify-center gap-3">
-                <StartButton />
-                <ButtonLink href="/sign-in" variant="outline" className="h-12 px-6 text-base">
-                  <LogIn /> Sign in
-                </ButtonLink>
-              </div>
-            </section>
+            <FirstTake>
+              <StartButton />
+              <ButtonLink href="/sign-in" variant="outline" className="h-12 px-6 text-base">
+                <LogIn /> Sign in
+              </ButtonLink>
+            </FirstTake>
           </div>
           <div className="h-20 sm:h-28" />
         </div>
