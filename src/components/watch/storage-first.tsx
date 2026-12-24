@@ -1,32 +1,36 @@
 "use client";
 
-import { ArrowLeft, HardDrive, LoaderCircle } from "lucide-react";
+import { ArrowRight, HardDrive, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useDay } from "@/components/ui/free-video";
+import { Modal } from "@/components/ui/modal";
 import { api } from "@/lib/api";
 import type { Recording } from "@/lib/recording";
 
 const CHECK_EVERY_MS = 3000;
 
 /**
- * The desktop app records before any storage is connected, and asks for it here instead: before
- * a free video is edited. Once storage is connected the video moves there on its own, and Studio
- * opens by itself when it has.
+ * The desktop app records before any storage is connected. Studio still opens for a free video,
+ * with this over it first: a nudge to connect storage, or carry on editing. Once storage is
+ * connected the video moves there on its own, and the nudge goes away when it has.
  */
 export function StorageFirst({
   recording,
+  open,
   onMoved,
-  onBack,
+  onContinue,
 }: {
   recording: Recording & { expiresAt: string };
+  open: boolean;
   onMoved: (recording: Recording) => void;
-  onBack: () => void;
+  onContinue: () => void;
 }) {
   const day = useDay(recording.expiresAt);
   const [isMoving, setIsMoving] = useState(false);
 
   useEffect(() => {
+    if (!open) return;
     let isGone = false;
     const check = async () => {
       const [fresh, account] = await Promise.all([
@@ -48,43 +52,50 @@ export function StorageFirst({
       clearInterval(timer);
       window.removeEventListener("focus", check);
     };
-  }, [recording.id, onMoved]);
+  }, [open, recording.id, onMoved]);
 
   const back = `/v/${recording.id}?studio`;
   return (
-    <div className="watch relative isolate grid min-h-dvh place-items-center p-6 text-ink">
-      <div className="calm fixed inset-0 -z-10" />
-      <main className="mat step-in w-full max-w-md p-7 text-center">
-        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-accent/10 text-accent [&_svg]:size-7">
-          {isMoving ? <LoaderCircle className="animate-spin" /> : <HardDrive />}
-        </span>
-        {isMoving ? (
-          <>
-            <h1 className="display mt-5 text-2xl">Moving your video</h1>
-            <p className="mt-2 text-soft">
-              It&apos;s on its way to your storage, link and all. Studio opens as soon as it lands.
-            </p>
-          </>
-        ) : (
-          <>
-            <h1 className="display mt-5 text-2xl">Connect storage to edit</h1>
-            <p className="mt-2 text-soft">
-              This video is free for now, and we&apos;re keeping it until {day}. Connect Google
-              Drive or a storage bucket and it moves there on its own. Then Studio opens.
-            </p>
+    <Modal
+      open={open}
+      onOpenChange={(isOpen) => !isOpen && onContinue()}
+      title={isMoving ? "Moving your video" : "Keep this video for good?"}
+      footer={
+        // Side by side, or stacked with the main button on top when the window is narrow.
+        <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row [&>*]:justify-center">
+          <Button variant={isMoving ? "accent" : "quiet"} onClick={onContinue}>
+            Continue to editor <ArrowRight />
+          </Button>
+          {!isMoving && (
             <ButtonLink
               href={`/settings/storage?back=${encodeURIComponent(back)}`}
               variant="accent"
-              className="mt-6 w-full justify-center"
             >
               <HardDrive /> Connect storage
             </ButtonLink>
-          </>
-        )}
-        <Button variant="quiet" className="mt-2 w-full justify-center" onClick={onBack}>
-          <ArrowLeft /> Back to the video
-        </Button>
-      </main>
-    </div>
+          )}
+        </div>
+      }
+    >
+      <div className="flex items-start gap-3.5">
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent [&_svg]:size-5">
+          {isMoving ? <LoaderCircle className="animate-spin" /> : <HardDrive />}
+        </span>
+        <p className="text-[0.9375rem] leading-relaxed text-soft">
+          {isMoving ? (
+            <>
+              It&apos;s on its way to your storage, link and all. You can keep editing while it
+              moves.
+            </>
+          ) : (
+            <>
+              This video is free for now, and we&apos;re keeping it until {day}. You can edit it
+              right away. To keep it after that, connect Google Drive or a storage bucket and it
+              moves there on its own, edits included.
+            </>
+          )}
+        </p>
+      </div>
+    </Modal>
   );
 }

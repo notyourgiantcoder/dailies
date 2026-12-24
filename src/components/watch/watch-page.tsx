@@ -123,6 +123,7 @@ export function WatchPage({
   );
   useNotesArriving(recording, takeNotes);
   const desktop = useDesktop();
+  const [hasSeenStorageNudge, setHasSeenStorageNudge] = useState(false);
   const moved = useCallback(
     (fresh: Recording) => setRecording((current) => ({ ...current, expiresAt: fresh.expiresAt })),
     [],
@@ -154,17 +155,6 @@ export function WatchPage({
     </>
   );
 
-  // The desktop app lets people record before connecting storage, and asks for it here.
-  if (inStudio && isOwner && recording.expiresAt && desktop) {
-    return (
-      <StorageFirst
-        recording={{ ...recording, expiresAt: recording.expiresAt }}
-        onMoved={moved}
-        onBack={() => openStudio(false)}
-      />
-    );
-  }
-
   if (inStudio) {
     return (
       <>
@@ -194,6 +184,15 @@ export function WatchPage({
           }
         />
         {shareDialog}
+        {/* The desktop app records before storage is connected, and suggests it here, once. */}
+        {isOwner && recording.expiresAt && desktop && (
+          <StorageFirst
+            recording={{ ...recording, expiresAt: recording.expiresAt }}
+            open={!hasSeenStorageNudge}
+            onMoved={moved}
+            onContinue={() => setHasSeenStorageNudge(true)}
+          />
+        )}
       </>
     );
   }
