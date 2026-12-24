@@ -19,7 +19,7 @@ const FLEET = [
 ];
 
 /** The only colours the sky is allowed, darkest first. The last one is the card underneath. */
-const INKS = ["#2a1d5c", "#7350e4", "#b4a1f5", "#e3dbfc", "#f8f6ff"].map((hex) => {
+const INKS = ["#1c1d22", "#4a4c55", "#d9efb2", "#eef6df", "#fafaf8"].map((hex) => {
   const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
   return { r, g, b, light: 0.2126 * r + 0.7152 * g + 0.0722 * b };
 });
@@ -49,15 +49,15 @@ const BAYER = (() => {
 const DOT = 2;
 const FRAME_MS = 1000 / 24;
 
-/** The fixed part of the sky: a lavender dusk with soft clouds and a glow behind the words. */
+/** The fixed part of the sky: a pale morning with a breath of lime, soft clouds and a glow behind the words. */
 function paintSky(context: CanvasRenderingContext2D, width: number, height: number) {
   const dusk = context.createLinearGradient(0, 0, 0, height);
   const stops: [number, string][] = [
-    [0, "#ad97f1"],
-    [0.3, "#c7b7f7"],
-    [0.58, "#e1d7fb"],
-    [0.78, "#f1ecfe"],
-    [0.94, "#f8f6ff"],
+    [0, "#dcefc0"],
+    [0.3, "#e6f3d0"],
+    [0.58, "#eff7e2"],
+    [0.78, "#f5f9ee"],
+    [0.94, "#fafaf8"],
   ];
   for (const [at, colour] of stops) dusk.addColorStop(at, colour);
   context.fillStyle = dusk;
@@ -100,16 +100,16 @@ function paintBlimp(
   const scale = size / 58;
   context.globalAlpha = alpha;
   context.scale(scale, scale);
-  context.fillStyle = "#2b2145";
+  context.fillStyle = "#2a2c33";
   context.fill(shapes.fins);
   const envelope = context.createLinearGradient(0, 0, 0, 32);
-  envelope.addColorStop(0, "#a58af8");
-  envelope.addColorStop(0.55, "#7350e4");
-  envelope.addColorStop(1, "#5a35c8");
+  envelope.addColorStop(0, "#4a4c55");
+  envelope.addColorStop(0.55, "#26272d");
+  envelope.addColorStop(1, "#141519");
   context.fillStyle = envelope;
   context.fill(shapes.body);
   const { x, y, width, height, rx } = BLIMP.gondola;
-  context.fillStyle = "#2b2145";
+  context.fillStyle = "#2a2c33";
   context.beginPath();
   context.roundRect(x, y, width, height, rx);
   context.fill();
@@ -136,7 +136,7 @@ function dither(image: ImageData) {
   }
 }
 
-/** The hero's sky: a dithered lavender dusk with the fleet drifting left to right. */
+/** The hero's sky: a dithered pale morning with the fleet drifting left to right. */
 export function Sky() {
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -177,8 +177,8 @@ export function Sky() {
       context.globalAlpha = 1;
       context.setTransform(1, 0, 0, 1, 0, 0);
       const ground = context.createLinearGradient(0, height * 0.6, 0, height * 0.94);
-      ground.addColorStop(0, "rgb(248 246 255 / 0)");
-      ground.addColorStop(1, "#f8f6ff");
+      ground.addColorStop(0, "rgb(250 250 248 / 0)");
+      ground.addColorStop(1, "#fafaf8");
       context.fillStyle = ground;
       context.fillRect(0, height * 0.6, width, height * 0.4);
       const image = context.getImageData(0, 0, width, height);

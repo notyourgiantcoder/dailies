@@ -101,7 +101,7 @@ export function ExportDialog({
         )}
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-[rgb(24_12_60/0.38)] backdrop-blur-[3px]" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-[rgb(20_22_28/0.38)] backdrop-blur-[3px]" />
         <Dialog.Content className="mat fixed top-1/2 left-1/2 z-50 w-[min(26rem,calc(100vw-2rem))] -translate-1/2 space-y-4 p-6 text-ink">
           <div className="flex items-center justify-between">
             <Dialog.Title className="text-lg font-semibold">Export a file</Dialog.Title>

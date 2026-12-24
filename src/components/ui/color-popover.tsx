@@ -18,7 +18,7 @@ export function ColorPopover({
   label,
   children,
 }: {
-  /** A hex colour, like #6b43e0. */
+  /** A hex colour, like #4f9a0a. */
   value: string;
   onChange: (hex: string) => void;
   label: string;

@@ -31,10 +31,10 @@ const NEW_MARK: Record<MarkType, Pick<Mark, "color" | "strength" | "isFilled" | 
   step: { color: "#ff4d5e", strength: 0.5, isFilled: true, text: "1" },
   box: { color: "#ff4d5e", strength: 0.3, isFilled: false, text: "" },
   ellipse: { color: "#ff4d5e", strength: 0.3, isFilled: false, text: "" },
-  text: { color: "#6b43e0", strength: 0.5, isFilled: true, text: "Your text" },
-  blur: { color: "#110d1c", strength: 0.5, isFilled: false, text: "" },
-  pixelate: { color: "#110d1c", strength: 0.4, isFilled: false, text: "" },
-  spotlight: { color: "#110d1c", strength: 0.5, isFilled: false, text: "" },
+  text: { color: "#4f9a0a", strength: 0.5, isFilled: true, text: "Your text" },
+  blur: { color: "#15161a", strength: 0.5, isFilled: false, text: "" },
+  pixelate: { color: "#15161a", strength: 0.4, isFilled: false, text: "" },
+  spotlight: { color: "#15161a", strength: 0.5, isFilled: false, text: "" },
 };
 const TEXT_HEIGHT = 0.07;
 /** A step's size, as a share of the picture's height. */
@@ -361,7 +361,7 @@ function ZoomHandle({
               }),
           })
         }
-        className="absolute cursor-grab touch-none rounded-lg border-[2.5px] border-accent shadow-[0_0_0_200rem_rgb(17_13_28/0.45)] active:cursor-grabbing"
+        className="absolute cursor-grab touch-none rounded-lg border-[2.5px] border-accent shadow-[0_0_0_200rem_rgb(20_22_28/0.45)] active:cursor-grabbing"
       />
     </div>
   );

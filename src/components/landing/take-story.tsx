@@ -63,7 +63,7 @@ export function TakeStory() {
       }}
     >
       <div
-        style={backdropStyle("iris")}
+        style={backdropStyle("pistachio")}
         className="set relative aspect-[4/5] overflow-hidden rounded-[1.75rem] sm:aspect-[2/1]"
       >
         {SCENES.map(({ id, picture }) => (
@@ -117,7 +117,7 @@ export function TakeStory() {
 function Window({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`step-in absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl bg-panel shadow-[0_2rem_4rem_-1.5rem_rgb(30_14_90/0.55)] ${className}`}
+      className={`step-in absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl bg-panel shadow-[0_2rem_4rem_-1.5rem_rgb(20_22_28/0.45)] ${className}`}
     >
       {children}
     </div>

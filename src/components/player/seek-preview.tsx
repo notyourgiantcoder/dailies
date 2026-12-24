@@ -48,7 +48,7 @@ export function SeekPreview({
         width,
         left: `clamp(${width / 2}px, ${x}px, calc(100% - ${width / 2}px))`,
       }}
-      className="pointer-events-none absolute bottom-full -translate-x-1/2 overflow-hidden rounded-xl bg-panel p-1 shadow-[0_12px_36px_rgb(17_13_28/0.35)]"
+      className="pointer-events-none absolute bottom-full -translate-x-1/2 overflow-hidden rounded-xl bg-panel p-1 shadow-[0_12px_36px_rgb(20_22_28/0.35)]"
     >
       <div style={{ aspectRatio: shape }} className="relative overflow-hidden rounded-lg">
         <Stage recording={recording} edit={edit} playback={playback} onRatio={setRatio} />

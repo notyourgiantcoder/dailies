@@ -372,7 +372,7 @@ function drawWindowBar(ctx: Ctx, box: Rect, height: number, frame: Edit["frame"]
   );
   ctx.fill();
   if (!frame.address) return;
-  ctx.fillStyle = "#5b5669";
+  ctx.fillStyle = "#5d6068";
   ctx.font = `500 ${height * 0.38}px "Instrument Sans Variable", system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

@@ -179,7 +179,7 @@ export function Timeline(props: Props) {
                   isFixed
                   onAdjust={adjust("clips")}
                 >
-                  <span className="rounded-md bg-[#110d1c]/75 px-1.5 py-0.5 text-white">
+                  <span className="rounded-md bg-[#15161a]/75 px-1.5 py-0.5 text-white">
                     {clip.speed === 1 ? formatTime(clip.endMs - clip.startMs) : `${clip.speed}×`}
                   </span>
                 </SpanBlock>
@@ -329,7 +329,7 @@ function Lane({
   return (
     <div
       onClick={(event) => event.target === event.currentTarget && onAdd?.(event)}
-      className={`relative rounded-xl bg-[#f4f2fb] ${laneHeight(isTall)} ${onAdd ? "cursor-copy hover:bg-[#efecf9]" : ""}`}
+      className={`relative rounded-xl bg-[#f3f4f1] ${laneHeight(isTall)} ${onAdd ? "cursor-copy hover:bg-[#ebede8]" : ""}`}
     >
       {hint && (
         <span className="pointer-events-none sticky left-0 flex h-full w-full items-center justify-center truncate px-3 text-[0.8125rem] text-soft/80">
@@ -344,7 +344,7 @@ function Lane({
 const TONES = {
   clip: "text-on-accent outline-2 -outline-offset-2 outline-accent outline-solid aria-pressed:outline-4 aria-pressed:-outline-offset-4 aria-pressed:outline-ink",
   plain:
-    "border border-accent/35 bg-[#e9e3fd] text-accent-strong shadow-[0_1px_2px_rgb(42_24_110/0.08)] aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent",
+    "border border-accent/35 bg-[#e9e3fd] text-accent-strong shadow-[0_1px_2px_rgb(20_22_28/0.08)] aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent",
 };
 
 function SpanBlock({

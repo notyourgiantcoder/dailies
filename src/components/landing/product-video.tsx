@@ -46,13 +46,13 @@ export function ProductVideo() {
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
         aria-label="A recording being polished in Blimp Studio: a new backdrop, a zoom, the camera reframed, a layout switch, an arrow drawn, and the share link copied."
-        className="block aspect-[16/10] w-full rounded-[1rem] bg-[#ece7fd] object-cover sm:rounded-[1.1rem]"
+        className="block aspect-[16/10] w-full rounded-[1rem] bg-[#f1f5ea] object-cover sm:rounded-[1.1rem]"
       />
       <button
         type="button"
         onClick={toggle}
         aria-label={isPlaying ? "Pause the video" : "Play the video"}
-        className="absolute right-4 bottom-4 grid size-10 place-items-center rounded-full bg-white/85 text-ink shadow-[0_4px_14px_-4px_rgb(59_31_168/0.35)] ring-1 ring-black/5 backdrop-blur transition-colors hover:bg-white sm:right-6 sm:bottom-6 [&_svg]:size-4"
+        className="absolute right-4 bottom-4 grid size-10 place-items-center rounded-full bg-white/85 text-ink shadow-[0_4px_14px_-4px_rgb(20_22_28/0.35)] ring-1 ring-black/5 backdrop-blur transition-colors hover:bg-white sm:right-6 sm:bottom-6 [&_svg]:size-4"
       >
         {isPlaying ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
       </button>

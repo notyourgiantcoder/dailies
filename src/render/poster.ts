@@ -59,7 +59,7 @@ const toJpeg = (canvas: OffscreenCanvas) =>
 function drawPlayButton(ctx: Ctx) {
   const [x, y, radius] = [POSTER.width / 2, POSTER.height / 2, 68];
   ctx.save();
-  ctx.shadowColor = "rgb(17 13 28 / 0.35)";
+  ctx.shadowColor = "rgb(20 22 28 / 0.35)";
   ctx.shadowBlur = 40;
   ctx.shadowOffsetY = 10;
   ctx.fillStyle = "#ffffff";
@@ -68,7 +68,7 @@ function drawPlayButton(ctx: Ctx) {
   ctx.fill();
   ctx.restore();
 
-  ctx.fillStyle = ctx.strokeStyle = "#6b43e0";
+  ctx.fillStyle = ctx.strokeStyle = "#4f9a0a";
   ctx.lineWidth = 10;
   ctx.lineJoin = "round";
   ctx.beginPath();

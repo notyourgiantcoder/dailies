@@ -570,7 +570,7 @@ export function EditorShell({
         </div>
       </header>
 
-      <div className="mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] border border-line bg-panel shadow-[0_30px_80px_-40px_rgb(42_24_110/0.45)] max-lg:overflow-visible">
+      <div className="mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] border border-line bg-panel shadow-[0_30px_80px_-40px_rgb(20_22_28/0.45)] max-lg:overflow-visible">
         <Tabs.Root
           value={activeTab}
           onValueChange={(next) => {
@@ -593,7 +593,7 @@ export function EditorShell({
                 key={id}
                 value={id}
                 aria-label={label}
-                className="group relative grid size-11 shrink-0 place-items-center rounded-xl text-soft transition-colors hover:bg-hover hover:text-ink data-[state=active]:bg-accent data-[state=active]:text-on-accent data-[state=active]:shadow-[0_6px_16px_-6px_rgb(91_52_224/0.7)] [&_svg]:size-5"
+                className="group relative grid size-11 shrink-0 place-items-center rounded-xl text-soft transition-colors hover:bg-hover hover:text-ink data-[state=active]:bg-accent data-[state=active]:text-on-accent data-[state=active]:shadow-[0_6px_16px_-6px_rgb(20_22_28/0.7)] [&_svg]:size-5"
               >
                 {icon}
                 <span

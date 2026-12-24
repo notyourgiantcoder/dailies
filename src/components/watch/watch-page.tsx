@@ -392,7 +392,7 @@ function Watching({
         value={tab}
         onValueChange={(value) => setChosen(value as SideTab)}
         // Hidden only beside the video; below it, on a phone, it's always there.
-        className={`${isPanelOpen ? "" : "lg:hidden"} flex flex-col overflow-hidden rounded-[1.5rem] border border-line bg-panel shadow-[0_24px_60px_-34px_rgb(42_24_110/0.4)] lg:sticky lg:top-3 lg:h-[calc(100dvh-5.25rem)] lg:max-h-[52rem]`}
+        className={`${isPanelOpen ? "" : "lg:hidden"} flex flex-col overflow-hidden rounded-[1.5rem] border border-line bg-panel shadow-[0_24px_60px_-34px_rgb(20_22_28/0.4)] lg:sticky lg:top-3 lg:h-[calc(100dvh-5.25rem)] lg:max-h-[52rem]`}
       >
         <div className="flex items-center gap-2 p-3">
           <Tabs.List

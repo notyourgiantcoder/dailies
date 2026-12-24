@@ -7,6 +7,7 @@ import type { CSSProperties } from "react";
 type Backdrop = { name: string; wall: string; floor: string };
 
 export const BACKDROPS = {
+  lime: { name: "Lime", wall: "#a6dc48", floor: "#e3f6bf" },
   iris: { name: "Iris", wall: "#a08ef0", floor: "#ddd5ff" },
   midnight: { name: "Midnight", wall: "#1b1338", floor: "#4a3a8c" },
   cobalt: { name: "Cobalt", wall: "#1f3cc2", floor: "#4b6cec" },
@@ -20,7 +21,7 @@ export const BACKDROPS = {
 
 export type BackdropId = keyof typeof BACKDROPS;
 export const BACKDROP_IDS = Object.keys(BACKDROPS) as [BackdropId, ...BackdropId[]];
-export const DEFAULT_BACKDROP: BackdropId = "iris";
+export const DEFAULT_BACKDROP: BackdropId = "lime";
 
 /** Use with the `set` class. */
 export function backdropStyle(id: BackdropId) {

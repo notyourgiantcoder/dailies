@@ -93,7 +93,7 @@ export function drawMark(ctx: Ctx, mark: Mark, picture: Rect, opacity: number) {
       ctx.beginPath();
       ctx.roundRect(box.x, box.y, box.width, box.height, size * 0.4);
       ctx.fill();
-      ctx.fillStyle = isLight(mark.color) ? "#110d1c" : "#ffffff";
+      ctx.fillStyle = isLight(mark.color) ? "#15161a" : "#ffffff";
     }
     lines.forEach((line, index) => {
       ctx.fillText(line, box.x + pad, box.y + pad * 0.5 + (index + 0.5) * size * LINE_HEIGHT);
@@ -156,7 +156,7 @@ function drawStep(ctx: Ctx, mark: Mark, area: Rect, picture: Rect) {
   const [cx, cy] = [x + width / 2, y + height / 2];
   ctx.beginPath();
   ctx.arc(cx, cy, size / 2, 0, Math.PI * 2);
-  ctx.shadowColor = "rgb(17 13 28 / 0.28)";
+  ctx.shadowColor = "rgb(20 22 28 / 0.28)";
   ctx.shadowBlur = size * 0.18;
   ctx.shadowOffsetY = size * 0.05;
   ctx.fill();
@@ -167,7 +167,7 @@ function drawStep(ctx: Ctx, mark: Mark, area: Rect, picture: Rect) {
   const label = mark.text.trim() || "1";
   setFont(ctx, size * (label.length > 2 ? 0.36 : label.length > 1 ? 0.44 : 0.52));
   ctx.textAlign = "center";
-  ctx.fillStyle = isLight(mark.color) ? "#110d1c" : "#ffffff";
+  ctx.fillStyle = isLight(mark.color) ? "#15161a" : "#ffffff";
   ctx.fillText(label, cx, cy + size * 0.02);
 }
 

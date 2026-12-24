@@ -68,7 +68,7 @@ export function ReactionBar({
       ref={root}
       role="group"
       aria-label="React to this moment"
-      className="relative mx-auto mt-5 flex w-fit max-w-full flex-wrap items-center justify-center gap-0.5 rounded-2xl border border-line bg-panel px-2 py-1.5 shadow-[0_8px_30px_-18px_rgb(42_24_110/0.35)]"
+      className="relative mx-auto mt-5 flex w-fit max-w-full flex-wrap items-center justify-center gap-0.5 rounded-2xl border border-line bg-panel px-2 py-1.5 shadow-[0_8px_30px_-18px_rgb(20_22_28/0.35)]"
     >
       {onReact && (
         <>

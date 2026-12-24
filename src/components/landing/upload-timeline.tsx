@@ -8,7 +8,7 @@ export function UploadTimeline() {
         <Bar startMs={0} className="top-0 left-0 w-[62%] bg-accent text-on-accent">
           Recording
         </Bar>
-        <Bar startMs={150} className="top-11 left-[5%] w-[60%] bg-[#cfc2fb]">
+        <Bar startMs={150} className="top-11 left-[5%] w-[60%] bg-[#d9efb2]">
           Uploading
         </Bar>
         <Marker at="0%" label="Link exists" startMs={0} />

@@ -112,7 +112,7 @@ export function Scrubber({
           <span
             key={chapter.atMs}
             style={{ left: `${(toWatched(clips, chapter.atMs) / length) * 100}%` }}
-            className="absolute inset-y-0 w-[3px] -translate-x-1/2 bg-[#0d0a16]"
+            className="absolute inset-y-0 w-[3px] -translate-x-1/2 bg-[#0f1013]"
           />
         ))}
       </div>

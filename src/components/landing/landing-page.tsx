@@ -117,7 +117,7 @@ export function LandingPage() {
             </section>
 
             <section
-              style={backdropStyle("iris")}
+              style={backdropStyle("paper")}
               className="set mt-28 flex flex-col items-center rounded-[1.75rem] px-6 py-20 text-center sm:mt-40 sm:py-28"
             >
               <Reveal>

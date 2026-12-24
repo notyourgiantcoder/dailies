@@ -74,7 +74,7 @@ export function Hero() {
         <div
           role="tablist"
           aria-label="Recording modes"
-          className="flex items-center gap-0.5 rounded-full bg-white/70 p-1 shadow-[0_1px_2px_rgb(17_13_28/0.05)] ring-1 ring-white/80 backdrop-blur-md"
+          className="flex items-center gap-0.5 rounded-full bg-white/70 p-1 shadow-[0_1px_2px_rgb(20_22_28/0.05)] ring-1 ring-white/80 backdrop-blur-md"
         >
           {MODES.map(({ id, label, icon }) => (
             <button
@@ -86,7 +86,7 @@ export function Hero() {
                 setMode(id);
                 setHasPicked(true);
               }}
-              className={`flex h-8 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-[background-color,color,box-shadow] duration-300 [&_svg]:size-3.5 ${id === mode ? "bg-white text-ink shadow-[0_1px_3px_rgb(59_31_168/0.14),0_0_0_1px_rgb(59_31_168/0.06)]" : "text-ink/55 hover:text-ink"}`}
+              className={`flex h-8 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-[background-color,color,box-shadow] duration-300 [&_svg]:size-3.5 ${id === mode ? "bg-white text-ink shadow-[0_1px_3px_rgb(20_22_28/0.14),0_0_0_1px_rgb(20_22_28/0.06)]" : "text-ink/55 hover:text-ink"}`}
             >
               {icon}
               {label}
@@ -148,7 +148,7 @@ export function Hero() {
         </a>
         <a
           href="/record"
-          className="inline-flex h-12 items-center gap-3 rounded-[12px] bg-white pr-3 pl-6 text-base font-medium text-ink shadow-[0_0_0_1px_rgb(17_13_28/0.08),0_1px_2px_rgb(17_13_28/0.05)] transition-colors hover:bg-white/80"
+          className="inline-flex h-12 items-center gap-3 rounded-[12px] bg-white pr-3 pl-6 text-base font-medium text-ink shadow-[0_0_0_1px_rgb(20_22_28/0.08),0_1px_2px_rgb(20_22_28/0.05)] transition-colors hover:bg-white/80"
         >
           Record in your browser
           <span className="grid size-6 place-items-center rounded-full ring-1 ring-ink/15">

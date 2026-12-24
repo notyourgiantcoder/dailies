@@ -4,46 +4,46 @@
 @property --wall {
   syntax: "<color>";
   inherits: true;
-  initial-value: #a08ef0;
+  initial-value: #9fd65a;
 }
 @property --floor {
   syntax: "<color>";
   inherits: true;
-  initial-value: #ddd5ff;
+  initial-value: #e6f5cc;
 }
 
 /* The one theme. Every page, button and control takes its colours from here. */
 @property --glow {
   syntax: "<color>";
   inherits: true;
-  initial-value: #8f78f2;
+  initial-value: #a9e43f;
 }
 @property --edge {
   syntax: "<color>";
   inherits: true;
-  initial-value: #6d8dfb;
+  initial-value: #7cc8b8;
 }
 @property --flare {
   syntax: "<color>";
   inherits: true;
-  initial-value: #ffc2e2;
+  initial-value: #fff1a8;
 }
 @property --mist {
   syntax: "<color>";
   inherits: true;
-  initial-value: #f3eeff;
+  initial-value: #f3f8ea;
 }
 
 :root {
-  --ink: #110d1c;
-  --soft: #5b5669;
+  --ink: #15161a;
+  --soft: #5d6068;
   --panel: #ffffff;
-  --line: rgb(40 24 90 / 0.13);
-  --hover: rgb(94 62 210 / 0.08);
-  --accent: #6b43e0;
-  --accent-strong: #5630c4;
+  --line: rgb(20 22 28 / 0.13);
+  --hover: rgb(20 22 28 / 0.08);
+  --accent: #4f9a0a;
+  --accent-strong: #3a7a05;
   --on-accent: #ffffff;
-  --haze: #efeaff;
+  --haze: #f1f8e4;
   --live: #ff4d5e;
   --settle: cubic-bezier(0.16, 0.8, 0.24, 1);
   /* A quick spring with one small overshoot. */
@@ -106,14 +106,14 @@
   .room {
     background:
       radial-gradient(70% 60% at 0% 0%, #fff 10%, transparent 70%),
-      radial-gradient(60% 65% at 100% 100%, rgb(107 67 224 / 0.34), transparent 70%),
-      radial-gradient(45% 50% at 0% 100%, #ddd1ff, transparent 70%),
-      radial-gradient(40% 40% at 100% 0%, #ebe4ff, transparent 70%), #f4f0ff;
+      radial-gradient(60% 65% at 100% 100%, rgb(169 228 63 / 0.5), transparent 70%),
+      radial-gradient(45% 50% at 0% 100%, #e1f2c2, transparent 70%),
+      radial-gradient(40% 40% at 100% 0%, #ecf5dc, transparent 70%), #f4f6ef;
   }
   /* A quieter room for watching and editing: near white, a breath of violet at the top. */
   .calm {
     background:
-      radial-gradient(80% 50% at 50% -10%, rgb(107 67 224 / 0.07), transparent 70%), #fbfaff;
+      radial-gradient(80% 50% at 50% -10%, rgb(79 154 10 / 0.07), transparent 70%), #fafaf8;
   }
   /* A panel held in a thin white rim, like the icon's tile. */
   .mat {
@@ -124,21 +124,21 @@
       color-mix(in oklab, var(--panel), var(--accent) 2.5%)
     );
     box-shadow:
-      0 0 0 1px rgb(107 67 224 / 0.1),
+      0 0 0 1px rgb(79 154 10 / 0.1),
       0 0 0 6px color-mix(in oklab, var(--panel) 60%, transparent),
       inset 0 1px 0 0 rgb(255 255 255 / 0.9),
-      0 2px 4px -2px rgb(59 31 168 / 0.08),
-      0 28px 60px -26px rgb(59 31 168 / 0.34);
+      0 2px 4px -2px rgb(20 22 28 / 0.08),
+      0 28px 60px -26px rgb(20 22 28 / 0.34);
   }
   /* The blimp's envelope, as a button: lit from above, with a soft violet shadow. */
   .glossy {
-    color: #fff;
-    background: linear-gradient(180deg, #9a7af7, #6b43e0 55%, #5630c4);
+    color: #15161a;
+    background: linear-gradient(180deg, #d8f784, #a9e43f 55%, #8ccf2a);
     box-shadow:
       inset 0 1px 0 0 rgb(255 255 255 / 0.32),
       inset 0 0 0 1px rgb(255 255 255 / 0.08),
-      0 1px 2px rgb(59 31 168 / 0.25),
-      0 10px 22px -10px rgb(91 52 224 / 0.75);
+      0 1px 2px rgb(60 110 0 / 0.25),
+      0 10px 22px -10px rgb(110 180 20 / 0.7);
   }
   .glossy:hover {
     filter: brightness(1.07) saturate(1.05);
@@ -146,19 +146,19 @@
   /* The blimp's fins, as a dark box: ink lit faintly from above. */
   .ink-well,
   .hardware.ink-well {
-    background: linear-gradient(180deg, #2a2140, #110d1c 70%);
+    background: linear-gradient(180deg, #2a2c33, #15161a 70%);
     box-shadow:
       inset 0 1px 0 0 rgb(255 255 255 / 0.12),
       inset 0 0 0 1px rgb(255 255 255 / 0.06),
-      0 12px 28px -16px rgb(17 13 28 / 0.6);
+      0 12px 28px -16px rgb(20 22 28 / 0.6);
   }
   /* A white chip with the tile's rim, for second choices. */
   .frosted {
     background: rgb(255 255 255 / 0.78);
     box-shadow:
-      inset 0 0 0 1px rgb(107 67 224 / 0.14),
+      inset 0 0 0 1px rgb(79 154 10 / 0.14),
       inset 0 1px 0 0 #fff,
-      0 1px 2px rgb(59 31 168 / 0.08);
+      0 1px 2px rgb(20 22 28 / 0.08);
     backdrop-filter: blur(8px);
   }
   .frosted:hover {
@@ -169,13 +169,13 @@
   .on-video,
   .player:fullscreen {
     --ink: #ffffff;
-    --soft: #b9b3cb;
-    --panel: #0a0810;
+    --soft: #b3b6bd;
+    --panel: #0b0c0f;
     --line: rgb(255 255 255 / 0.16);
     --hover: rgb(255 255 255 / 0.13);
-    --accent: #a48bff;
-    --accent-strong: #b9a5ff;
-    --on-accent: #110d1c;
+    --accent: #b8ea5c;
+    --accent-strong: #cdf76e;
+    --on-accent: #15161a;
     color: var(--ink);
   }
   .hardware,
@@ -564,30 +564,30 @@
 
   /* The desktop launcher: a small panel in the corner of the screen, made like the app icon. */
   .launcher {
-    --ink: #110d1c;
+    --ink: #15161a;
     --soft: #5f5970;
     --panel: #ffffff;
-    --line: rgb(40 24 90 / 0.12);
-    --hover: rgb(94 62 210 / 0.08);
-    --accent: #6b43e0;
-    --accent-strong: #5630c4;
+    --line: rgb(20 22 28 / 0.12);
+    --hover: rgb(20 22 28 / 0.08);
+    --accent: #4f9a0a;
+    --accent-strong: #3a7a05;
     --on-accent: #ffffff;
     --kit-tile: rgb(255 255 255 / 0.72);
     --kit-tile-hover: #ffffff;
-    --kit-icon: rgb(107 67 224 / 0.1);
-    --kit-well: rgb(107 67 224 / 0.08);
+    --kit-icon: rgb(79 154 10 / 0.1);
+    --kit-well: rgb(79 154 10 / 0.08);
     --kit-chip: #ffffff;
-    --kit-chip-shadow: 0 1px 3px rgb(59 31 168 / 0.18), inset 0 0 0 1px rgb(59 31 168 / 0.05);
+    --kit-chip-shadow: 0 1px 3px rgb(20 22 28 / 0.18), inset 0 0 0 1px rgb(20 22 28 / 0.05);
     --kit-on: var(--accent);
     color-scheme: light;
     color: var(--ink);
     background:
       radial-gradient(80% 45% at 0% 0%, #fff 10%, transparent 70%),
-      radial-gradient(90% 45% at 100% 100%, rgb(107 67 224 / 0.3), transparent 70%), #f4f0ff;
+      radial-gradient(90% 45% at 100% 100%, rgb(79 154 10 / 0.3), transparent 70%), #f4f6ef;
     box-shadow:
       inset 0 0 0 1px rgb(255 255 255 / 0.85),
-      0 0 0 1px rgb(107 67 224 / 0.16),
-      0 24px 60px -20px rgb(59 31 168 / 0.45);
+      0 0 0 1px rgb(79 154 10 / 0.16),
+      0 24px 60px -20px rgb(20 22 28 / 0.45);
   }
   /* The same parts on a light page: the web recorder's setup panel. */
   .kit-light {
@@ -596,7 +596,7 @@
     --kit-icon: color-mix(in oklab, var(--ink) 6%, transparent);
     --kit-well: color-mix(in oklab, var(--ink) 6%, transparent);
     --kit-chip: var(--panel);
-    --kit-chip-shadow: 0 1px 3px rgb(17 13 28 / 0.14), inset 0 0 0 1px rgb(17 13 28 / 0.04);
+    --kit-chip-shadow: 0 1px 3px rgb(20 22 28 / 0.14), inset 0 0 0 1px rgb(20 22 28 / 0.04);
     --kit-on: var(--accent);
   }
   .kit .card,
@@ -763,14 +763,14 @@
     height: 3rem;
     flex-shrink: 0;
     border-radius: 0.95rem;
-    color: #fff;
+    color: #15161a;
     font-size: 0.9375rem;
     font-weight: 650;
-    background: linear-gradient(180deg, #9a7af7, #6b43e0 55%, #5630c4);
+    background: linear-gradient(180deg, #d8f784, #a9e43f 55%, #8ccf2a);
     box-shadow:
       inset 0 1px 0 0 rgb(255 255 255 / 0.32),
       inset 0 0 0 1px rgb(255 255 255 / 0.08),
-      0 12px 26px -12px rgb(91 52 224 / 0.85);
+      0 12px 26px -12px rgb(110 180 20 / 0.8);
     transition:
       filter 160ms,
       scale 160ms;

@@ -117,7 +117,7 @@ export function Player({
         } as React.CSSProperties
       }
       data-idle={areControlsHidden}
-      className={`player group/player relative isolate w-full overflow-hidden rounded-[1.25rem] bg-[#0d0a16] text-white shadow-[0_30px_70px_-34px_rgb(42_24_110/0.55)] mx-auto ring-1 ring-black/5 focus-visible:outline-none data-[idle=true]:cursor-none [&:fullscreen]:rounded-none ${className}`}
+      className={`player group/player relative isolate w-full overflow-hidden rounded-[1.25rem] bg-[#0f1013] text-white shadow-[0_30px_70px_-34px_rgb(20_22_28/0.55)] mx-auto ring-1 ring-black/5 focus-visible:outline-none data-[idle=true]:cursor-none [&:fullscreen]:rounded-none ${className}`}
     >
       <div className="absolute inset-0 grid place-items-center">
         <div
@@ -154,7 +154,7 @@ export function Player({
         data-shown={!isPlaying && isAtEitherEnd}
         className="pointer-events-none absolute inset-0 z-10 grid scale-110 place-items-center opacity-0 transition duration-300 data-[shown=true]:scale-100 data-[shown=true]:opacity-100"
       >
-        <span className="grid aspect-square w-[clamp(3.5rem,9%,5.5rem)] place-items-center rounded-full bg-white/95 text-accent shadow-[0_12px_40px_rgb(17_13_28/0.35)] backdrop-blur">
+        <span className="grid aspect-square w-[clamp(3.5rem,9%,5.5rem)] place-items-center rounded-full bg-white/95 text-accent shadow-[0_12px_40px_rgb(20_22_28/0.35)] backdrop-blur">
           <Play fill="currentColor" className="size-[42%] translate-x-[6%]" />
         </span>
       </span>

@@ -161,7 +161,7 @@ export function Tooltips() {
       ref={box}
       role={tip.isWarning ? "alert" : "tooltip"}
       style={place ? { left: place.left, top: place.top } : { left: 0, top: 0, opacity: 0 }}
-      className={`pointer-events-none fixed z-[100] flex max-w-72 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs leading-snug font-semibold text-white shadow-[0_10px_30px_-8px_rgb(17_13_28/0.5)] ${tip.isWarning ? "bg-[#c4283a]" : "bg-ink"} ${place ? (place.isBelow ? "tip-in-below" : "tip-in") : ""}`}
+      className={`pointer-events-none fixed z-[100] flex max-w-72 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs leading-snug font-semibold text-white shadow-[0_10px_30px_-8px_rgb(20_22_28/0.5)] ${tip.isWarning ? "bg-[#c4283a]" : "bg-ink"} ${place ? (place.isBelow ? "tip-in-below" : "tip-in") : ""}`}
     >
       {tip.isWarning && <CircleAlert aria-hidden className="size-3.5 shrink-0" />}
       {tip.text}

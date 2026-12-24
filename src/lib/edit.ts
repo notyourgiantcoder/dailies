@@ -12,7 +12,7 @@ export const MAX_DURATION_MS = 10 * 60 * 1000;
 
 const unit = z.number().min(0).max(1);
 const milliseconds = z.number().min(0).max(MAX_DURATION_MS);
-const color = z.string().regex(/^#[0-9a-f]{6}$/i, "Colours look like #6b43e0");
+const color = z.string().regex(/^#[0-9a-f]{6}$/i, "Colours look like #4f9a0a");
 const id = z.string().min(1).max(32);
 
 /** A stretch of the original video. Cuts never move these, so they stay on what they were put on. */

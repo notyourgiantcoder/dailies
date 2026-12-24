@@ -34,7 +34,7 @@ export async function GET(request: Request, { params }: IdContext) {
         alignItems: "center",
         justifyContent: "center",
         position: "relative",
-        background: "linear-gradient(135deg, #9a7af7, #6b43e0 55%, #3b1fa8)",
+        background: "linear-gradient(135deg, #a9e43f, #4f9a0a 55%, #1a1c22)",
       }}
     >
       {poster ? (
@@ -78,7 +78,7 @@ export async function GET(request: Request, { params }: IdContext) {
           <svg width="58" height="66" viewBox="0 0 58 66" style={{ marginLeft: 10 }}>
             <path
               d="M54 28.5a5 5 0 0 1 0 9L8 64A5 5 0 0 1 0 59.5v-53A5 5 0 0 1 8 2z"
-              fill="#6b43e0"
+              fill="#4f9a0a"
             />
           </svg>
         </div>

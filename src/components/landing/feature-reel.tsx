@@ -25,7 +25,7 @@ const FEATURES: Feature[] = [
     title: "Stop talking. The link's already there.",
     body: "It exists before you say a word, and the video uploads to it while you're still recording.",
     demo: <UploadTimeline />,
-    leak: { glow: "#8f78f2", edge: "#6d8dfb", flare: "#ffc2e2", haze: "#f3eeff" },
+    leak: { glow: "#c9ec8f", edge: "#a9e43f", flare: "#fff6c2", haze: "#f5f9ee" },
   },
   {
     name: "Notch or bar",
@@ -33,7 +33,7 @@ const FEATURES: Feature[] = [
     title: "Keep an eye on the time, not on the tool.",
     body: "The clock and pause sit in a notch at the top of the page. Prefer a bar at the bottom? Try both.",
     demo: <ControlsDemo />,
-    leak: { glow: "#c07bf0", edge: "#6b43e0", flare: "#ff9ecb", haze: "#fbeefd" },
+    leak: { glow: "#d7efab", edge: "#9fd8c8", flare: "#fff1a8", haze: "#f4f8ef" },
   },
   {
     name: "Crash rescue",
@@ -41,7 +41,7 @@ const FEATURES: Feature[] = [
     title: "Lose the tab. Keep the take.",
     body: "A copy is saved on your computer every second or so. Come back and finish the upload.",
     demo: <CrashDemo />,
-    leak: { glow: "#f291d0", edge: "#7a45e6", flare: "#ffbfd9", haze: "#fff0fa" },
+    leak: { glow: "#e3f5c4", edge: "#b8e27a", flare: "#ffe9b8", haze: "#f7f9f2" },
   },
   {
     name: "Comments",
@@ -49,7 +49,7 @@ const FEATURES: Feature[] = [
     title: "Point at the exact second.",
     body: "Comments stick to the moment they're about. Nobody needs an account to leave one.",
     demo: <CommentsDemo />,
-    leak: { glow: "#93a6ff", edge: "#5a46d8", flare: "#d5b8ff", haze: "#f0f1ff" },
+    leak: { glow: "#cfe9d6", edge: "#8fd0a8", flare: "#eef8c8", haze: "#f3f8f2" },
   },
 ];
 

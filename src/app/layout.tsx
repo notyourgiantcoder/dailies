@@ -38,23 +38,25 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
           appearance={{
             variables: {
-              colorPrimary: "#6b43e0",
-              colorForeground: "#110d1c",
+              colorPrimary: "#4f9a0a",
+              colorPrimaryForeground: "#15161a",
+              colorForeground: "#15161a",
               colorBackground: "#ffffff",
               fontFamily: '"Instrument Sans Variable", system-ui, sans-serif',
               borderRadius: "0.8rem",
             },
             elements: {
-              // The same rim and violet shadow as Blimp's own panels.
+              // The same rim and soft shadow as Blimp's own panels.
               cardBox: {
                 borderRadius: "1.5rem",
                 boxShadow:
-                  "0 0 0 1px rgb(107 67 224 / 0.1), 0 0 0 6px rgb(255 255 255 / 0.6), 0 28px 60px -26px rgb(59 31 168 / 0.34)",
+                  "0 0 0 1px rgb(79 154 10 / 0.1), 0 0 0 6px rgb(255 255 255 / 0.6), 0 28px 60px -26px rgb(20 22 28 / 0.34)",
               },
               formButtonPrimary: {
-                background: "linear-gradient(180deg, #9a7af7, #6b43e0 55%, #5630c4)",
+                background: "linear-gradient(180deg, #d8f784, #a9e43f 55%, #8ccf2a)",
+                color: "#15161a",
                 boxShadow:
-                  "inset 0 1px 0 0 rgb(255 255 255 / 0.32), 0 10px 22px -10px rgb(91 52 224 / 0.75)",
+                  "inset 0 1px 0 0 rgb(255 255 255 / 0.32), 0 10px 22px -10px rgb(110 180 20 / 0.7)",
               },
             },
           }}

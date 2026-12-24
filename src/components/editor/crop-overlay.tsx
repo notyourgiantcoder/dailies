@@ -43,7 +43,7 @@ export function CropOverlay({
             height: `${crop.height * 100}%`,
           }}
           onPointerDown={(event) => drag(event, 0, 0)}
-          className="absolute cursor-move touch-none outline-2 outline-white outline-solid shadow-[0_0_0_200rem_rgb(17_13_28/0.55)]"
+          className="absolute cursor-move touch-none outline-2 outline-white outline-solid shadow-[0_0_0_200rem_rgb(20_22_28/0.55)]"
         >
           {EDGES.flatMap((top) =>
             EDGES.map((left) => {

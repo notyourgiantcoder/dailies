@@ -193,7 +193,7 @@ export function drawShapeDecor(
   const scale = matrix.a;
   gondola.roundRect(scaled.x, scaled.y, width * scale, height * matrix.d, rx * scale);
   ctx.save();
-  ctx.fillStyle = "#2a1d5c";
+  ctx.fillStyle = "#2a2c33";
   ctx.fill(fins);
   ctx.fill(gondola);
   ctx.restore();

@@ -44,7 +44,7 @@
       "target": [
         "dmg"
       ],
-      "icon": "icon.png",
+      "icon": "icon-mac.png",
       "category": "public.app-category.video",
       "identity": null,
       "artifactName": "Blimp-mac-${arch}.${ext}",

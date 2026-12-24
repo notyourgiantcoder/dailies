@@ -299,7 +299,7 @@ function DeleteButton({ recording, onDeleted }: { recording: Recording; onDelete
         </button>
       </AlertDialog.Trigger>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 bg-[rgb(24_12_60/0.38)] backdrop-blur-[3px]" />
+        <AlertDialog.Overlay className="fixed inset-0 bg-[rgb(20_22_28/0.38)] backdrop-blur-[3px]" />
         <AlertDialog.Content className="fixed top-1/2 left-1/2 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 mat p-6 text-ink">
           <AlertDialog.Title className="text-lg font-semibold">
             Delete “{recording.title}”?

@@ -81,7 +81,7 @@ export function CommentList({
   );
 }
 
-const AVATAR_COLOURS = ["#6b43e0", "#e0436b", "#1f8a5b", "#d97a1c", "#2b6fd6", "#8a3fb8"];
+const AVATAR_COLOURS = ["#4f9a0a", "#e0436b", "#1f8a5b", "#d97a1c", "#2b6fd6", "#8a3fb8"];
 
 /** A coloured circle with the first letter, the same colour for the same name. */
 function Initial({ name }: { name: string }) {
@@ -150,7 +150,7 @@ export function CommentBox({
   return (
     <form
       onSubmit={submit}
-      className="rounded-2xl border border-line bg-panel p-2 shadow-[0_1px_2px_rgb(42_24_110/0.06)] transition-shadow focus-within:border-accent/50 focus-within:ring-4 focus-within:ring-accent/10"
+      className="rounded-2xl border border-line bg-panel p-2 shadow-[0_1px_2px_rgb(20_22_28/0.06)] transition-shadow focus-within:border-accent/50 focus-within:ring-4 focus-within:ring-accent/10"
     >
       {!ownName && <NameField />}
       <textarea

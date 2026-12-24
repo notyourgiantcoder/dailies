@@ -120,7 +120,7 @@ export function ShareDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-[rgb(24_12_60/0.32)] backdrop-blur-[3px]" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-[rgb(20_22_28/0.32)] backdrop-blur-[3px]" />
         <Dialog.Content
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => {
@@ -129,7 +129,7 @@ export function ShareDialog({
           style={{
             width: isWide ? "min(58rem, calc(100vw - 2rem))" : "min(35rem, calc(100vw - 2rem))",
           }}
-          className="step-in fixed top-1/2 left-1/2 z-50 flex max-h-[min(44rem,calc(100dvh-2rem))] -translate-1/2 flex-col overflow-hidden rounded-[1.5rem] bg-panel text-ink shadow-[0_0_0_1px_var(--line),0_40px_90px_-30px_rgb(42_24_110/0.5)] transition-[width] duration-300 ease-(--settle)"
+          className="step-in fixed top-1/2 left-1/2 z-50 flex max-h-[min(44rem,calc(100dvh-2rem))] -translate-1/2 flex-col overflow-hidden rounded-[1.5rem] bg-panel text-ink shadow-[0_0_0_1px_var(--line),0_40px_90px_-30px_rgb(20_22_28/0.5)] transition-[width] duration-300 ease-(--settle)"
         >
           <Dialog.Title className="sr-only">Share “{recording.title}”</Dialog.Title>
           <Tabs.Root
@@ -478,7 +478,7 @@ function EmailPane({ recording }: { recording: Recording }) {
       `<p style="margin:0 0 12px">${escapeHtml(message.trim()).replace(/\n/g, "<br>")}</p>`,
     style === "thumbnail" &&
       `<a href="${url}"><img src="${thumbnail}" alt="${escapeHtml(recording.title)}" width="480" style="display:block;width:480px;max-width:100%;border-radius:12px;border:0"></a>`,
-    `<p style="margin:10px 0 0"><a href="${url}" style="color:#6b43e0;font-weight:600">${escapeHtml(words)}</a></p>`,
+    `<p style="margin:10px 0 0"><a href="${url}" style="color:#4f9a0a;font-weight:600">${escapeHtml(words)}</a></p>`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -666,7 +666,7 @@ function EmbedPane({ recording }: { recording: Recording }) {
           src={src}
           title="How the embed looks"
           style={{ aspectRatio: shape }}
-          className="w-full rounded-xl border-0 bg-[#0d0a16] shadow-[0_20px_50px_-24px_rgb(42_24_110/0.5)]"
+          className="w-full rounded-xl border-0 bg-[#0f1013] shadow-[0_20px_50px_-24px_rgb(20_22_28/0.5)]"
           allow="fullscreen"
         />
       }

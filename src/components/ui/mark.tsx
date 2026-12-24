@@ -1,108 +1,122 @@
 "use client";
 
 import { useId } from "react";
-import { BLIMP } from "@/lib/blimp";
 
-/** Places the blimp in the middle of the 824-wide tile, in the tile's own units. */
-const SCALE = 9.2;
-const PLACE = `translate(${412 - 28.4 * SCALE} ${420 - 21.75 * SCALE}) scale(${SCALE})`;
+/** The airship's outline, nose to the left, in its own frame around its middle. */
+const ENVELOPE =
+  "M-420 0C-420 -140 -260 -220 0 -220C260 -220 460 -130 540 0C460 130 260 220 0 220C-260 220 -420 140 -420 0Z";
+const GONDOLA =
+  "M-120 190H80a40 40 0 0 1 40 40V275a40 40 0 0 1 -40 40H-120a40 40 0 0 1 -40 -40V230a40 40 0 0 1 40 -40Z";
+const FINS = ["M330 -120L480 -330H585L520 -60Z", "M330 120L480 330H585L520 60Z"];
+const EYES = [
+  { x: -275, y: -55 },
+  { x: -135, y: -95 },
+];
+/** Where the airship flies on the tile: tilted nose up, small enough to show all of it. */
+const FLIGHT = "translate(400 430) rotate(-12) scale(0.62)";
 
 /**
- * The app icon: the blimp on a light tile, lit by a violet glow rising from one corner. Its
- * fins and gondola are ink, its envelope the accent colour, each softly lit from above.
+ * The app icon: a whole dark airship flying across a lime tile, nose up and eyes up, with
+ * speed lines behind it and a red recording light on its gondola.
  */
 export function Mark({ className }: { className?: string }) {
   const id = useId().replace(/:/g, "");
-  const url = (name: string) => `url(#${id}-${name})`;
-  const rim = (name: string, shape: React.ReactNode, opacity: number) => (
-    <g clipPath={url(`clip-${name}`)}>
-      <g
-        fill="none"
-        stroke="#fff"
-        strokeWidth={1.8}
-        strokeOpacity={opacity}
-        filter={url("rim-blur")}
-      >
-        {shape}
-      </g>
-    </g>
-  );
-  const fins = <path d={BLIMP.fins} />;
-  const body = <path d={BLIMP.body} />;
-  const gondola = <rect {...BLIMP.gondola} />;
+  const name = (part: string) => `${id}-${part}`;
+  const url = (part: string) => `url(#${name(part)})`;
 
   return (
     <svg viewBox="0 0 824 824" className={className} aria-hidden="true">
       <defs>
-        <clipPath id={`${id}-tile`}>
+        <clipPath id={name("tile")}>
           <rect width="824" height="824" rx="185" />
         </clipPath>
-        <clipPath id={`${id}-clip-fins`}>{fins}</clipPath>
-        <clipPath id={`${id}-clip-body`}>{body}</clipPath>
-        <clipPath id={`${id}-clip-gondola`}>{gondola}</clipPath>
-        <filter id={`${id}-glow`} x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="120" />
-        </filter>
-        <filter id={`${id}-rim-blur`} x="-10%" y="-10%" width="120%" height="120%">
-          <feGaussianBlur stdDeviation="0.7" />
-        </filter>
-        <filter id={`${id}-drop`} x="-30%" y="-30%" width="160%" height="180%">
-          <feDropShadow
-            dx="0"
-            dy="3.2"
-            stdDeviation="3.4"
-            floodColor="#3b1fa8"
-            floodOpacity="0.32"
-          />
-        </filter>
-        <linearGradient id={`${id}-edge`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.9" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0.2" />
+        <linearGradient id={name("lime")} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#d4fa78" />
+          <stop offset="1" stopColor="#84d42a" />
         </linearGradient>
-        <linearGradient id={`${id}-ink`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#352b4d" />
-          <stop offset="1" stopColor="#110d1c" />
-        </linearGradient>
-        <linearGradient id={`${id}-envelope`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#9a7af7" />
-          <stop offset="0.55" stopColor="#6b43e0" />
-          <stop offset="1" stopColor="#5630c4" />
-        </linearGradient>
-        <radialGradient id={`${id}-shine`} cx="0.4" cy="0.15" r="0.5">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.45" />
+        <radialGradient id={name("shine")} cx="0.22" cy="0.1" r="0.65">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.6" />
           <stop offset="1" stopColor="#fff" stopOpacity="0" />
         </radialGradient>
+        <radialGradient id={name("hull")} cx="0.3" cy="0.22" r="0.95">
+          <stop offset="0" stopColor="#4a4c55" />
+          <stop offset="0.4" stopColor="#2a2b31" />
+          <stop offset="1" stopColor="#121316" />
+        </radialGradient>
+        <linearGradient id={name("fin")} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#34363d" />
+          <stop offset="1" stopColor="#16171b" />
+        </linearGradient>
+        <radialGradient id={name("rec")} cx="0.38" cy="0.35" r="0.7">
+          <stop offset="0" stopColor="#ff8a95" />
+          <stop offset="0.6" stopColor="#ff3b4e" />
+          <stop offset="1" stopColor="#d81f33" />
+        </radialGradient>
+        <radialGradient id={name("glow")}>
+          <stop offset="0" stopColor="#ff4d5e" stopOpacity="0.75" />
+          <stop offset="1" stopColor="#ff4d5e" stopOpacity="0" />
+        </radialGradient>
+        <filter id={name("drop")} x="-40%" y="-40%" width="180%" height="180%">
+          <feDropShadow
+            dx="-6"
+            dy="22"
+            stdDeviation="22"
+            floodColor="#2d5a00"
+            floodOpacity="0.35"
+          />
+        </filter>
       </defs>
-
       <g clipPath={url("tile")}>
-        <rect width="824" height="824" fill="#f4f0ff" />
-        <g filter={url("glow")}>
-          <ellipse cx="860" cy="880" rx="420" ry="330" fill="#6b43e0" opacity="0.85" />
-          <ellipse cx="-20" cy="-20" rx="300" ry="260" fill="#fff" />
-          <ellipse cx="20" cy="800" rx="220" ry="200" fill="#d9ccff" />
-          <ellipse cx="800" cy="40" rx="200" ry="170" fill="#e4dbff" />
+        <rect width="824" height="824" fill={url("lime")} />
+        <rect width="824" height="824" fill={url("shine")} />
+        <g transform={FLIGHT} filter={url("drop")}>
+          <g stroke="#fff" strokeOpacity="0.55" strokeWidth="16" strokeLinecap="round">
+            <path d="M-470 -150H-560" />
+            <path d="M-500 -40H-640" />
+            <path d="M-470 70H-570" />
+          </g>
+          {FINS.map((fin) => (
+            <path key={fin} d={fin} fill={url("fin")} />
+          ))}
+          <path d={GONDOLA} fill="#1a1b20" />
+          <circle cx="-40" cy="262" r="62" fill={url("glow")} />
+          <circle cx="-40" cy="262" r="21" fill={url("rec")} />
+          <path d={ENVELOPE} fill={url("hull")} />
+          <path
+            d="M-420 0C-200 -40 260 -40 540 0"
+            fill="none"
+            stroke="#fff"
+            strokeOpacity="0.07"
+            strokeWidth="9"
+          />
+          <path
+            d="M-398 -70C-340 -180 -170 -214 20 -210"
+            fill="none"
+            stroke="#fff"
+            strokeOpacity="0.24"
+            strokeWidth="12"
+            strokeLinecap="round"
+          />
+          {EYES.map(({ x, y }) => (
+            <g key={x} transform={`translate(${x} ${y}) rotate(12)`}>
+              <ellipse rx="58" ry="72" fill="#fff" />
+              <circle cx="-18" cy="-28" r="25" fill="#111" />
+              <circle cx="-25" cy="-36" r="7.5" fill="#fff" />
+            </g>
+          ))}
         </g>
       </g>
       <rect
-        x="2"
-        y="2"
-        width="820"
-        height="820"
-        rx="183"
+        x="3"
+        y="3"
+        width="818"
+        height="818"
+        rx="182"
         fill="none"
-        stroke={url("edge")}
-        strokeWidth="4"
+        stroke="#fff"
+        strokeOpacity="0.4"
+        strokeWidth="6"
       />
-
-      <g transform={PLACE} filter={url("drop")}>
-        <path d={BLIMP.fins} fill={url("ink")} />
-        {rim("fins", fins, 0.2)}
-        <path d={BLIMP.body} fill={url("envelope")} />
-        <rect width="58" height="32" fill={url("shine")} clipPath={url("clip-body")} />
-        {rim("body", body, 0.45)}
-        <rect className="mark-dot" {...BLIMP.gondola} fill={url("ink")} />
-        {rim("gondola", gondola, 0.2)}
-      </g>
     </svg>
   );
 }

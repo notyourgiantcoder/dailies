@@ -17,7 +17,7 @@ export function EmbedPlayer({
 }) {
   const { playback, clips } = usePlayback(recording, recording.edit);
   return (
-    <main className="grid h-dvh place-items-center overflow-hidden bg-[#0d0a16]">
+    <main className="grid h-dvh place-items-center overflow-hidden bg-[#0f1013]">
       <Player
         recording={recording}
         edit={recording.edit}

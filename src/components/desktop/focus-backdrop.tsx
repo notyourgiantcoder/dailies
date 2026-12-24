@@ -42,7 +42,7 @@ export function FocusBackdrop({ desktop }: { desktop: DesktopBridge }) {
         className="absolute -inset-12 bg-cover bg-center blur-2xl saturate-[1.1]"
         style={{ backgroundImage: `url(${frame.backdrop})` }}
       />
-      <div className="absolute inset-0 bg-[rgb(17_13_28/0.18)]" />
+      <div className="absolute inset-0 bg-[rgb(20_22_28/0.18)]" />
     </div>
   );
 }

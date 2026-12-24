@@ -423,12 +423,12 @@ function SetupPreview({
   const face = stream ? (
     <LiveVideo stream={stream} className="size-full -scale-x-100 object-cover" />
   ) : (
-    <span className="grid size-full place-items-center bg-[#2a1d5c] text-white/60">
+    <span className="grid size-full place-items-center bg-[#2a2c33] text-white/60">
       <Camera className="size-[30%]" />
     </span>
   );
   return (
-    <div className="mat relative aspect-video w-full overflow-hidden bg-[radial-gradient(120%_90%_at_0%_0%,#efe9ff,transparent_60%),linear-gradient(135deg,#b4a1f5,#7350e4)] p-[5%]">
+    <div className="mat relative aspect-video w-full overflow-hidden bg-[radial-gradient(120%_90%_at_0%_0%,#efe9ff,transparent_60%),linear-gradient(135deg,#c9ec8f,#5aa812)] p-[5%]">
       {source === "screen" ? (
         <>
           <div className="grid size-full grid-rows-[auto_1fr] overflow-hidden rounded-[0.9rem] bg-white/92 shadow-[0_24px_60px_-24px_rgb(42_29_92/0.6)]">

@@ -144,7 +144,7 @@ export const NotionMark = () => (
   </svg>
 );
 export const EmailMark = () => (
-  <Tile color="#6b43e0">
+  <Tile color="#4f9a0a">
     <path d="M6 8h12v8H6z" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" />
     <path d="m6 8 6 4.6L18 8" fill="none" stroke="#fff" strokeWidth="1.6" />
   </Tile>
