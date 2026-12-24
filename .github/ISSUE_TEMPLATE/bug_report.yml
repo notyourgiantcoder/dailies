@@ -1,0 +1,37 @@
+name: Something's broken
+description: A recording, the editor, a link or the desktop app didn't do what you expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for telling us. A few details help us see what you saw.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+      placeholder: I pressed Stop in the edge tab and the link wasn't copied…
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options:
+        - Desktop app on Windows
+        - Desktop app on macOS
+        - Desktop app on Linux
+        - The website, in my browser
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: If you know it. Leave it empty for the website.
+      placeholder: "0.1.6"
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, a share link, or errors from the console help a lot. Please leave out anything private.

@@ -63,3 +63,16 @@ jobs:
         with:
           files: dist/*
           make_latest: true
+          # What changed is listed under the downloads.
+          generate_release_notes: true
+          body: |
+            ### Download
+
+            | | |
+            | --- | --- |
+            | **Windows** | [Blimp-Setup.exe](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Blimp-Setup.exe) |
+            | **Mac, Apple silicon** | [Blimp-mac-arm64.dmg](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Blimp-mac-arm64.dmg) |
+            | **Mac, Intel** | [Blimp-mac-x64.dmg](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Blimp-mac-x64.dmg) |
+            | **Linux** | [Blimp-linux.AppImage](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Blimp-linux.AppImage) |
+
+            The app isn't signed yet, so Windows and macOS ask you to confirm it the first time. Links and editing live at https://getblimp.vercel.app.

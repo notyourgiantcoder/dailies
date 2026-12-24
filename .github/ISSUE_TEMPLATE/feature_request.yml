@@ -1,0 +1,16 @@
+name: An idea
+description: Something Blimp could do, or do better.
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Blimp to do?
+      description: What you're trying to get done, and what's in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Sketches, or another app that does it well.
