@@ -46,8 +46,18 @@ export function CameraPanel({
           <Choices
             name="Camera shape"
             options={SHAPES}
+            columns={5}
             value={camera.shape}
-            onChange={(shape) => set({ shape })}
+            onChange={(shape) => {
+              // A wider or taller shape could poke off the stage where the old one fit.
+              const next = { ...camera, shape };
+              const fits = cameraLimits(next, stage);
+              set({
+                shape,
+                x: Math.min(fits.maxX, Math.max(fits.minX, camera.x)),
+                y: Math.min(fits.maxY, Math.max(fits.minY, camera.y)),
+              });
+            }}
           />
           <div className="flex items-center gap-4">
             <div className="grid w-32 shrink-0 grid-cols-3 rounded-xl bg-hover p-1">

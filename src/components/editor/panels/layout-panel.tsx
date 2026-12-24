@@ -35,6 +35,21 @@ function Diagram({ layout }: { layout: Layout }) {
           </>
         )}
         {layout === "screen" && screen}
+        {(layout === "cutout-left" || layout === "cutout-right") && (
+          <>
+            <span
+              className={`absolute inset-y-[8%] w-[70%] rounded-[3px] bg-soft/45 ${layout === "cutout-left" ? "right-0" : "left-0"}`}
+            />
+            <svg
+              viewBox="0 0 20 28"
+              className={`absolute -bottom-1.5 h-[112%] text-accent ${layout === "cutout-left" ? "left-0" : "right-0 -scale-x-100"}`}
+              fill="currentColor"
+            >
+              <circle cx="10" cy="8" r="5.2" />
+              <path d="M0 28c0-8 4.4-13.5 10-13.5S20 20 20 28z" />
+            </svg>
+          </>
+        )}
         {layout === "camera" && <span className="absolute inset-0 rounded-[3px] bg-accent" />}
       </span>
     </span>

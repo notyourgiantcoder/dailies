@@ -17,6 +17,7 @@ import {
   ratiosOf,
   type Sources,
 } from "@/render/scene";
+import { createPersonSegmenter, type PersonSegmenter, usesCutout } from "@/render/segment";
 import { LoadingBoxes } from "./loading-boxes";
 import type { Playback } from "./playback";
 import { backgroundPath, usePicture } from "./use-picture";
@@ -66,10 +67,18 @@ export function Stage({
   const hasCamera = Boolean(recording.tracks.camera);
   const [isLoaded, setIsLoaded] = useState(!playback);
   const [ratio, setRatio] = useState(() => expectedRatios({}, hasScreen, hasCamera));
+  const segmenter = usePersonSegmenter(hasCamera && usesCutout(edit));
   const checkLoaded = () => {
     const videos = [screen.current, camera.current].filter((video) => video !== null);
     if (videos.every((video) => video.readyState >= 2)) setIsLoaded(true);
   };
+  // A fast server can finish loading before the page wakes up, and that event isn't sent again.
+  useEffect(() => {
+    const videos = [screen.current, camera.current].filter((video) => video !== null);
+    if (videos.length === 0 || videos.some((video) => video.readyState < 2)) return;
+    const timer = setTimeout(() => setIsLoaded(true));
+    return () => clearTimeout(timer);
+  }, []);
 
   // Everything a redraw needs, so drawing never waits for React.
   const drawn = useRef<{ boxes: Boxes | null; stage: Size | null; glideUntil: number }>({
@@ -98,6 +107,10 @@ export function Stage({
         const boxes = mixBoxes(last.boxes, frame.boxes, GLIDE_STEP);
         frame = finishFrame({ ...frame, edit, raw, boxes });
       }
+      if (frame.boxes.cut === "cutout" && segmenter && sources.camera) {
+        const { image, width, height } = sources.camera;
+        sources.cameraMask = segmenter.maskOf(image, width, height);
+      }
       last.boxes = frame.boxes;
       last.stage = stage;
       const isSolid = isEditing && !playback?.getState().isPlaying;
@@ -114,6 +127,7 @@ export function Stage({
     isEditing,
     playback,
     captions,
+    segmenter,
   ]);
 
   useEffect(() => {
@@ -169,6 +183,7 @@ export function Stage({
           playsInline
           onLoadedMetadata={reportRatio}
           onLoadedData={checkLoaded}
+          onCanPlay={checkLoaded}
         />
       )}
       {playback && hasCamera && (
@@ -181,6 +196,7 @@ export function Stage({
           muted={hasScreen}
           onLoadedMetadata={reportRatio}
           onLoadedData={checkLoaded}
+          onCanPlay={checkLoaded}
         />
       )}
       {size && (
@@ -200,6 +216,30 @@ export function Stage({
       {size && children?.(size)}
     </div>
   );
+}
+
+/** Loads the person finder the first time a cut-out is needed, and keeps it while it is. */
+function usePersonSegmenter(isNeeded: boolean) {
+  const [segmenter, setSegmenter] = useState<PersonSegmenter | null>(null);
+  useEffect(() => {
+    if (!isNeeded) return;
+    let made: PersonSegmenter | null = null;
+    let isGone = false;
+    createPersonSegmenter()
+      .then((ready) => {
+        if (isGone) return ready.close();
+        made = ready;
+        setSegmenter(ready);
+      })
+      // Without it, cut-outs show the camera in a plain box, which still works.
+      .catch((error: unknown) => console.warn("Couldn't load the cut-out", error));
+    return () => {
+      isGone = true;
+      made?.close();
+      setSegmenter(null);
+    };
+  }, [isNeeded]);
+  return segmenter;
 }
 
 const isBetweenPictures = (video: HTMLVideoElement | null) =>

@@ -1,5 +1,6 @@
 import "@fontsource-variable/source-serif-4/wght.css";
 import "@fontsource-variable/source-serif-4/wght-italic.css";
+import "@fontsource-variable/caveat/wght.css";
 import { ChevronDown, Download, LogIn } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
@@ -14,7 +15,7 @@ import { Hero } from "./hero";
 import { SECTIONS } from "./sections";
 import { SiteNav } from "./site-nav";
 import { Sky } from "./sky";
-import { StudioDemo } from "./studio-demo";
+import { ProductVideo } from "./product-video";
 import { TakeStory } from "./take-story";
 import "./landing.css";
 
@@ -71,7 +72,7 @@ export function LandingPage() {
               style={delay(1050)}
               className="rise-up relative z-10 mx-auto mt-[clamp(3rem,8vh,4.5rem)] w-full max-w-6xl px-4 sm:px-7"
             >
-              <StudioDemo />
+              <ProductVideo />
             </div>
           </div>
 

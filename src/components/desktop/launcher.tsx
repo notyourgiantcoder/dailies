@@ -28,6 +28,7 @@ import { type ControlStyle, useControlStyle } from "@/components/recorder/use-co
 import { type RecordingMode, useRecordingMode } from "@/components/recorder/use-recording-mode";
 import { Mark } from "@/components/ui/mark";
 import { api, sharePath } from "@/lib/api";
+import type { CursorTrack } from "@/lib/recording";
 import { SITE_URL } from "@/lib/project";
 import { DEFAULT_BACKDROP } from "@/lib/backdrops";
 import type {
@@ -40,6 +41,10 @@ import type {
 import { useRecorder } from "@/recorder/use-recorder";
 
 type Mode = "display" | "window" | "area" | "camera";
+
+const CURSOR_EVERY_MS = 80;
+/** Matches what the server keeps. Ten minutes of busy pointing fits. */
+const CURSOR_LIMIT = 12_000;
 
 const MODES: { value: Mode; label: string; icon: ReactNode }[] = [
   { value: "display", label: "Display", icon: <Monitor /> },
@@ -133,17 +138,54 @@ export function Launcher({
   const isScreenshot = recordingMode === "screenshot";
   // A screenshot of just the camera isn't a thing, so it falls back to the display.
   const mode: Mode = isScreenshot && pickedMode === "camera" ? "display" : pickedMode;
+  // Where the pointer went during the take, for Studio's auto zoom.
+  const cursorTrack = useRef<CursorTrack>([]);
   /** Studio opens the editor. Instant copies the link and says so, and opens nothing. */
   const finish = useCallback(
     (id: string) => {
-      if (recordingMode === "studio") return desktop.open(`/v/${id}?studio`);
+      const cursor = cursorTrack.current;
+      cursorTrack.current = [];
+      // Saved before Studio opens, so its auto zoom finds it. It's a bonus, so it never blocks.
+      const saved =
+        cursor.length > 1
+          ? api.updateRecording(id, { cursor }).catch(() => undefined)
+          : Promise.resolve();
+      if (recordingMode === "studio") return void saved.then(() => desktop.open(`/v/${id}?studio`));
       desktop.copyText(new URL(sharePath(id), location.origin).href);
       desktop.showShared(id);
     },
     [desktop, recordingMode],
   );
   const recorder = useRecorder(finish, { staysAfterSave: true, writesNotes: hasAi });
-  const { state, capture, elapsedMs, recordingId } = recorder;
+  const { state, capture, elapsedMs, recordingId, readElapsedMs } = recorder;
+
+  const isRecording = state.phase === "recording";
+  useEffect(() => {
+    if (state.phase === "countdown") cursorTrack.current = [];
+  }, [state.phase]);
+  useEffect(() => {
+    const read = desktop.cursor;
+    if (!isRecording || !read) return;
+    let isWaiting = false;
+    const timer = setInterval(() => {
+      if (isWaiting || cursorTrack.current.length >= CURSOR_LIMIT) return;
+      isWaiting = true;
+      const atMs = Math.round(readElapsedMs());
+      void read()
+        .then((point) => {
+          if (!point) return;
+          const last = cursorTrack.current.at(-1);
+          const x = Math.round(point.x * 1000) / 1000;
+          const y = Math.round(point.y * 1000) / 1000;
+          // Only changes, plus one a second, keep a long take small.
+          if (last && last[1] === x && last[2] === y && atMs - last[0] < 1000) return;
+          cursorTrack.current.push([atMs, x, y]);
+        })
+        .catch(() => undefined)
+        .finally(() => (isWaiting = false));
+    }, CURSOR_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [desktop, isRecording, readElapsedMs]);
 
   const refresh = useCallback(() => {
     desktop

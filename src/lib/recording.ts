@@ -54,6 +54,21 @@ export const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
 export const AUDIO_TYPES = ["audio/webm", "audio/mp4", "audio/ogg"];
 
 /** What the browser is allowed to know about a recording. */
+/**
+ * Where the pointer was while recording, from the desktop app: [ms into the video, x, y], with
+ * x and y from 0 to 1 across the recorded display. Studio's auto zoom works from it.
+ */
+export const cursorSchema = z
+  .array(
+    z.tuple([
+      z.number().int().min(0).max(MAX_DURATION_MS),
+      z.number().min(-1).max(2),
+      z.number().min(-1).max(2),
+    ]),
+  )
+  .max(12_000);
+export type CursorTrack = z.infer<typeof cursorSchema>;
+
 export type Recording = {
   id: string;
   kind: "video" | "screenshot";
@@ -68,6 +83,10 @@ export type Recording = {
   sharedVersion?: string;
   /** Missing when AI never looked at it. */
   ai?: AiNotes;
+  /** Missing unless it was recorded in the desktop app, of a display or an area. */
+  cursor?: CursorTrack;
+  /** Goes up by one with each saved edit, so editors working together can tell what's new. */
+  editVersion?: number;
   /** Missing while there is no link preview that matches the latest edit. */
   posterVersion?: string;
   createdAt: string;
@@ -124,7 +143,7 @@ export const completeSchema = z.object({
 });
 
 export const updateRecordingSchema = z
-  .object({ title: z.string().trim().min(1).max(120), edit: editSchema })
+  .object({ title: z.string().trim().min(1).max(120), edit: editSchema, cursor: cursorSchema })
   .partial();
 
 export const createCommentSchema = z.object({

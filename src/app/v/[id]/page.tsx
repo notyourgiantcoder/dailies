@@ -39,7 +39,7 @@ export default async function Page({ params, searchParams }: Props) {
   const found = await loadRecording(id);
   if (!found) notFound();
 
-  const { recording, isOwner } = found;
+  const { recording, isOwner, canEdit, teamName } = found;
   if (recording.status !== "ready") return <WaitingPage />;
   if (recording.kind === "screenshot") {
     // Nothing to watch, so its owner goes back to editing.
@@ -55,6 +55,8 @@ export default async function Page({ params, searchParams }: Props) {
       recording={recording}
       initialComments={await listComments(id)}
       isOwner={isOwner}
+      canEdit={canEdit}
+      teamName={teamName}
       startInStudio={query.studio !== undefined}
       justShared={
         isOwner && query.shared !== undefined ? { copied: query.shared === "copied" } : null

@@ -24,9 +24,19 @@ import {
 import type { Caption } from "@/lib/words";
 import { drawCaption } from "./captions";
 import { changesPicture, drawMark, drawPictureMarks } from "./marks";
+import { drawShapeDecor, isPlainBox, shapePath } from "./shapes";
 import type { Ctx } from "./wallpapers";
 
-export type Sources = { screen?: Picture; camera?: Picture; background?: Picture };
+/**
+ * `cameraMask` is how sure a segmenter is that each spot of the camera is the person, in its
+ * alpha. Cut-outs need it, and show the plain camera until it comes.
+ */
+export type Sources = {
+  screen?: Picture;
+  camera?: Picture;
+  background?: Picture;
+  cameraMask?: Picture;
+};
 
 /** One moment, fully worked out: what goes where, before anything is drawn. */
 export type Frame = {
@@ -136,6 +146,7 @@ const shrink = (box: Box, by: number, { x, y }: { x: number; y: number }): Box =
  */
 export function createSceneRenderer() {
   const backgroundFor = createBackgroundCache();
+  const cutoutLayer = createLayer();
 
   /**
    * `isSolid` skips fades, so a mark can be seen while it is being edited. `captions` are the
@@ -164,7 +175,9 @@ export function createSceneRenderer() {
     const drawScreen = () => {
       if (!sources.screen || boxes.screen.opacity <= 0) return;
       const box = boxes.screen;
-      framed(ctx, box, edit.frame.shadow, stage, () => {
+      const outline = (path: CanvasPath) =>
+        void path.roundRect(box.x, box.y, box.width, box.height, box.radius);
+      framed(ctx, box, edit.frame.shadow, stage, outline, () => {
         if (boxes.bar > 0) drawWindowBar(ctx, box, boxes.bar, edit.frame);
         const area = below(box, boxes.bar);
         const zoom = main === "screen" ? frame.zoom : NO_ZOOM;
@@ -177,8 +190,27 @@ export function createSceneRenderer() {
       if (!sources.camera || boxes.camera.opacity <= 0) return;
       const box = boxes.camera;
       const isMain = main === "camera";
-      framed(ctx, box, isMain ? edit.frame.shadow : edit.camera.shadow, stage, () => {
-        const rect = pictureRect(box, frame.crops.camera, isMain ? frame.zoom : NO_ZOOM);
+      const rect = pictureRect(box, frame.crops.camera, isMain ? frame.zoom : NO_ZOOM);
+      if (boxes.cut === "cutout" && sources.cameraMask) {
+        drawCutout(ctx, sources.camera, sources.cameraMask, rect, box, edit, stage, cutoutLayer);
+        return;
+      }
+      const shape = boxes.cut === "cutout" ? null : boxes.cut;
+      const seconds = (timeMs ?? 0) / 1000;
+      const outline = (path: CanvasPath) => {
+        if (!shape || isPlainBox(shape))
+          path.roundRect(box.x, box.y, box.width, box.height, box.radius);
+        else return shapePath(shape, box, seconds);
+      };
+      const shadow = isMain ? edit.frame.shadow : edit.camera.shadow;
+      // The blimp's fins and gondola sit behind its envelope, as in the logo.
+      if (shape) {
+        ctx.save();
+        ctx.globalAlpha = clamp(box.opacity, 0, 1);
+        drawShapeDecor(ctx, shape, box);
+        ctx.restore();
+      }
+      framed(ctx, box, shadow, stage, outline, () => {
         drawPicture(ctx, sources.camera!, rect, box, edit.camera.isMirrored);
         if (isMain) drawPictureMarks(ctx, pictureMarks, picture, view);
       });
@@ -196,24 +228,91 @@ export function createSceneRenderer() {
   };
 }
 
-/** Casts a shadow, then draws inside a rounded box. */
-function framed(ctx: Ctx, box: Box, shadow: number, stage: Size, paint: () => void) {
+/**
+ * Casts a shadow, then draws inside an outline. `outline` adds a rounded box to the current
+ * path, or returns a path of its own for the other shapes.
+ */
+function framed(
+  ctx: Ctx,
+  box: Box,
+  shadow: number,
+  stage: Size,
+  outline: (path: CanvasPath) => Path2D | void,
+  paint: () => void,
+) {
   const unit = longSide(stage);
   ctx.save();
   ctx.globalAlpha = clamp(box.opacity, 0, 1);
   ctx.beginPath();
-  ctx.roundRect(box.x, box.y, box.width, box.height, box.radius);
+  const own = outline(ctx) ?? undefined;
+  const fill = () => (own ? ctx.fill(own) : ctx.fill());
   if (shadow > 0) {
     ctx.save();
     ctx.shadowColor = `rgb(10 4 30 / ${0.5 * shadow})`;
     ctx.shadowBlur = 0.045 * shadow * unit;
     ctx.shadowOffsetY = 0.012 * shadow * unit;
     ctx.fillStyle = "#000";
-    ctx.fill();
+    fill();
     ctx.restore();
   }
-  ctx.clip();
+  if (own) ctx.clip(own);
+  else ctx.clip();
   paint();
+  ctx.restore();
+}
+
+type Layer = () => { canvas: HTMLCanvasElement | OffscreenCanvas; ctx: Ctx };
+
+/** A spare canvas, made once and reused, for drawing a cut-out before it goes on the stage. */
+function createLayer(): Layer {
+  let made: ReturnType<Layer> | null = null;
+  return () => {
+    if (made) return made;
+    const canvas =
+      typeof OffscreenCanvas !== "undefined"
+        ? new OffscreenCanvas(1, 1)
+        : document.createElement("canvas");
+    made = { canvas, ctx: canvas.getContext("2d") as Ctx };
+    return made;
+  };
+}
+
+/** The speaker alone, their background taken away by the mask, standing on the stage. */
+function drawCutout(
+  ctx: Ctx,
+  camera: Picture,
+  mask: Picture,
+  rect: Rect,
+  box: Box,
+  edit: Edit,
+  stage: Size,
+  layer: Layer,
+) {
+  const { canvas, ctx: own } = layer();
+  const width = Math.max(1, Math.ceil(box.width));
+  const height = Math.max(1, Math.ceil(box.height));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  } else own.clearRect(0, 0, width, height);
+  own.save();
+  own.translate(-box.x, -box.y);
+  drawPicture(own, camera, rect, box, edit.camera.isMirrored);
+  // Keeps only the person. The mask is small, so smoothing it softens the edge nicely.
+  own.globalCompositeOperation = "destination-in";
+  own.imageSmoothingQuality = "high";
+  drawPicture(own, mask, rect, box, edit.camera.isMirrored);
+  own.restore();
+  const unit = longSide(stage);
+  ctx.save();
+  ctx.globalAlpha = clamp(box.opacity, 0, 1);
+  if (edit.camera.shadow > 0) {
+    ctx.shadowColor = `rgb(10 4 30 / ${0.42 * edit.camera.shadow})`;
+    ctx.shadowBlur = 0.03 * edit.camera.shadow * unit;
+    ctx.shadowOffsetX = 0.004 * unit;
+    ctx.shadowOffsetY = 0.008 * edit.camera.shadow * unit;
+  }
+  ctx.drawImage(canvas, box.x, box.y, width, height);
   ctx.restore();
 }
 

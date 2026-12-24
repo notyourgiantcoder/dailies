@@ -20,21 +20,92 @@ import {
   Slash,
 } from "lucide-react";
 import type { Option } from "@/components/ui/choices";
+import { BLIMP } from "@/lib/blimp";
 import type { Aspect, Edit, Layout, MarkType } from "@/lib/edit";
+import { CAMERA_SHAPES, type CameraShape, shapeIconPath } from "@/render/shapes";
+
+/** A person standing beside a screen, facing either way. */
+function CutoutIcon({ side }: { side: "left" | "right" }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={side === "right" ? { transform: "scaleX(-1)" } : undefined}
+    >
+      <rect x="8" y="4" width="14" height="11" rx="2" />
+      <circle cx="6" cy="11" r="2.6" fill="currentColor" stroke="none" />
+      <path d="M1.5 21c0-3.2 2-5.6 4.5-5.6s4.5 2.4 4.5 5.6" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
 
 export const LAYOUTS: Option<Layout>[] = [
   { value: "both", label: "Bubble", icon: <PictureInPicture2 /> },
   { value: "split", label: "Side by side", icon: <Columns2 /> },
   { value: "screen", label: "Screen only", icon: <Monitor /> },
   { value: "camera", label: "Camera only", icon: <UserRound /> },
+  { value: "cutout-left", label: "Cut-out left", icon: <CutoutIcon side="left" /> },
+  { value: "cutout-right", label: "Cut-out right", icon: <CutoutIcon side="right" /> },
 ];
 export const layoutName = (id: Layout) => LAYOUTS.find(({ value }) => value === id)!.label;
 
-export const SHAPES: Option<Edit["camera"]["shape"]>[] = [
-  { value: "circle", label: "Circle", icon: <Circle /> },
-  { value: "rounded", label: "Rounded square", icon: <Square /> },
-  { value: "wide", label: "Wide", icon: <RectangleHorizontal /> },
-];
+const SHAPE_NAMES: Record<CameraShape, string> = {
+  circle: "Circle",
+  rounded: "Rounded square",
+  wide: "Wide",
+  squircle: "Squircle",
+  portrait: "Portrait",
+  arch: "Arch",
+  hexagon: "Hexagon",
+  diamond: "Diamond",
+  blob: "Blob, which gently moves",
+  blimp: "Blimp",
+};
+
+/** Each shape drawn from the same outline the video uses, so the icon is what you get. */
+function ShapeIcon({ shape }: { shape: CameraShape }) {
+  if (shape === "circle") return <Circle />;
+  if (shape === "rounded") return <Square />;
+  if (shape === "wide") return <RectangleHorizontal />;
+  const { d, extra } = shapeIconPath(shape);
+  if (shape === "blimp") {
+    return (
+      <svg
+        viewBox={BLIMP.viewBox}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={4.5}
+        strokeLinejoin="round"
+      >
+        <path d={d} />
+        {extra?.map((path) => (
+          <path key={path} d={path} fill="currentColor" stroke="none" />
+        ))}
+      </svg>
+    );
+  }
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinejoin="round"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+export const SHAPES: Option<Edit["camera"]["shape"]>[] = CAMERA_SHAPES.map((shape) => ({
+  value: shape,
+  label: SHAPE_NAMES[shape],
+  icon: <ShapeIcon shape={shape} />,
+}));
 
 export const WINDOWS: Option<Edit["frame"]["window"]>[] = [
   { value: "none", label: "No window", icon: <SquareDashed /> },

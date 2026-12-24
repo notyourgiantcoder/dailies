@@ -1,5 +1,7 @@
 "use client";
 
+import { Avatar } from "@/components/ui/avatars";
+import type { Person } from "@/lib/team";
 import { Download, HardDrive, ImageIcon, Play, Search, Trash2, Video } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -92,10 +94,14 @@ export function LibraryList({ initial }: { initial: Recording[] }) {
           </span>
           <h2 className="mt-5 text-xl font-semibold">Nothing here yet</h2>
           <p className="mt-2 max-w-[36ch] text-soft">
-            Record in the Blimp desktop app, and each video shows up here with its link.
+            Record here in your browser or in the Blimp desktop app, and each video shows up here
+            with its link.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
-            <ButtonLink href="/#desktop" variant="solid">
+            <ButtonLink href="/record" variant="solid">
+              <Video /> Record in your browser
+            </ButtonLink>
+            <ButtonLink href="/#desktop" variant="outline">
               <Download /> Get the desktop app
             </ButtonLink>
             <ButtonLink href="/settings" variant="outline">
@@ -121,14 +127,17 @@ export function LibraryList({ initial }: { initial: Recording[] }) {
   );
 }
 
-function LibraryItem({
+/** One video or screenshot. In a team's library it shows who made it, and can't be deleted. */
+export function LibraryItem({
   recording,
   index,
   onDeleted,
+  owner,
 }: {
   recording: Recording;
   index: number;
-  onDeleted: () => void;
+  onDeleted?: () => void;
+  owner?: Person;
 }) {
   const { id, kind, edit, sharedVersion } = recording;
   const isScreenshot = kind === "screenshot";
@@ -187,12 +196,19 @@ function LibraryItem({
         <h2 className="mt-2.5 truncate px-1.5 font-semibold">{recording.title}</h2>
       </Link>
       <div className="relative z-10 flex items-center justify-between gap-2 pr-0.5 pl-3">
-        <LocalDate iso={recording.createdAt} className="text-sm text-soft" />
+        {owner ? (
+          <span className="flex min-w-0 items-center gap-2 text-sm text-soft">
+            <Avatar person={owner} size={22} />
+            <span className="truncate">{owner.name}</span>
+          </span>
+        ) : (
+          <LocalDate iso={recording.createdAt} className="text-sm text-soft" />
+        )}
         <span className="flex">
           {(!isScreenshot || sharedVersion) && (
             <CopyLinkButton recordingId={recording.id} iconClassName={ICON_BUTTON} />
           )}
-          <DeleteButton recording={recording} onDeleted={onDeleted} />
+          {onDeleted && <DeleteButton recording={recording} onDeleted={onDeleted} />}
         </span>
       </div>
     </li>

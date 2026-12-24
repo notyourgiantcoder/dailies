@@ -7,6 +7,7 @@ import { useEditor } from "@/components/editor/use-editor";
 import { backgroundPath, loadPicture, usePicture } from "@/components/player/use-picture";
 import { Button } from "@/components/ui/button";
 import { saveFile } from "@/components/ui/save-file";
+import { SlackButton } from "@/components/ui/slack-button";
 import { api, imagePath, sharePath } from "@/lib/api";
 import type { Edit } from "@/lib/edit";
 import type { Recording } from "@/lib/recording";
@@ -70,6 +71,7 @@ export function ScreenshotEditor({ recording: loaded }: { recording: Recording }
             done="Saved"
             onRun={async () => saveFile(await toPng(), `${recording.title}.png`)}
           />
+          <SlackButton recordingId={recording.id} />
           <ActionButton
             icon={<Link2 />}
             label={isOutOfDate ? "Update link" : "Share link"}

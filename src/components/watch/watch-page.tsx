@@ -6,11 +6,13 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { ExportDialog } from "@/components/editor/export-dialog";
 import { useEditor } from "@/components/editor/use-editor";
+import { useLive } from "@/components/editor/use-live";
 import { Player } from "@/components/player/player";
 import { Scrubber } from "@/components/player/scrubber";
 import { usePlayback } from "@/components/player/use-playback";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
+import { SlackButton } from "@/components/ui/slack-button";
 import { LocalDate } from "@/components/ui/local-date";
 import { Room } from "@/components/ui/room";
 import type { Playback } from "@/components/player/playback";
@@ -20,6 +22,7 @@ import { totalLength } from "@/lib/timeline";
 import type { Comment, Recording } from "@/lib/recording";
 import { Comments } from "./comments";
 import { noteTabs, SummaryPanel, TranscriptPanel, useNotesArriving } from "./notes";
+import { LiveAvatars, TeamButton } from "./team-controls";
 import { Title } from "./title";
 import { usePoster } from "./use-poster";
 
@@ -27,6 +30,10 @@ type Props = {
   recording: Recording;
   initialComments: Comment[];
   isOwner: boolean;
+  /** The owner, or someone in the team it's shared with. */
+  canEdit: boolean;
+  /** The team it's shared with, if any. */
+  teamName: string | null;
   startInStudio: boolean;
   /** Set straight after an instant recording, to say the link is ready. */
   justShared?: { copied: boolean } | null;
@@ -37,15 +44,19 @@ export function WatchPage({
   recording: loaded,
   initialComments,
   isOwner,
+  canEdit,
+  teamName: initialTeamName,
   startInStudio,
   justShared = null,
 }: Props) {
+  const [teamName, setTeamName] = useState(initialTeamName);
   const [recording, setRecording] = useState(loaded);
-  const editor = useEditor(recording.id, recording.edit);
+  const editor = useEditor(recording.id, recording.edit, recording.editVersion);
   const { playback, clips } = usePlayback(recording, editor.edit);
   usePoster(recording, editor, isOwner);
   const [comments, setComments] = useState(initialComments);
-  const [inStudio, setInStudio] = useState(isOwner && startInStudio);
+  const [inStudio, setInStudio] = useState(canEdit && startInStudio);
+  const live = useLive(recording.id, editor, inStudio && teamName !== null);
   const setTitle = (title: string) => setRecording((current) => ({ ...current, title }));
   // Only the notes and the title they may bring; the editor owns the edit.
   const takeNotes = useCallback(
@@ -62,15 +73,17 @@ export function WatchPage({
         editor={editor}
         playback={playback}
         clips={clips}
-        onTitle={setTitle}
+        onTitle={isOwner ? setTitle : undefined}
         actions={
           <>
+            {teamName && <LiveAvatars teamName={teamName} {...live} />}
             <ExportDialog
               recording={recording}
               title={recording.title}
               edit={editor.edit}
               onOpen={playback.pause}
             />
+            <SlackButton recordingId={recording.id} />
             <CopyLinkButton recordingId={recording.id} variant="solid" />
             <Button variant="accent" onClick={() => setInStudio(false)}>
               <Check /> Done
@@ -89,10 +102,14 @@ export function WatchPage({
             Library
           </ButtonLink>
           {isOwner && (
+            <TeamButton recordingId={recording.id} teamName={teamName} onChange={setTeamName} />
+          )}
+          {canEdit && (
             <Button onClick={() => setInStudio(true)}>
               <SlidersHorizontal /> Edit
             </Button>
           )}
+          <SlackButton recordingId={recording.id} />
           <CopyLinkButton recordingId={recording.id} variant="solid" />
         </>
       }

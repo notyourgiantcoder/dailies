@@ -3,6 +3,7 @@ import type { Edit } from "./edit";
 import type {
   AiNotes,
   Comment,
+  CursorTrack,
   ImageKind,
   MediaKind,
   Recording,
@@ -10,6 +11,7 @@ import type {
   UploadedParts,
   UploadTarget,
 } from "./recording";
+import type { LiveState, TeamSummary, TeamView } from "./team";
 
 /** Typed calls from the browser to our own API. */
 
@@ -58,8 +60,11 @@ export const api = {
     input: { durationMs: number; cameraOffsetMs: number; parts: UploadedParts },
   ): Promise<Recording> => (await send("POST", `/recordings/${id}/complete`, input)).json(),
 
-  updateRecording: (id: string, changes: { title?: string; edit?: Edit }) =>
-    send("PATCH", `/recordings/${id}`, changes),
+  /** Comes back with the edit's version, which teammates' editors use to spot changes. */
+  updateRecording: async (
+    id: string,
+    changes: { title?: string; edit?: Edit; cursor?: CursorTrack },
+  ): Promise<{ editVersion: number }> => (await send("PATCH", `/recordings/${id}`, changes)).json(),
 
   deleteRecording: (id: string) => send("DELETE", `/recordings/${id}`),
 
@@ -74,7 +79,50 @@ export const api = {
 
   saveImage: async (id: string, kind: ImageKind, image: Blob): Promise<{ version: string }> =>
     (await send("PUT", `/recordings/${id}/images/${kind}`, image)).json(),
+
+  /* Teams */
+
+  checkIn: async (id: string, since: number): Promise<LiveState> =>
+    (await send("POST", `/recordings/${id}/live`, { since })).json(),
+
+  /** Leaving the editor. Sent as the page closes, so it can't wait for an answer. */
+  checkOut: (id: string) =>
+    navigator.sendBeacon(
+      `/api/recordings/${id}/live`,
+      new Blob([JSON.stringify({ leave: true })], { type: "application/json" }),
+    ),
+
+  shareWithTeam: (id: string, teamId: string | null) =>
+    send("PUT", `/recordings/${id}/team`, { teamId }),
+
+  listTeams: async (): Promise<TeamSummary[]> => (await send("GET", "/teams")).json(),
+
+  createTeam: async (name: string): Promise<{ id: string }> =>
+    (await send("POST", "/teams", { name })).json(),
+
+  getTeam: async (id: string): Promise<TeamView> => (await send("GET", `/teams/${id}`)).json(),
+
+  renameTeam: (id: string, name: string) => send("PATCH", `/teams/${id}`, { name }),
+
+  deleteTeam: (id: string) => send("DELETE", `/teams/${id}`),
+
+  invite: (id: string, email: string) => send("POST", `/teams/${id}/invites`, { email }),
+
+  cancelInvite: (id: string, email: string) => send("DELETE", `/teams/${id}/invites`, { email }),
+
+  removeMember: (id: string, userId: string) => send("DELETE", `/teams/${id}/members/${userId}`),
+
+  resetJoinCode: async (id: string): Promise<{ joinCode: string }> =>
+    (await send("POST", `/teams/${id}/join-code`)).json(),
+
+  answerInvite: (teamId: string, accept: boolean) =>
+    send("POST", `/team-invites/${teamId}`, { accept }),
+
+  join: async (code: string): Promise<{ id: string }> =>
+    (await send("POST", `/join/${code}`)).json(),
 };
+
+export const joinPath = (code: string) => `/join/${code}`;
 
 export const mediaPath = (id: string, kind: MediaKind) => `/api/recordings/${id}/media/${kind}`;
 /** Pictures change address with every version, so browsers can keep them for good. */

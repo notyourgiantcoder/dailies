@@ -1,5 +1,6 @@
 import { ASPECTS, type Crop, type Edit, type Layout } from "@/lib/edit";
 import { clamp, type ZoomFrame } from "@/lib/timeline";
+import { type CameraShape, SHAPE_RADIUS, SHAPE_RATIO } from "./shapes";
 
 /** Where everything sits on the stage. Pure numbers, in the stage's own pixels. */
 
@@ -12,13 +13,19 @@ export type Boxes = {
   camera: Box;
   /** Height of the window bar at the top of the screen. */
   bar: number;
+  /**
+   * How the camera is cut: a bubble shape, "cutout" for the speaker with their background
+   * taken away, or null for a plain rounded box.
+   */
+  cut: CameraShape | "cutout" | null;
 };
 /** Width divided by height, after cropping. */
 export type Ratios = { screen: number; camera: number };
 
-const CAMERA_RATIO = { circle: 1, rounded: 1, wide: 16 / 9 };
 const BAR_HEIGHT = 0.026;
 const SPLIT = { cameraWidth: 0.23, cameraRatio: 3 / 4 };
+/** The speaker in a cut-out: a portrait slice of the camera, standing on the bottom edge. */
+const CUTOUT = { ratio: 3 / 4, height: 0.88, overlap: 0.42 };
 
 export const longSide = ({ width, height }: Size) => Math.max(width, height);
 
@@ -54,17 +61,66 @@ export function layoutBoxes(layout: Layout, edit: Edit, ratios: Ratios, stage: S
   const screen = framed(ratios.screen, inside, bar);
   const bubble = bubbleBox(camera, stage);
 
+  const cut = camera.shape;
   switch (layout) {
     case "both":
-      return { screen, camera: bubble, bar };
+      return { screen, camera: bubble, bar, cut };
     case "screen":
-      return { screen, camera: { ...bubble, opacity: 0 }, bar };
+      return { screen, camera: { ...bubble, opacity: 0 }, bar, cut };
     case "camera":
       return {
         screen: { ...screen, opacity: 0 },
         camera: framed(ratios.camera, inside),
         bar,
+        cut: null,
       };
+    case "cutout-left":
+    case "cutout-right": {
+      const isLeft = layout === "cutout-left";
+      if (stage.height > stage.width) {
+        // Tall stages: the screen on top, the speaker below it, to one side.
+        const top = framed(ratios.screen, { ...inside, height: inside.height * 0.6 }, bar);
+        const height = stage.height * 0.5;
+        const width = height * CUTOUT.ratio;
+        return {
+          screen: top,
+          camera: {
+            x: isLeft ? inside.x : inside.x + inside.width - width,
+            y: stage.height - height,
+            width,
+            height,
+            radius: 0,
+            opacity: 1,
+          },
+          bar,
+          cut: "cutout",
+        };
+      }
+      const height = stage.height * CUTOUT.height;
+      const width = Math.min(height * CUTOUT.ratio, stage.width * 0.42);
+      // The speaker stands half over the screen's edge, like a presenter beside a slide.
+      const reserve = width * (1 - CUTOUT.overlap);
+      const area = {
+        ...inside,
+        x: isLeft ? inside.x + reserve : inside.x,
+        width: inside.width - reserve,
+      };
+      return {
+        screen: framed(ratios.screen, area, bar),
+        camera: {
+          x: isLeft
+            ? Math.max(0, inside.x - gap * 0.4)
+            : stage.width - width - Math.max(0, gap * 0.6),
+          y: stage.height - height,
+          width,
+          height,
+          radius: 0,
+          opacity: 1,
+        },
+        bar,
+        cut: "cutout",
+      };
+    }
     case "split": {
       const between = Math.max(gap * 0.6, unit * 0.02);
       if (stage.height > stage.width) {
@@ -73,6 +129,7 @@ export function layoutBoxes(layout: Layout, edit: Edit, ratios: Ratios, stage: S
         const height = Math.min(below, inside.width);
         const y = inside.y + (inside.height - top.height - between - height) / 2;
         return {
+          cut: null,
           screen: { ...top, y, radius, opacity: 1 },
           camera: {
             x: inside.x,
@@ -90,6 +147,7 @@ export function layoutBoxes(layout: Layout, edit: Edit, ratios: Ratios, stage: S
       const left = framed(ratios.screen, area, bar);
       const height = Math.min(inside.height, cameraWidth / SPLIT.cameraRatio);
       return {
+        cut: null,
         screen: left,
         camera: {
           x: inside.x + inside.width - cameraWidth,
@@ -106,9 +164,11 @@ export function layoutBoxes(layout: Layout, edit: Edit, ratios: Ratios, stage: S
 }
 
 function bubbleBox({ x, y, size, shape }: Edit["camera"], stage: Size): Box {
-  const width = size * longSide(stage);
-  const height = width / CAMERA_RATIO[shape];
-  const radius = { circle: width / 2, rounded: width * 0.24, wide: width * 0.09 }[shape];
+  // Tall shapes keep the same area as a circle of this size, so none looks oversized.
+  const ratio = SHAPE_RATIO[shape];
+  const width = size * longSide(stage) * (ratio < 1 ? Math.sqrt(ratio) : 1);
+  const height = width / ratio;
+  const radius = (SHAPE_RADIUS[shape] ?? 0) * width;
   return {
     x: x * stage.width - width / 2,
     y: y * stage.height - height / 2,
@@ -162,6 +222,7 @@ export function mixBoxes(a: Boxes, b: Boxes, t: number): Boxes {
     screen: mixBox(a.screen, b.screen, t),
     camera: mixBox(a.camera, b.camera, t),
     bar: lerp(a.bar, b.bar, t),
+    cut: t < 0.5 ? a.cut : b.cut,
   };
 }
 

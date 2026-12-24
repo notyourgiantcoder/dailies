@@ -58,23 +58,12 @@ const step = (name) => console.log(`ok  ${name}`);
 await page.goto(BASE);
 await page.waitForTimeout(900);
 await shot("1-home");
-await page.getByRole("button", { name: "Pause the demo" }).waitFor();
-await page
-  .locator('[data-demo="cobalt"][aria-checked="true"]')
-  .waitFor({ state: "attached", timeout: 15_000 });
-step("plays the Studio demo by itself");
-await page.getByRole("button", { name: "Pause the demo" }).click();
-await page.getByRole("button", { name: "Play the demo" }).waitFor();
-await page.waitForTimeout(700);
-const bubble = page.getByLabel("Try Studio").locator("svg[viewBox='0 0 320 180']");
-await bubble.scrollIntoViewIfNeeded();
-const before = await bubble.boundingBox();
-await page.mouse.move(before.x + 40, before.y + 40);
-await page.mouse.down();
-await page.mouse.move(before.x + 340, before.y - 60, { steps: 6 });
-await page.mouse.up();
-assert.ok((await bubble.boundingBox()).x > before.x + 200);
-step("lets visitors drag the camera in the homepage demo");
+await page.getByRole("button", { name: "Pause the video" }).waitFor({ timeout: 15_000 });
+assert.ok(await page.locator("video[src='/demo/studio.mp4']").evaluate((video) => !video.paused));
+step("plays the Studio video by itself");
+await page.getByRole("button", { name: "Pause the video" }).click();
+await page.getByRole("button", { name: "Play the video" }).waitFor();
+step("lets visitors pause the homepage video");
 const reel = page.getByRole("navigation", { name: "Features" });
 const pick = async (name) => {
   await reel.getByRole("button", { name }).click();
@@ -144,7 +133,10 @@ assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${BASE}
 step("copies the link when recording stops");
 const read = async () => (await page.request.get(`${BASE}/api/recordings/${id}`)).json();
 const saved = await read();
-assert.ok(Math.abs(saved.durationMs - expected) < 500, `length was ${saved.durationMs}, expected ${expected}`);
+assert.ok(
+  Math.abs(saved.durationMs - expected) < 500,
+  `length was ${saved.durationMs}, expected ${expected}`,
+);
 assert.ok(!JSON.stringify(saved).includes("uploadId"), "upload ids must stay on the server");
 step("leaves out paused time and private fields");
 

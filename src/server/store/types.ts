@@ -6,6 +6,10 @@ export type StoredRecording = Omit<Recording, "tracks"> & {
   /** The owner's storage connection holding the files. Missing means Blimp's own storage. */
   storageId?: string;
   tracks: Partial<Record<TrackKind, Track & { uploadId: string }>>;
+  /** The team it's shared with, whose members can edit it too. */
+  teamId?: string;
+  /** Who saved the latest edit, so teammates see who changed it. */
+  editedBy?: string;
 };
 
 export type RecordingChanges = Partial<
@@ -19,6 +23,8 @@ export type RecordingChanges = Partial<
     | "sharedVersion"
     | "posterVersion"
     | "ai"
+    | "cursor"
+    | "teamId"
   >
 >;
 
@@ -58,4 +64,16 @@ export interface Store {
   putTemporary(key: string, value: unknown, ttlMs: number): Promise<void>;
   /** Returns the value once, then forgets it. */
   takeTemporary<T>(key: string): Promise<T | null>;
+  /** Changes a recording from what it is now, safely when several people save at once. */
+  changeRecording(
+    id: string,
+    change: (current: StoredRecording) => StoredRecording,
+  ): Promise<StoredRecording | null>;
+  /**
+   * Small JSON documents by name, such as "teams/abc123": teams, who is in them, and who is
+   * editing what right now.
+   */
+  readDoc<T>(name: string): Promise<T | null>;
+  /** Changes one safely when several people change it at once. Returning null deletes it. */
+  changeDoc<T>(name: string, change: (current: T | null) => T | null): Promise<T | null>;
 }

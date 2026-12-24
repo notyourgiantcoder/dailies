@@ -1,5 +1,14 @@
 import "server-only";
-import { BlobPreconditionFailedError, del, get, head, list, put } from "@vercel/blob";
+import {
+  BlobError,
+  BlobNotFoundError,
+  BlobPreconditionFailedError,
+  del,
+  get,
+  head,
+  list,
+  put,
+} from "@vercel/blob";
 import type { Comment } from "@/lib/recording";
 import type { Account, Store, StoredRecording } from "./types";
 
@@ -12,6 +21,7 @@ const documentPath = (id: string) => `data/recordings/${id}.json`;
 const ownerFolder = (ownerId: string) => `data/owners/${ownerId}/`;
 const accountPath = (userId: string) => `data/accounts/${userId}.json`;
 const temporaryPath = (key: string) => `data/temporary/${key}.json`;
+const docPath = (name: string) => `data/docs/${name}.json`;
 
 export function createBlobStore(token: string): Store {
   const options = { token, access: "private" } as const;
@@ -29,17 +39,52 @@ export function createBlobStore(token: string): Store {
       // Read after the version, so a save in between makes ours fail rather than vanish.
       const { etag } = await head(documentPath(id), { token });
       const current = await read(id);
-      if (!current) return;
+      if (!current) return null;
+      const changed = next(current);
       try {
-        await put(documentPath(id), JSON.stringify(next(current)), {
+        await put(documentPath(id), JSON.stringify(changed), {
           ...options,
           contentType: "application/json",
           allowOverwrite: true,
           ifMatch: etag,
         });
-        return;
+        return changed;
       } catch (error) {
         const wasBeaten = error instanceof BlobPreconditionFailedError;
+        if (!wasBeaten || attempt === MAX_ATTEMPTS) throw error;
+      }
+    }
+  }
+
+  /** The same for documents, which may not exist yet. */
+  async function changeDocument<T>(name: string, next: (current: T | null) => T | null) {
+    const pathname = docPath(name);
+    for (let attempt = 1; ; attempt++) {
+      const etag = await head(pathname, { token }).then(
+        (found) => found.etag,
+        (error: unknown) => {
+          if (error instanceof BlobNotFoundError) return null;
+          throw error;
+        },
+      );
+      const current = etag ? await readJson<T>(pathname) : null;
+      const changed = next(current);
+      try {
+        if (changed === null) {
+          if (etag) await del(pathname, { token });
+        } else {
+          await put(pathname, JSON.stringify(changed), {
+            ...options,
+            contentType: "application/json",
+            // A new one must still be new when it lands; an old one must be unchanged.
+            ...(etag ? { allowOverwrite: true, ifMatch: etag } : { allowOverwrite: false }),
+          });
+        }
+        return changed;
+      } catch (error) {
+        const wasBeaten =
+          error instanceof BlobPreconditionFailedError ||
+          (!etag && error instanceof BlobError && /exist/i.test(error.message));
         if (!wasBeaten || attempt === MAX_ATTEMPTS) throw error;
       }
     }
@@ -83,7 +128,9 @@ export function createBlobStore(token: string): Store {
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
 
-    updateRecording: (id, changes) => change(id, (current) => ({ ...current, ...changes })),
+    async updateRecording(id, changes) {
+      await change(id, (current) => ({ ...current, ...changes }));
+    },
 
     deleteRecording: ({ id, ownerId }) =>
       del([documentPath(id), ownerFolder(ownerId) + id], { token }),
@@ -94,11 +141,12 @@ export function createBlobStore(token: string): Store {
       await del(ownerFolder(recording.ownerId) + recording.id, { token });
     },
 
-    insertComment: (recordingId, comment) =>
-      change(recordingId, (current) => ({
+    async insertComment(recordingId, comment) {
+      await change(recordingId, (current) => ({
         ...current,
         comments: [...current.comments, comment],
-      })),
+      }));
+    },
 
     async listComments(recordingId) {
       const comments = (await read(recordingId))?.comments ?? [];
@@ -121,5 +169,11 @@ export function createBlobStore(token: string): Store {
       await del(temporaryPath(key), { token });
       return kept.expiresAt > Date.now() ? kept.value : null;
     },
+
+    changeRecording: change,
+
+    readDoc: <T>(name: string) => readJson<T>(docPath(name)),
+
+    changeDoc: changeDocument,
   };
 }

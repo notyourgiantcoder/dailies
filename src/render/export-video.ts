@@ -25,6 +25,7 @@ import { newCanvas } from "./blur";
 import { ExportError } from "./export-error";
 import { type Size, stageRatio } from "./geometry";
 import { createSceneRenderer, planFrame, ratiosOf, type Sources } from "./scene";
+import { createPersonSegmenter, usesCutout } from "./segment";
 import { stretch } from "./stretch";
 
 /** Loaded only when someone exports, because the video library is large. */
@@ -121,16 +122,31 @@ async function drawFrames(
   const kept = clipsOf(edit.clips, recording.durationMs);
   const captions = toCaptions(wordsOf(recording.ai).filter((word) => keptShare(kept, word) >= 0.5));
   const sources: Sources = { background };
-  for (const [index, timeMs] of times.entries()) {
-    signal.throwIfAborted();
-    const [screenFrame, cameraFrame] = await Promise.all([screens?.next(), cameras?.next()]);
-    // A missing frame repeats the last one, as a player would.
-    sources.screen = asPicture(screenFrame?.value) ?? sources.screen;
-    sources.camera = asPicture(cameraFrame?.value) ?? sources.camera;
-    const known = { ...raw, ...withoutGaps(ratiosOf(sources)) };
-    draw(ctx, edit, sources, planFrame(edit, stage, known, timeMs), { captions });
-    await onFrame(canvas, index);
-    job.onProgress((index + 1) / times.length);
+  const segmenter =
+    camera && usesCutout(edit)
+      ? await createPersonSegmenter().catch(() => {
+          throw new ExportError("The cut-out couldn't load. Check your connection and try again.");
+        })
+      : null;
+  try {
+    for (const [index, timeMs] of times.entries()) {
+      signal.throwIfAborted();
+      const [screenFrame, cameraFrame] = await Promise.all([screens?.next(), cameras?.next()]);
+      // A missing frame repeats the last one, as a player would.
+      sources.screen = asPicture(screenFrame?.value) ?? sources.screen;
+      sources.camera = asPicture(cameraFrame?.value) ?? sources.camera;
+      const known = { ...raw, ...withoutGaps(ratiosOf(sources)) };
+      const frame = planFrame(edit, stage, known, timeMs);
+      if (segmenter && frame.boxes.cut === "cutout" && sources.camera) {
+        const { image, width, height } = sources.camera;
+        sources.cameraMask = segmenter.maskOf(image, width, height);
+      }
+      draw(ctx, edit, sources, frame, { captions });
+      await onFrame(canvas, index);
+      job.onProgress((index + 1) / times.length);
+    }
+  } finally {
+    segmenter?.close();
   }
 }
 

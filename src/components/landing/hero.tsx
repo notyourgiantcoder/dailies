@@ -94,8 +94,22 @@ export function Hero() {
           ))}
         </div>
         {!hasPicked && (
-          <span className="nudge pointer-events-none absolute top-[calc(100%+0.25rem)] -left-6 rounded-[10px] rounded-tr-sm bg-accent px-2.5 py-1 text-xs font-medium text-on-accent shadow-[0_6px_14px_-6px_rgb(59_31_168/0.7)] max-sm:hidden">
-            Click me 👀
+          <span className="nudge pointer-events-none absolute top-[45%] right-[calc(100%-0.6rem)] h-24 w-40 max-sm:hidden">
+            <svg viewBox="0 0 160 96" fill="none" className="absolute inset-0 size-full">
+              <path
+                pathLength={1}
+                d="M52 66c6-14 18-27 34-36 17-10 38-15 60-14"
+                className="nudge-line"
+              />
+              <path
+                pathLength={1}
+                d="M131 6c6 3 12 6 18 10-6 4-11 9-15 15"
+                className="nudge-head"
+              />
+            </svg>
+            <span className="nudge-words absolute bottom-0 left-0 -rotate-6 text-[2rem] leading-none">
+              click me
+            </span>
           </span>
         )}
       </div>
@@ -133,12 +147,12 @@ export function Hero() {
           {download.label}
         </a>
         <a
-          href="#how"
+          href="/record"
           className="inline-flex h-12 items-center gap-3 rounded-[12px] bg-white pr-3 pl-6 text-base font-medium text-ink shadow-[0_0_0_1px_rgb(17_13_28/0.08),0_1px_2px_rgb(17_13_28/0.05)] transition-colors hover:bg-white/80"
         >
-          See how it works
+          Record in your browser
           <span className="grid size-6 place-items-center rounded-full ring-1 ring-ink/15">
-            <ArrowDown className="size-3.5" />
+            <ArrowRight className="size-3.5" />
           </span>
         </a>
       </div>

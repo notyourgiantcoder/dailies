@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CAMERA_SHAPES } from "@/render/shapes";
 import { BACKDROP_IDS, DEFAULT_BACKDROP, WALLPAPER_IDS } from "./backdrops";
 
 /**
@@ -18,7 +19,15 @@ const id = z.string().min(1).max(32);
 const span = { id, startMs: milliseconds, endMs: milliseconds };
 export type Span = { id: string; startMs: number; endMs: number };
 
-export const LAYOUT_IDS = ["both", "split", "screen", "camera"] as const;
+/** The cut-outs show the speaker with their background taken away, beside the screen. */
+export const LAYOUT_IDS = [
+  "both",
+  "split",
+  "screen",
+  "camera",
+  "cutout-left",
+  "cutout-right",
+] as const;
 const layout = z.enum(LAYOUT_IDS);
 export type Layout = z.infer<typeof layout>;
 
@@ -162,7 +171,7 @@ export const editSchema = z.object({
     x: unit,
     y: unit,
     size: z.number().min(0.08).max(0.45),
-    shape: z.enum(["circle", "rounded", "wide"]),
+    shape: z.enum(CAMERA_SHAPES),
     shadow: unit,
     isMirrored: z.boolean(),
     /** Makes room while the screen is zoomed in. */

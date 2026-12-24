@@ -1,9 +1,13 @@
 "use client";
 
-import { Plus, ZoomIn } from "lucide-react";
+import { MousePointerClick, Plus, ZoomIn } from "lucide-react";
 import { nanoid } from "nanoid";
+import { useState } from "react";
 import type { Playback } from "@/components/player/playback";
+import { DesktopCallout, LockBadge } from "@/components/ui/desktop-only";
+import { autoZooms, isAutoZoom } from "@/lib/auto-zoom";
 import type { Edit } from "@/lib/edit";
+import type { CursorTrack } from "@/lib/recording";
 import { formatTime } from "@/lib/format";
 import { placeSpan } from "@/lib/timeline";
 import { Section } from "../controls";
@@ -18,13 +22,34 @@ export function ZoomPanel({
   playback,
   onSelect,
   durationMs,
+  cursor,
 }: {
   durationMs: number;
   edit: Edit;
   change: ChangeEdit;
   playback: Playback;
   onSelect: Select;
+  /** Where the pointer went, when the desktop app recorded it. */
+  cursor: CursorTrack | undefined;
 }) {
+  const [autoNote, setAutoNote] = useState<string | null>(null);
+  const [showsLock, setShowsLock] = useState(false);
+  const canAutoZoom = Boolean(cursor && cursor.length > 1);
+  /** Replaces the last auto zooms, so pressing again never piles them up. Yours stay. */
+  const autoZoom = () => {
+    if (!cursor || !canAutoZoom) return setShowsLock(true);
+    const mine = edit.zooms.filter((zoom) => !isAutoZoom(zoom));
+    const made = autoZooms({ cursor, crop: edit.crop, durationMs, existing: mine });
+    change((current) => ({
+      ...current,
+      zooms: [...current.zooms.filter((zoom) => !isAutoZoom(zoom)), ...made],
+    }));
+    setAutoNote(
+      made.length === 0
+        ? "Your pointer never rested anywhere long enough to zoom in on."
+        : `${made.length} zoom${made.length === 1 ? "" : "s"} added where your pointer rested. Drag any of them to adjust.`,
+    );
+  };
   const add = () => {
     const atMs = playback.getState().timeMs;
     const place = placeSpan(edit.zooms, atMs, ZOOM_MS, durationMs);
@@ -47,6 +72,24 @@ export function ZoomPanel({
       >
         <Plus /> Zoom in at the playhead
       </button>
+      <button
+        type="button"
+        onClick={autoZoom}
+        className="flex h-10 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold ring-1 ring-line transition-colors hover:bg-hover [&_svg]:size-4"
+      >
+        <MousePointerClick /> Auto zoom on cursor
+        {!canAutoZoom && <LockBadge />}
+      </button>
+      {autoNote && <p className="text-sm font-medium">{autoNote}</p>}
+      {showsLock &&
+        (typeof window !== "undefined" && window.dailiesDesktop ? (
+          <p className="rounded-xl bg-accent/10 px-3 py-2.5 text-sm">
+            This take has no pointer to follow. Record a display or an area in the app, then try
+            again. Windows move about, so they can&apos;t be followed.
+          </p>
+        ) : (
+          <DesktopCallout feature="autoZoom" onClose={() => setShowsLock(false)} />
+        ))}
       <p className="text-sm text-soft">
         Then drag the frame on the video to pick what to zoom into. You can also click the Zoom row
         of the timeline.

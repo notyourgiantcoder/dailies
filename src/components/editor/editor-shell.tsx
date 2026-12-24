@@ -288,6 +288,7 @@ export function EditorShell({
           playback={playback}
           durationMs={durationMs}
           onSelect={setSelection}
+          cursor={recording.cursor}
         />
       ),
     },
@@ -360,7 +361,7 @@ export function EditorShell({
             key={recording.title}
             recordingId={recording.id}
             title={recording.title}
-            isOwner
+            isOwner={Boolean(onTitle)}
             isSmall
             onSaved={onTitle}
           />

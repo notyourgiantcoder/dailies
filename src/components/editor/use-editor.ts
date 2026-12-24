@@ -12,13 +12,21 @@ const MAX_STEPS = 100;
 export type SaveStatus = "saved" | "saving" | "failed";
 type History = { past: Edit[]; present: Edit; future: Edit[] };
 
-/** Holds the edit being worked on, with undo, and saves it shortly after each change. */
-export function useEditor(recordingId: string, initial: Edit) {
+/**
+ * Holds the edit being worked on, with undo, and saves it shortly after each change.
+ * `initialVersion` is the saved edit's version, for telling teammates' changes from our own.
+ */
+export function useEditor(recordingId: string, initial: Edit, initialVersion = 0) {
   const [history, setHistory] = useState<History>({ past: [], present: initial, future: [] });
   const [status, setStatus] = useState<SaveStatus>("saved");
   const savedEdit = useRef(initial);
+  const knownVersion = useRef(initialVersion);
+  const shown = useRef(initial);
   const lastChangeAt = useRef(-Infinity);
   const edit = history.present;
+  useEffect(() => {
+    shown.current = edit;
+  }, [edit]);
 
   const change = useCallback((next: (current: Edit) => Edit) => {
     const now = performance.now();
@@ -69,7 +77,8 @@ export function useEditor(recordingId: string, initial: Edit) {
     const timer = setTimeout(async () => {
       setStatus("saving");
       try {
-        await api.updateRecording(recordingId, { edit });
+        const { editVersion } = await api.updateRecording(recordingId, { edit });
+        knownVersion.current = Math.max(knownVersion.current, editVersion);
         savedEdit.current = edit;
         setStatus("saved");
       } catch {
@@ -79,11 +88,31 @@ export function useEditor(recordingId: string, initial: Edit) {
     return () => clearTimeout(timer);
   }, [edit, recordingId]);
 
+  /**
+   * Takes a teammate's newer edit. While we have changes of our own still to save, ours win:
+   * they save next and become the newest. Returns whether it was taken.
+   */
+  const takeRemote = useCallback((remote: Edit, version: number) => {
+    if (version <= knownVersion.current) return false;
+    knownVersion.current = version;
+    if (shown.current !== savedEdit.current) return false;
+    savedEdit.current = remote;
+    setHistory((current) => ({
+      past: [...current.past, current.present].slice(-MAX_STEPS),
+      present: remote,
+      future: [],
+    }));
+    return true;
+  }, []);
+  const readVersion = useCallback(() => knownVersion.current, []);
+
   return {
     edit,
     change,
     undo,
     redo,
+    takeRemote,
+    readVersion,
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
     status,

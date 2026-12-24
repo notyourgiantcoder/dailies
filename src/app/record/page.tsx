@@ -1,6 +1,14 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { BrowserRecorder } from "@/components/recorder/browser-recorder";
+import { getAccount, toPublicAccount } from "@/server/accounts";
+import { isAiOn } from "@/server/ai";
+import { signedInOrRedirect } from "@/server/owner";
 
-/** Recording moved to the desktop app. Old links land on its download. */
-export default function Page() {
-  redirect("/#desktop");
+export const metadata: Metadata = { title: "Record" };
+
+/** Recording in the browser. The desktop app does more, and this page says what. */
+export default async function Page() {
+  const userId = await signedInOrRedirect("/record");
+  const { storage } = toPublicAccount(await getAccount(userId));
+  return <BrowserRecorder storageLabel={storage?.label ?? null} hasAi={isAiOn} />;
 }

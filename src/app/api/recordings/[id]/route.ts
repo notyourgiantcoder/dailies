@@ -11,8 +11,7 @@ export const GET = route<IdContext>(async (_request, { params }) => {
 
 export const PATCH = route<IdContext>(async (request, { params }) => {
   const changes = await parseBody(request, updateRecordingSchema);
-  await updateRecording((await params).id, changes);
-  return new Response(null, { status: 204 });
+  return NextResponse.json(await updateRecording((await params).id, changes));
 });
 
 export const DELETE = route<IdContext>(async (_request, { params }) => {

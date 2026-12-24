@@ -9,6 +9,7 @@ import {
   CircleHelp,
   Clapperboard,
   Download,
+  Globe,
   HardDrive,
   Menu as MenuIcon,
   Sparkles,
@@ -43,6 +44,12 @@ const PRODUCT: Item[] = [
     title: "Screenshots",
     text: "Snap it, then draw, highlight and blur",
     icon: <Aperture />,
+  },
+  {
+    href: "/record",
+    title: "Record in your browser",
+    text: "No download: screen, camera and Studio",
+    icon: <Globe />,
   },
   {
     href: "#desktop",

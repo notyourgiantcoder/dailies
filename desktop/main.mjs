@@ -440,6 +440,16 @@ handle("desktop:prepare", (_event, choice) => {
 });
 
 handle("desktop:pick-area", () => pickArea());
+/**
+ * Where the pointer is on the display being recorded, from 0 to 1 across it, for Studio's auto
+ * zoom. A window moves about, so its recordings get none.
+ */
+handle("desktop:cursor", () => {
+  if (!recordedDisplay || pending.sourceId?.startsWith("window:")) return null;
+  const point = screen.getCursorScreenPoint();
+  const { x, y, width, height } = recordedDisplay.bounds;
+  return { x: (point.x - x) / width, y: (point.y - y) / height };
+});
 handle("desktop:capture", (_event, choice) => capture(choice));
 on("desktop:area-done", (_event, crop) => {
   const valid =

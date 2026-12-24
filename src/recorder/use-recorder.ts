@@ -176,5 +176,20 @@ export function useRecorder(
     return () => window.removeEventListener("beforeunload", warn);
   }, [hasUnsavedWork]);
 
-  return { state, capture, elapsedMs, recordingId, start, stop, pause, resume, discard, retrySave };
+  /** The take's own clock, which stops while paused. Exact, unlike `elapsedMs`. */
+  const readElapsedMs = useCallback(() => session.current?.elapsedMs ?? 0, []);
+
+  return {
+    state,
+    capture,
+    elapsedMs,
+    readElapsedMs,
+    recordingId,
+    start,
+    stop,
+    pause,
+    resume,
+    discard,
+    retrySave,
+  };
 }

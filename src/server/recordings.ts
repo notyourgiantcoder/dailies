@@ -19,13 +19,14 @@ import { storageFor, storageForNew } from "./accounts";
 import { canSaveRecordings } from "./config";
 import { HttpError } from "./http";
 import { claimLegacyRecordings, getOwnerId, requireOwnerId, siteOrigin } from "./owner";
+import { canEdit, checkIn, checkOut, saveEdit, teamNameOf } from "./teams";
 import { store, type StoredRecording } from "./store";
 
 /** Every rule about recordings lives here; routes only parse and respond. */
 
 export const storageKey = (id: string, kind: MediaKind | "audio") => `${id}/${kind}`;
 
-function toPublic(recording: StoredRecording): Recording {
+export function toPublic(recording: StoredRecording): Recording {
   const tracks: Recording["tracks"] = {};
   for (const kind of TRACK_KINDS) {
     const track = recording.tracks[kind];
@@ -43,6 +44,8 @@ function toPublic(recording: StoredRecording): Recording {
     edit: readEdit(recording.edit, recording.durationMs),
     sharedVersion: recording.sharedVersion,
     ai: recording.ai,
+    cursor: recording.cursor,
+    editVersion: recording.editVersion ?? 0,
     posterVersion: recording.posterVersion,
     createdAt: recording.createdAt,
   };
@@ -185,7 +188,26 @@ export async function completeRecording(id: string, input: z.infer<typeof comple
 export async function getRecording(id: string) {
   const [recording, ownerId] = await Promise.all([find(id), getOwnerId()]);
   if (!recording) return null;
-  return { recording: toPublic(recording), isOwner: recording.ownerId === ownerId };
+  const isOwner = recording.ownerId === ownerId;
+  return {
+    recording: toPublic(recording),
+    isOwner,
+    /** The owner, or someone in the team it's shared with. */
+    canEdit: isOwner || (await canEdit(recording, ownerId)),
+    teamName: await teamNameOf(recording),
+  };
+}
+
+/** For an open editor: who else is there, and the edit if someone else changed it. */
+export async function checkInLive(id: string, since: number) {
+  const [recording, userId] = await Promise.all([findOrThrow(id), requireOwnerId()]);
+  if (!(await canEdit(recording, userId))) throw new HttpError(403, "You can't edit this one.");
+  return checkIn(recording, userId, since);
+}
+
+export async function checkOutLive(id: string) {
+  const userId = await requireOwnerId();
+  await checkOut(id, userId);
 }
 
 export async function listOwnRecordings() {
@@ -196,11 +218,23 @@ export async function listOwnRecordings() {
   return recordings.filter((recording) => recording.status === "ready").map(toPublic);
 }
 
+/**
+ * Teammates may change how a video looks. Only its owner may rename it or change anything
+ * else. Returns the edit's new version when the edit changed.
+ */
 export async function updateRecording(id: string, changes: z.infer<typeof updateRecordingSchema>) {
-  const { kind } = await findOwnedOrThrow(id);
-  // The old preview could show something this edit has just hidden.
-  const isOutdated = changes.edit && kind !== "screenshot";
-  await store.updateRecording(id, isOutdated ? { ...changes, posterVersion: undefined } : changes);
+  const { edit, ...rest } = changes;
+  const [recording, userId] = await Promise.all([findOrThrow(id), getOwnerId()]);
+  const isOwner = recording.ownerId === userId;
+  if (Object.keys(rest).length > 0 && !isOwner) {
+    throw new HttpError(403, "Only the person who recorded this can change it.");
+  }
+  if (!isOwner && !(await canEdit(recording, userId))) {
+    throw new HttpError(403, "Only the person who recorded this, or their team, can change it.");
+  }
+  if (Object.keys(rest).length > 0) await store.updateRecording(id, rest);
+  if (!edit) return { editVersion: recording.editVersion ?? 0 };
+  return { editVersion: await saveEdit(recording, edit, userId!) };
 }
 
 export async function deleteRecording(id: string) {

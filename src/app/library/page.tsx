@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { HardDrive } from "lucide-react";
+import { HardDrive, Users, Video } from "lucide-react";
 import { LibraryList } from "@/components/library/library-list";
 import { ButtonLink } from "@/components/ui/button";
 import { Room } from "@/components/ui/room";
@@ -13,9 +13,17 @@ export default async function Page() {
   return (
     <Room
       actions={
-        <ButtonLink href="/settings" variant="outline" className="max-sm:hidden">
-          <HardDrive /> Storage
-        </ButtonLink>
+        <>
+          <ButtonLink href="/teams" variant="outline" className="max-sm:hidden">
+            <Users /> Teams
+          </ButtonLink>
+          <ButtonLink href="/settings" variant="outline" className="max-md:hidden">
+            <HardDrive /> Storage
+          </ButtonLink>
+          <ButtonLink href="/record" variant="solid">
+            <Video /> Record
+          </ButtonLink>
+        </>
       }
     >
       <main className="mx-auto w-full max-w-6xl px-4 pt-6 pb-20 sm:px-7">

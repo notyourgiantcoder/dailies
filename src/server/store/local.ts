@@ -9,6 +9,9 @@ const recordingsDir = path.join(localDataDir, "recordings");
 const commentsDir = path.join(localDataDir, "comments");
 const accountsDir = path.join(localDataDir, "accounts");
 const temporaryDir = path.join(localDataDir, "temporary");
+const docsDir = path.join(localDataDir, "docs");
+/** A document's file. Each part of its name is made safe on its own, so it can't climb out. */
+const docFile = (name: string) => path.join(docsDir, ...name.split("/").map(safeName)) + ".json";
 /** Clerk user ids and our own keys are letters, digits, _ and -, so they're safe as names. */
 const safeName = (name: string) => name.replace(/[^\w-]/g, "_");
 
@@ -103,5 +106,28 @@ export const localStore: Store = {
     if (!kept) return null;
     await fs.rm(file, { force: true });
     return kept.expiresAt > Date.now() ? kept.value : null;
+  },
+
+  changeRecording: async (id, change) => {
+    let result: StoredRecording | null = null;
+    await inTurn(async () => {
+      const recording = await readJson<StoredRecording>(recordingFile(id));
+      if (!recording) return;
+      result = change(recording);
+      await writeJson(recordingFile(id), result);
+    });
+    return result;
+  },
+
+  readDoc: <T>(name: string) => readJson<T>(docFile(name)),
+
+  async changeDoc<T>(name: string, change: (current: T | null) => T | null) {
+    let result: T | null = null;
+    await inTurn(async () => {
+      result = change(await readJson<T>(docFile(name)));
+      if (result === null) await fs.rm(docFile(name), { force: true });
+      else await writeJson(docFile(name), result);
+    });
+    return result;
   },
 };
