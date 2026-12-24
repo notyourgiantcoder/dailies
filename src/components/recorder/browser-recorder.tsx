@@ -32,7 +32,7 @@ import { type RecorderState, useRecorder } from "@/recorder/use-recorder";
 import { LiveVideo } from "./live-video";
 import { BarControls, type ControlsProps } from "./recording-controls";
 import { RescueNotice } from "./rescue-notice";
-import { DeviceRow, MicLevel } from "./setup-parts";
+import { DeviceRow } from "./setup-parts";
 import { useCameraPreview, useDevices } from "./use-camera-preview";
 import { useRecordingMode } from "./use-recording-mode";
 
@@ -277,9 +277,7 @@ export function BrowserRecorder({
               devices={microphones}
               deviceId={microphoneId}
               onDevice={setMicrophoneId}
-            >
-              <MicLevel deviceId={microphoneId} active={microphone && isIdle} />
-            </DeviceRow>
+            />
           </div>
 
           <div className="card grid">

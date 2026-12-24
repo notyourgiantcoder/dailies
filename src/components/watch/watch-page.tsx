@@ -3,14 +3,11 @@
 import {
   Check,
   Download,
-  FileText,
   Link2,
-  MessageSquare,
   PanelRightClose,
   PanelRightOpen,
   PenLine,
   SlidersHorizontal,
-  Sparkles,
   X,
 } from "lucide-react";
 import { Tabs } from "radix-ui";
@@ -75,10 +72,9 @@ const FLOAT_MS = 1800;
 
 /** One page for watching and for editing, because both show the same live video. */
 export function WatchPage(props: Props) {
-  const [inStudio, setInStudio] = useState(props.canEdit && props.startInStudio);
   return (
-    <VideoSourcesProvider recording={props.recording} canEdit={props.canEdit} isEditing={inStudio}>
-      <WatchOrEdit {...props} inStudio={inStudio} setInStudio={setInStudio} />
+    <VideoSourcesProvider recording={props.recording} canEdit={props.canEdit}>
+      <WatchOrEdit {...props} />
     </VideoSourcesProvider>
   );
 }
@@ -91,14 +87,10 @@ function WatchOrEdit({
   isOwner,
   canEdit,
   teamName: initialTeamName,
+  startInStudio,
   hasAgents,
   justShared = null,
-  inStudio,
-  setInStudio,
-}: Omit<Props, "startInStudio"> & {
-  inStudio: boolean;
-  setInStudio: (isOpen: boolean) => void;
-}) {
+}: Props) {
   const [teamName, setTeamName] = useState(initialTeamName);
   const [recording, setRecording] = useState(loaded);
   const editor = useEditor(recording.id, recording.edit, recording.editVersion, recording.cursor);
@@ -106,6 +98,7 @@ function WatchOrEdit({
   usePoster(recording, editor, isOwner);
   const [comments, setComments] = useState(initialComments);
   const [reactions, setReactions] = useState(initialReactions);
+  const [inStudio, setInStudio] = useState(canEdit && startInStudio);
   const live = useLive(recording.id, editor, {
     isShared: inStudio && teamName !== null,
     hasAgents: inStudio && hasAgents,
@@ -333,12 +326,10 @@ function Watching({
   const has = noteTabs(recording.ai, isOwner, canEdit || viewer.notes);
   const chapters = chaptersOf(recording);
   const lines = useMemo(() => linesOf(recording.ai, edit.script), [recording.ai, edit.script]);
-  const tabs: { id: SideTab; label: string; icon: React.ReactNode }[] = [
-    { id: "comments", label: "Comments", icon: <MessageSquare /> },
-    ...(has.summary ? [{ id: "summary" as const, label: "Summary", icon: <Sparkles /> }] : []),
-    ...(has.transcript
-      ? [{ id: "transcript" as const, label: "Transcript", icon: <FileText /> }]
-      : []),
+  const tabs: { id: SideTab; label: string }[] = [
+    { id: "comments", label: "Comments" },
+    ...(has.summary ? [{ id: "summary" as const, label: "Summary" }] : []),
+    ...(has.transcript ? [{ id: "transcript" as const, label: "Transcript" }] : []),
   ];
   const tab = tabs.some(({ id }) => id === chosen) ? chosen : "comments";
 
@@ -425,16 +416,15 @@ function Watching({
         <div className="flex items-center gap-2 p-3">
           <Tabs.List
             aria-label="About this video"
-            className="flex flex-1 gap-1 rounded-xl bg-hover/70 p-1"
+            className="flex min-w-0 flex-1 rounded-xl bg-hover/70 p-1"
           >
-            {tabs.map(({ id, label, icon }) => (
+            {tabs.map(({ id, label }) => (
               <Tabs.Trigger
                 key={id}
                 value={id}
-                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold text-soft transition-colors hover:text-ink data-[state=active]:bg-panel data-[state=active]:text-accent-strong data-[state=active]:shadow-sm [&_svg]:size-[1.125rem]"
+                className="flex h-9 flex-auto items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-soft transition-colors hover:text-ink data-[state=active]:bg-panel data-[state=active]:text-accent-strong data-[state=active]:shadow-sm"
               >
-                {icon}
-                <span className="max-[420px]:sr-only">{label}</span>
+                {label}
                 {id === "comments" && comments.length > 0 && (
                   <span className="rounded-full bg-accent/10 px-1.5 text-xs text-accent-strong tabular-nums">
                     {comments.length}

@@ -74,6 +74,12 @@ export class Playback {
         });
       }
     }
+    // The file can arrive after the place was chosen, and then starts from zero.
+    for (const video of [main, camera]) {
+      video?.addEventListener("loadedmetadata", () => this.seek(this.state.timeMs), {
+        signal: listeners.signal,
+      });
+    }
     this.applySound();
     this.seek(this.state.timeMs);
 

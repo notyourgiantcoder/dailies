@@ -827,18 +827,99 @@ async function capture(choice) {
 
 // ─── Studio and the library, in a normal window ──────────────────────────────────────────────
 
+/** A closed window stays ready this long, so opening it again is instant. */
+const KEEP_CLOSED_MS = 30 * 60_000;
+/** After quitting, the window comes back where it was, unless that was long ago. */
+const COME_BACK_MS = 24 * 60 * 60_000;
+let letGoTimer = null;
+
+const windowFile = () => path.join(app.getPath("userData"), "window.json");
+function savedWindow() {
+  try {
+    return JSON.parse(fs.readFileSync(windowFile(), "utf8"));
+  } catch {
+    return null; // Never opened before.
+  }
+}
+/** Written at once, because the app may be about to quit. */
+function saveWindow(win) {
+  const url = win.webContents.getURL();
+  const { pathname, search } = isOurs(url) ? new URL(url) : { pathname: "/library", search: "" };
+  const saved = {
+    path: pathname + search,
+    bounds: win.getNormalBounds(),
+    isMaximized: win.isMaximized(),
+    wasOpen: win.isVisible(),
+    at: Date.now(),
+  };
+  try {
+    fs.writeFileSync(windowFile(), JSON.stringify(saved));
+  } catch {
+    // It opens in the usual place next time.
+  }
+}
+
+/** The window's last place, if that's still on a screen. */
+function savedBounds(saved) {
+  const { x, y, width, height } = saved?.bounds ?? {};
+  if (![x, y, width, height].every(Number.isInteger)) return {};
+  const { workArea } = screen.getDisplayMatching({ x, y, width, height });
+  const isOnScreen =
+    x + width > workArea.x + 80 &&
+    x < workArea.x + workArea.width - 80 &&
+    y >= workArea.y - 10 &&
+    y < workArea.y + workArea.height - 80;
+  return isOnScreen ? { x, y, width, height } : { width, height };
+}
+
+/** Closing hides the window with its page still loaded, and lets it go after a while. */
+function closeApp(event) {
+  const win = windows.app;
+  if (quitting) return saveWindow(win);
+  // Recording in the page itself shouldn't carry on out of sight.
+  const isRecordPage = win.webContents.getURL().startsWith(page("/record"));
+  if (!win.isVisible() || isRecordPage) return;
+  event.preventDefault();
+  win.webContents
+    .executeJavaScript('for (const video of document.querySelectorAll("video")) video.pause()')
+    .catch(() => undefined);
+  win.hide();
+  saveWindow(win);
+  clearTimeout(letGoTimer);
+  letGoTimer = setTimeout(() => {
+    if (!win.isDestroyed() && !win.isVisible()) win.close();
+  }, KEEP_CLOSED_MS);
+}
+
+function showApp(win) {
+  clearTimeout(letGoTimer);
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+/** Opening Blimp again brings back what was open, beside the launcher. */
+function comeBack() {
+  const win = windows.app;
+  if (win && !win.isDestroyed()) return showApp(win);
+  const saved = savedWindow();
+  const isRecent = saved?.wasOpen && Date.now() - saved.at < COME_BACK_MS;
+  if (isRecent && /^\/(v|library|teams|settings)\b/.test(saved.path)) openApp(saved.path);
+}
+
 function openApp(pathname) {
   const url = page(pathname);
   const win = windows.app;
   if (win && !win.isDestroyed()) {
-    void win.loadURL(url);
-    win.show();
-    win.focus();
+    if (win.webContents.getURL() !== url) void win.loadURL(url);
+    showApp(win);
     return;
   }
+  const saved = savedWindow();
   windows.app = new BrowserWindow({
     width: 1360,
     height: 860,
+    ...savedBounds(saved),
     minWidth: 760,
     minHeight: 560,
     title: "Blimp",
@@ -848,6 +929,8 @@ function openApp(pathname) {
     webPreferences: sharedPreferences,
   });
   guard(windows.app);
+  windows.app.on("close", closeApp);
+  if (saved?.isMaximized) windows.app.maximize();
   void windows.app.loadURL(url);
 }
 
@@ -1100,7 +1183,10 @@ if (process.argv.includes("--fake-media")) {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", showLauncher);
+  app.on("second-instance", () => {
+    comeBack();
+    showLauncher();
+  });
   app.on("before-quit", () => {
     quitting = true;
     stopFocusShortcut();
@@ -1113,6 +1199,7 @@ if (!app.requestSingleInstanceLock()) {
     allowMediaFromOurPages(session.fromPartition(PARTITION));
     loadEdgePlace();
     makeTray();
+    comeBack();
     showLauncher();
   });
 }

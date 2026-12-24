@@ -1,7 +1,7 @@
 {
   "name": "blimp",
   "productName": "Blimp",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "private": true,
   "license": "MIT",
   "description": "Blimp for your desktop: record any app, with controls that stay on top and out of the video.",

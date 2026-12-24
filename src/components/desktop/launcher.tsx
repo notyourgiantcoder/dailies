@@ -20,7 +20,7 @@ import {
 import { TRIAL } from "@/lib/trial";
 import { packImage } from "@/render/export-image";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { DeviceRow, MicLevel } from "@/components/recorder/setup-parts";
+import { DeviceRow } from "@/components/recorder/setup-parts";
 import { AccountLine } from "./account-gate";
 import { useDevices } from "@/components/recorder/use-camera-preview";
 import { useControlStyle } from "@/components/recorder/use-control-style";
@@ -512,12 +512,7 @@ export function Launcher({
                     devices={microphones}
                     deviceId={microphoneId}
                     onDevice={setMicrophoneId}
-                  >
-                    <MicLevel
-                      deviceId={microphoneId}
-                      active={microphone && state.phase === "idle"}
-                    />
-                  </DeviceRow>
+                  />
                   {desktop.platform === "win32" && (
                     <DeviceRow
                       label="Computer sound"

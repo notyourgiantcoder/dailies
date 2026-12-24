@@ -69,6 +69,7 @@ import { ZoomPanel } from "./panels/zoom-panel";
 import { ScriptPanel } from "./script-panel";
 import { useAssistant } from "./use-assistant";
 import { useLoudness } from "./use-loudness";
+import { usePlace } from "./use-place";
 import { removeItem, type Selection, updateItem } from "./selection";
 import { Timeline } from "./timeline";
 import type { Editor } from "./use-editor";
@@ -165,6 +166,12 @@ export function EditorShell({
   const [sideChoice, setSideChoice] = useState<SidePanel | "closed" | null>(null);
   const side = isScreenshot ? "closed" : (sideChoice ?? (isWide ? "script" : "closed"));
   const [timelineScale, setTimelineScale] = useState(1);
+  usePlace(recording.id, { timeMs, tab, side: sideChoice, timelineScale }, (place) => {
+    setTab(place.tab);
+    setSideChoice(place.side);
+    setTimelineScale(Math.min(MAX_TIMELINE_SCALE, place.timelineScale));
+    playback?.seek(place.timeMs);
+  });
 
   const isPlacingZoom = selection?.list === "zooms" && !isPlaying;
   // While cropping or placing a zoom, the picture shows with nothing else in the way.
