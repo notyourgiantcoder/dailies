@@ -242,6 +242,11 @@ npm run test:e2e    # the whole flow in real Chrome, against a running app
 - The Focus shortcut is Windows only for now. On macOS it would need an extra permission.
 - The desktop app isn't signed, so Windows SmartScreen and macOS Gatekeeper ask before it opens.
 
+## License
+
+The code is under the [MIT license](LICENSE). The stock people and landscapes in the demos come from
+[Mixkit](https://mixkit.co) and keep their own license.
+
 ## Credits
 
 [Cap](https://github.com/CapSoftware/Cap), Loom and Tella were studied for how screen recorders are

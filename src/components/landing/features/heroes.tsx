@@ -193,7 +193,7 @@ export function ScriptHero({ active, onAim }: HeroProps) {
           <Face who="theo" className="fx-script-face" />
           <div>
             <b>Q4 revenue walkthrough</b>
-            <span>Theo · 2:41 · Script</span>
+            <span>Sam · 2:41 · Script</span>
           </div>
           <em key={active} className="fx-script-result">
             {SCRIPT_ACTIONS[active]?.result}

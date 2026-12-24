@@ -3,6 +3,7 @@
   "productName": "Blimp",
   "version": "0.1.6",
   "private": true,
+  "license": "MIT",
   "description": "Blimp for your desktop: record any app, with controls that stay on top and out of the video.",
   "main": "main.mjs",
   "scripts": {
