@@ -7,7 +7,8 @@ import type { Recording } from "@/lib/recording";
 import type { Picture } from "@/render/background";
 import { type Boxes, mixBoxes, type Size, stageRatio } from "@/render/geometry";
 import { clipsOf, keptShare } from "@/lib/timeline";
-import { toCaptions, wordsOf } from "@/lib/words";
+import { scriptOf, subtitleWords } from "@/lib/script";
+import { toCaptions } from "@/lib/words";
 import {
   createSceneRenderer,
   finishFrame,
@@ -60,8 +61,9 @@ export function Stage({
   const [render] = useState(createSceneRenderer);
   const captions = useMemo(() => {
     const clips = clipsOf(edit.clips, recording.durationMs);
-    return toCaptions(wordsOf(recording.ai).filter((word) => keptShare(clips, word) >= 0.5));
-  }, [recording.ai, recording.durationMs, edit.clips]);
+    const script = scriptOf(recording.ai, edit.script);
+    return toCaptions(subtitleWords(script, (word) => keptShare(clips, word) >= 0.5));
+  }, [recording.ai, recording.durationMs, edit.clips, edit.script]);
   const background = usePicture(backgroundPath(recording.id, edit));
   const hasScreen = Boolean(recording.tracks.screen);
   const hasCamera = Boolean(recording.tracks.camera);

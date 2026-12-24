@@ -18,7 +18,8 @@ import {
 import { mediaPath } from "@/lib/api";
 import type { Clip, Edit } from "@/lib/edit";
 import type { Recording, TrackKind } from "@/lib/recording";
-import { toCaptions, wordsOf } from "@/lib/words";
+import { scriptOf, subtitleWords } from "@/lib/script";
+import { toCaptions } from "@/lib/words";
 import { clipsOf, keptShare, toSource, totalLength } from "@/lib/timeline";
 import type { Picture } from "./background";
 import { newCanvas } from "./blur";
@@ -120,7 +121,9 @@ async function drawFrames(
 
   const draw = createSceneRenderer();
   const kept = clipsOf(edit.clips, recording.durationMs);
-  const captions = toCaptions(wordsOf(recording.ai).filter((word) => keptShare(kept, word) >= 0.5));
+  const captions = toCaptions(
+    subtitleWords(scriptOf(recording.ai, edit.script), (word) => keptShare(kept, word) >= 0.5),
+  );
   const sources: Sources = { background };
   const segmenter =
     camera && usesCutout(edit)

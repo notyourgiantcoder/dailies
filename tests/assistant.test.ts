@@ -293,6 +293,14 @@ describe("asking the AI in Studio", () => {
     });
   });
 
+  it("says when the models are blocked in the Groq account", async () => {
+    replies = [() => Response.json({ error: { message: "blocked", type: "x" } }, { status: 403 })];
+    await expect(ask()).rejects.toMatchObject({
+      status: 503,
+      message: expect.stringContaining("Groq account"),
+    });
+  });
+
   it("refuses someone who can't edit the video, without asking the AI", async () => {
     userId = "stranger";
     await expect(ask()).rejects.toMatchObject({ status: 403 });

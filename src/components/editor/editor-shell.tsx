@@ -43,7 +43,7 @@ import { Button, IconButton } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { formatTime } from "@/lib/format";
 import { findSilences, PACES } from "@/lib/silence";
-import { wordsOf } from "@/lib/words";
+import { scriptOf, wordsOf } from "@/lib/script";
 import { WorkspaceMenu } from "@/components/ui/workspace-menu";
 import { type Aspect, type Clip, type Edit, FULL_CROP, type MarkType } from "@/lib/edit";
 import type { Recording } from "@/lib/recording";
@@ -137,7 +137,8 @@ export function EditorShell({
   const hasScreen = Boolean(recording.tracks.screen);
   const hasCamera = Boolean(recording.tracks.camera);
   const moment = isScreenshot ? null : timeMs;
-  const words = useMemo(() => wordsOf(recording.ai), [recording.ai]);
+  const words = useMemo(() => scriptOf(recording.ai, edit.script), [recording.ai, edit.script]);
+  const spoken = useMemo(() => wordsOf(recording.ai, edit.script), [recording.ai, edit.script]);
   const loudness = useLoudness(recording, !isScreenshot);
   const [tab, setTab] = useState(isScreenshot ? "draw" : "cut");
   const assistant = useAssistant(
@@ -145,7 +146,7 @@ export function EditorShell({
     editor,
     {
       durationMs,
-      words,
+      words: spoken,
       cursor: recording.cursor,
       hasScreen,
       hasCamera,
@@ -720,6 +721,7 @@ export function EditorShell({
                   words={words}
                   notes={recording.ai}
                   clips={clips}
+                  hasSubtitles={edit.captions.isOn}
                   change={change}
                   playback={playback}
                   onWrite={onWriteScript}

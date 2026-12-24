@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { ExportDialog } from "@/components/editor/export-dialog";
 import { useEditor } from "@/components/editor/use-editor";
@@ -49,6 +49,7 @@ import { type Floater, Floaters, ReactionBar } from "./reactions";
 import { LiveAvatars } from "./team-controls";
 import { VideoMenu } from "./video-menu";
 import { speechOf } from "@/render/speech";
+import { linesOf } from "@/lib/script";
 import { usePoster } from "./use-poster";
 
 type Props = {
@@ -318,6 +319,7 @@ function Watching({
   const canReact = canEdit || viewer.reactions;
   const has = noteTabs(recording.ai, isOwner, canEdit || viewer.notes);
   const chapters = chaptersOf(recording);
+  const lines = useMemo(() => linesOf(recording.ai, edit.script), [recording.ai, edit.script]);
   const tabs: { id: SideTab; label: string; icon: React.ReactNode }[] = [
     { id: "comments", label: "Comments", icon: <MessageSquare /> },
     ...(has.summary ? [{ id: "summary" as const, label: "Summary", icon: <Sparkles /> }] : []),
@@ -492,7 +494,7 @@ function Watching({
             value="transcript"
             className="scroll-slim min-h-0 flex-1 overflow-y-auto max-lg:max-h-[60dvh]"
           >
-            <TranscriptPanel notes={recording.ai} playback={playback} clips={clips} />
+            <TranscriptPanel lines={lines} playback={playback} clips={clips} />
           </Tabs.Content>
         )}
       </Tabs.Root>

@@ -150,6 +150,23 @@ const captionsSchema = z
   .default(DEFAULT_CAPTIONS);
 export type Captions = z.infer<typeof captionsSchema>;
 
+export const MAX_SCRIPT_TEXT = 200;
+export const MAX_SCRIPT_CHANGES = 300;
+
+/**
+ * The person's own words in the script: text they added, or a word they corrected. What was
+ * really said is kept with the AI notes and never changed, so either can be taken back.
+ */
+const scriptChangeSchema = z.object({
+  id,
+  /** When the word it corrects or follows starts, in the original video. */
+  atMs: milliseconds,
+  text: z.string().min(1).max(MAX_SCRIPT_TEXT),
+  /** The word this corrects, as it was heard. Null for added text. */
+  was: z.string().max(200).nullable(),
+});
+export type ScriptChange = z.infer<typeof scriptChangeSchema>;
+
 /** Sizes are fractions of the stage's longer side, so they look alike in every shape. */
 export const editSchema = z.object({
   aspect: z.enum(Object.keys(ASPECTS) as [Aspect, ...Aspect[]]),
@@ -184,6 +201,8 @@ export const editSchema = z.object({
   scenes: z.array(sceneSchema).max(100),
   zooms: z.array(zoomSchema).max(100),
   marks: z.array(markSchema).max(200),
+  /** Edits saved before people could write in the script get none. */
+  script: z.array(scriptChangeSchema).max(MAX_SCRIPT_CHANGES).default([]),
 });
 export type Edit = z.infer<typeof editSchema>;
 
@@ -216,6 +235,7 @@ export const DEFAULT_EDIT: Edit = {
   scenes: [],
   zooms: [],
   marks: [],
+  script: [],
 };
 
 /** What a look preset keeps: the styling, never anything tied to one video. */

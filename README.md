@@ -111,7 +111,8 @@ the tab, or on Windows hold **Win + Shift** and click any window.
 - **Edit on a timeline:** split, cut and speed up; zoom in on the detail; layouts that bring your
   face forward for a moment; arrows, shapes, text, highlights, blur and pixelate. Everything can be
   undone.
-- **Edit by script:** every word is written out. Delete a sentence and it's cut from the video.
+- **Edit by script:** every word is written out. Delete a sentence and it's cut from the video. Tap a
+  word to correct it or add your own text, and the subtitles follow.
   Pauses, dead air and filler words go in one click.
 - **AI notes:** a better title, a summary, chapters, a clickable transcript, and subtitles in four
   styles, made after each recording.

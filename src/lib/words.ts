@@ -22,8 +22,8 @@ export function spreadWords(pieces: readonly Word[]): Word[] {
   });
 }
 
-/** The best words there are: real word timings, or the transcript's lines spread out. */
-export function wordsOf(notes: AiNotes | undefined): Word[] {
+/** What was said, as heard. The best there is: real word timings, or the transcript's lines spread out. */
+export function spokenWords(notes: AiNotes | undefined): Word[] {
   if (notes?.status !== "ready") return [];
   if (notes.words && notes.words.length > 0) return notes.words;
   return spreadWords(notes.transcript ?? []);

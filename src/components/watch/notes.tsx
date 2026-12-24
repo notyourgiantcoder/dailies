@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import type { Clip } from "@/lib/edit";
 import { formatTime } from "@/lib/format";
-import type { AiNotes, Chapter, Recording } from "@/lib/recording";
+import type { AiNotes, Chapter, Recording, TranscriptLine } from "@/lib/recording";
 import { toWatched } from "@/lib/timeline";
 
 const CHECK_EVERY_MS = 4000;
@@ -153,16 +153,15 @@ export function ChapterList({
 
 /** Every line with its time. The one being spoken is marked, and a click jumps to it. */
 export function TranscriptPanel({
-  notes,
+  lines: transcript,
   playback,
   clips,
 }: {
-  notes: AiNotes;
+  lines: TranscriptLine[];
   playback: Playback;
   clips: Clip[];
 }) {
   const { timeMs } = usePlaybackState(playback);
-  const transcript = notes.transcript ?? [];
   const currentLine = transcript.findLastIndex((line) => line.startMs <= timeMs);
   return (
     <ol className="p-3">

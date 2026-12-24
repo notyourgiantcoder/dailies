@@ -9,7 +9,7 @@ import {
 } from "@/lib/assistant";
 import { WALLPAPER_IDS } from "@/lib/backdrops";
 import { transcriptForModel } from "@/lib/transcript";
-import { wordsOf } from "@/lib/words";
+import { linesOf, wordsOf } from "@/lib/script";
 import { describeFailure, pickModels, requireAi, withBackup } from "./ai";
 import { HttpError } from "./http";
 import { requireOwnerId } from "./owner";
@@ -36,10 +36,14 @@ Wallpapers, by look: ${WALLPAPER_IDS.join(", ")}.`;
 
 const BUSY = "Blimp's AI is at its limit right now. Give it a minute and try again.";
 
-const isLimit = (error: unknown): boolean =>
+const OFF =
+  "Ask AI is blocked in this site's Groq account. Its owner can turn the models on there.";
+
+/** Whether the model's service answered with this status, looking inside a run of retries too. */
+const hasStatus = (error: unknown, status: number): boolean =>
   error instanceof Error &&
-  (("statusCode" in error && error.statusCode === 429) ||
-    ("lastError" in error && isLimit(error.lastError)));
+  (("statusCode" in error && error.statusCode === status) ||
+    ("lastError" in error && hasStatus(error.lastError, status)));
 
 export async function askAssistant(id: string, input: AskInput): Promise<AssistantReply> {
   const userId = await requireOwnerId();
@@ -51,10 +55,14 @@ export async function askAssistant(id: string, input: AskInput): Promise<Assista
   if (recording.kind === "screenshot") throw new HttpError(409, "The AI edits videos only.");
   requireAi();
 
-  const lines = recording.ai?.status === "ready" ? (recording.ai.transcript ?? []) : [];
+  // Corrections are in what the AI reads. Added text is told apart, as nobody says it.
+  const lines = linesOf(
+    recording.ai?.status === "ready" ? recording.ai : undefined,
+    input.edit.script.filter(({ was }) => was !== null),
+  );
   const facts = {
     durationMs: recording.durationMs,
-    words: wordsOf(recording.ai),
+    words: wordsOf(recording.ai, input.edit.script),
     cursor: recording.cursor,
     hasScreen: Boolean(recording.tracks.screen),
     hasCamera: Boolean(recording.tracks.camera),
@@ -82,7 +90,8 @@ export async function askAssistant(id: string, input: AskInput): Promise<Assista
     });
   } catch (error) {
     console.error("The assistant failed:", describeFailure(error));
-    if (isLimit(error)) throw new HttpError(429, BUSY);
+    if (hasStatus(error, 429)) throw new HttpError(429, BUSY);
+    if (hasStatus(error, 403)) throw new HttpError(503, OFF);
     throw new HttpError(502, "The AI didn't answer that time. Try again.");
   }
 }

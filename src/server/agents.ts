@@ -5,7 +5,7 @@ import { type Action, type Applied, applyActions, describeVideo } from "@/lib/as
 import { type Edit, readEdit } from "@/lib/edit";
 import { chaptersOf } from "@/lib/recording";
 import { transcriptForModel } from "@/lib/transcript";
-import { wordsOf } from "@/lib/words";
+import { linesOf, wordsOf } from "@/lib/script";
 import { HttpError } from "./http";
 import { store, type StoredRecording } from "./store";
 import { canEdit } from "./teams";
@@ -36,7 +36,7 @@ async function findVideo(userId: string, id: string) {
 
 const factsOf = (recording: StoredRecording) => ({
   durationMs: recording.durationMs,
-  words: wordsOf(recording.ai),
+  words: wordsOf(recording.ai, readEdit(recording.edit, recording.durationMs).script),
   cursor: recording.cursor,
   hasScreen: Boolean(recording.tracks.screen),
   hasCamera: Boolean(recording.tracks.camera),
@@ -63,7 +63,11 @@ export async function listVideos(userId: string, origin: string, search: string 
 export async function readVideo(userId: string, origin: string, id: string) {
   const recording = await findVideo(userId, id);
   const chapters = chaptersOf(recording);
-  const lines = recording.ai?.status === "ready" ? (recording.ai.transcript ?? []) : [];
+  // Corrections are in what the AI reads. Added text is told apart, as nobody says it.
+  const lines = linesOf(
+    recording.ai?.status === "ready" ? recording.ai : undefined,
+    readEdit(recording.edit, recording.durationMs).script.filter(({ was }) => was !== null),
+  );
   return [
     `Title: ${recording.title}`,
     `Link: ${origin}${sharePath(id)}`,

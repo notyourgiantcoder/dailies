@@ -172,6 +172,7 @@ async function writeNotes(id: string) {
       return;
     }
 
+    // The script is worth having by itself, so it's kept even when the rest can't be written.
     const output = await withBackup(models.writing, async (model, maxRetries) => {
       const written = await generateText({
         model,
@@ -182,12 +183,15 @@ async function writeNotes(id: string) {
         output: Output.object({ schema: notesSchema }),
       });
       return written.output;
+    }).catch((error: unknown) => {
+      console.error("The script was saved without a summary:", describeFailure(error));
+      return null;
     });
 
     const recording = await store.findRecording(id);
     if (!recording) return;
     const lastMs = Math.max(recording.durationMs, lines.at(-1)?.endMs ?? 0);
-    const chapters = output.chapters
+    const chapters = (output?.chapters ?? [])
       .map((chapter) => ({
         atMs: Math.min(Math.max(0, Math.round(chapter.atSeconds * 1000)), lastMs),
         title: chapter.title.trim().slice(0, 60),
@@ -198,7 +202,7 @@ async function writeNotes(id: string) {
 
     // A title the owner typed themselves is never replaced.
     const keepsOwnTitle = !hasDefaultTitle(recording.title);
-    const title = output.title
+    const title = (output?.title ?? "")
       .trim()
       .replace(/^["']|["']$/g, "")
       .slice(0, 120);
@@ -206,7 +210,7 @@ async function writeNotes(id: string) {
       ...(!keepsOwnTitle && title && { title }),
       ai: {
         status: "ready",
-        summary: output.summary.trim(),
+        summary: output?.summary.trim(),
         chapters: chapters.length > 1 ? chapters : [],
         transcript: lines,
         words,

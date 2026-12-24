@@ -165,6 +165,19 @@ describe("AI notes on Groq", () => {
     expect(recording.title).toBe("The new revenue page");
   });
 
+  it("keeps the script when the models that write the summary are blocked", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    chatReply = () =>
+      Response.json({ error: { message: "The model is blocked", type: "x" } }, { status: 403 });
+    await makeNotes();
+
+    expect(recording.ai).toMatchObject({ status: "ready", chapters: [], summary: undefined });
+    expect(recording.ai?.words?.map(({ text }) => text)).toEqual(SPOKEN);
+    expect(recording.title).toBe("Recording");
+    expect(logged.mock.calls[0].join(" ")).toContain("403");
+  });
+
   it("marks the notes as failed when Groq refuses, without writing the speech to the logs", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);

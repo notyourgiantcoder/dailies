@@ -544,6 +544,7 @@ export function describeVideo(edit: Edit, facts: Omit<VideoFacts, "makeId" | "si
   const cuts = gaps
     .slice(0, 40)
     .map((gap) => `${secondsText(gap.startMs)}-${secondsText(gap.endMs)}`);
+  const written = edit.script.filter(({ was }) => was === null).map(({ text }) => `"${text}"`);
   const speeds = clips
     .filter((clip) => clip.speed !== 1)
     .map((clip) => `${secondsText(clip.startMs)}-${secondsText(clip.endMs)} at ${clip.speed}x`);
@@ -551,6 +552,8 @@ export function describeVideo(edit: Edit, facts: Omit<VideoFacts, "makeId" | "si
     `Original length: ${secondsText(durationMs)}. Length after cuts: ${secondsText(totalLength(clips))}.`,
     `Has a screen: ${facts.hasScreen ? "yes" : "no"}. Has a camera: ${facts.hasCamera ? "yes" : "no"}. Has a pointer track: ${(facts.cursor?.length ?? 0) > 1 ? "yes" : "no"}.`,
     `Cut out: ${cuts.join(", ") || "nothing"}${gaps.length > cuts.length ? ", and more" : ""}.`,
+    written.length > 0 &&
+      `Added to the subtitles by hand, not said aloud: ${written.slice(0, 20).join(", ")}.`,
     speeds.length > 0 && `Speed: ${speeds.slice(0, 20).join(", ")}.`,
     `Zooms: ${edit.zooms.length}. Marks: ${edit.marks.length}. Layout: ${edit.layout}${edit.scenes.length > 0 ? `, with ${count(edit.scenes.length, "change")}` : ""}.`,
     `Shape: ${edit.aspect}. Background: ${background}. Subtitles: ${edit.captions.isOn ? `on, ${edit.captions.style}, ${edit.captions.position}` : "off"}. Sound: ${edit.sound.isMuted ? "muted" : `${Math.round(edit.sound.volume * 100)}%`}.`,
