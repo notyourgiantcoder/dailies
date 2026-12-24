@@ -23,6 +23,7 @@ import { DesktopCallout, type DesktopFeature, LockBadge } from "@/components/ui/
 import { Room } from "@/components/ui/room";
 import { sharePath } from "@/lib/api";
 import { DEFAULT_BACKDROP } from "@/lib/backdrops";
+import { TRIAL } from "@/lib/trial";
 import { canShareScreen } from "@/recorder/capture";
 import { type RecorderState, useRecorder } from "@/recorder/use-recorder";
 import { LiveVideo } from "./live-video";
@@ -56,8 +57,8 @@ const useCanShareScreen = () => useSyncExternalStore(neverChanges, canShareScree
 
 /**
  * Recording in the browser: your screen, a window or a tab, with your camera and microphone,
- * saved to your own storage like the app's. What only the app can do is shown, locked, with
- * the download one click away.
+ * saved to your own storage like the app's, or kept by Blimp for a while until there is some.
+ * What only the app can do is shown, locked, with the download one click away.
  */
 export function BrowserRecorder({
   storageLabel,
@@ -97,7 +98,8 @@ export function BrowserRecorder({
   const isIdle = state.phase === "idle";
   const preview = useCameraPreview(camera && isIdle, cameraId);
   const { cameras, microphones } = useDevices(preview);
-  const canStart = Boolean(storageLabel) && (recordsScreen || camera) && isIdle;
+  const canStart = (recordsScreen || camera) && isIdle;
+  const isFree = !storageLabel;
 
   const start = () =>
     recorder.start(
@@ -138,6 +140,11 @@ export function BrowserRecorder({
               </div>
             )}
           </div>
+          {isFree && (state.phase === "recording" || state.phase === "paused") && (
+            <p className="mt-10 rounded-full bg-panel/80 px-3 py-1 text-xs text-soft tabular-nums">
+              Free recording · {formatLeft(TRIAL.maxMs - elapsedMs)} left
+            </p>
+          )}
           {locked === "floating" && (
             <div className="mt-14 w-full max-w-sm">
               <DesktopCallout feature="floating" onClose={() => setLocked(null)} />
@@ -288,17 +295,7 @@ export function BrowserRecorder({
               {state.error}
             </p>
           )}
-          {!storageLabel && (
-            <p className="rounded-xl bg-accent/10 px-3 py-2.5 text-sm">
-              Connect somewhere to keep your videos first.{" "}
-              <Link
-                href="/settings"
-                className="font-semibold text-accent-strong underline underline-offset-2"
-              >
-                Connect storage
-              </Link>
-            </p>
-          )}
+          {isFree && <FreeNote />}
           <button
             type="button"
             disabled={!canStart}
@@ -319,6 +316,41 @@ export function BrowserRecorder({
         </section>
       </main>
     </Room>
+  );
+}
+
+const FREE_MINUTES = TRIAL.maxMs / 60_000;
+
+const formatLeft = (ms: number) => {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+/** Says kindly what a free recording is, and how to keep it. */
+function FreeNote() {
+  return (
+    <div className="rounded-2xl border border-accent/15 bg-accent/[0.07] px-4 py-3 text-left text-[13px] leading-relaxed text-ink/85">
+      <p className="font-semibold text-ink">Go ahead and record, no setup needed</p>
+      <p className="mt-1">
+        Until you connect your own storage, we&apos;ll gladly look after up to {TRIAL.maxVideos}{" "}
+        videos of {FREE_MINUTES} minutes each for {TRIAL.days} days, then tidy them away. To keep
+        them for good,{" "}
+        <Link
+          href="/settings"
+          className="font-semibold text-accent-strong underline underline-offset-2"
+        >
+          connect Google Drive or a storage bucket
+        </Link>{" "}
+        here or in the{" "}
+        <Link
+          href="/#desktop"
+          className="font-semibold text-accent-strong underline underline-offset-2"
+        >
+          Blimp app
+        </Link>
+        , and they&apos;ll move there on their own.
+      </p>
+    </div>
   );
 }
 

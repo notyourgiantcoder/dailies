@@ -60,6 +60,12 @@ export async function driveStreamFor(recording: StoredRecording) {
   return storage as ReturnType<typeof createDriveStorage>;
 }
 
+/** The person's chosen storage, or null when they haven't connected any. */
+export async function activeStorage(userId: string, siteOrigin: string) {
+  const connection = active(await getAccount(userId));
+  return connection && { storageId: connection.id, storage: open(connection, siteOrigin) };
+}
+
 /** Where a new recording goes. Recording waits until some storage is connected. */
 export async function storageForNew(userId: string, siteOrigin: string) {
   const connection = active(await getAccount(userId));

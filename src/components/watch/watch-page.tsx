@@ -22,6 +22,7 @@ import { totalLength } from "@/lib/timeline";
 import type { Comment, Recording } from "@/lib/recording";
 import { Comments } from "./comments";
 import { noteTabs, SummaryPanel, TranscriptPanel, useNotesArriving } from "./notes";
+import { FreeVideoBanner } from "@/components/ui/free-video";
 import { LiveAvatars, TeamButton } from "./team-controls";
 import { Title } from "./title";
 import { usePoster } from "./use-poster";
@@ -123,6 +124,7 @@ export function WatchPage({
               onEdit={() => setInStudio(true)}
             />
           )}
+          {isOwner && recording.expiresAt && <FreeVideoBanner expiresAt={recording.expiresAt} />}
           <div className="mb-4 px-2">
             <Title
               key={recording.title}

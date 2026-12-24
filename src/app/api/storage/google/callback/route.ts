@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { connectDrive } from "@/server/accounts";
 import { HttpError } from "@/server/http";
 import { siteOrigin } from "@/server/owner";
 import { readToken } from "@/server/secrets";
+import { moveTrialsHome } from "@/server/trials";
 
 /** Google sends people here after they agree. Ends on a page that says what happened. */
 export async function GET(request: Request) {
@@ -16,6 +17,8 @@ export async function GET(request: Request) {
     const code = url.searchParams.get("code");
     if (!code) return done("error=cancelled");
     await connectDrive(userId, code, origin);
+    // Free videos move to Drive once the page is sent.
+    after(() => moveTrialsHome(userId, origin).catch((error) => console.error(error)));
     return done("kind=drive");
   } catch (error) {
     if (!(error instanceof HttpError)) console.error(error);

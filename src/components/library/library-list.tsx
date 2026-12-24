@@ -16,6 +16,7 @@ import { api, imagePath, mediaPath, sharePath } from "@/lib/api";
 import { formatTime } from "@/lib/format";
 import type { Recording } from "@/lib/recording";
 import { clipsOf, totalLength } from "@/lib/timeline";
+import { FreeVideoPill } from "@/components/ui/free-video";
 
 const POSTER = "max-h-[80%] max-w-[84%] rounded-md shadow-lg";
 
@@ -183,6 +184,7 @@ export function LibraryItem({
               </span>
             </>
           )}
+          {recording.expiresAt && <FreeVideoPill expiresAt={recording.expiresAt} />}
           <span className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-xs font-semibold text-white tabular-nums backdrop-blur-sm [&_svg]:size-3.5">
             {isScreenshot ? (
               <>

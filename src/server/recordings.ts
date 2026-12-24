@@ -1,6 +1,7 @@
 import "server-only";
 import { nanoid } from "nanoid";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import type { z } from "zod";
 import { DEFAULT_EDIT, readEdit } from "@/lib/edit";
 import {
@@ -15,12 +16,21 @@ import {
   type TrackKind,
   type updateRecordingSchema,
 } from "@/lib/recording";
-import { storageFor, storageForNew } from "./accounts";
+import { TRIAL, trialExpiry } from "@/lib/trial";
+import { activeStorage, storageFor, storageForNew } from "./accounts";
 import { canSaveRecordings } from "./config";
 import { HttpError } from "./http";
 import { claimLegacyRecordings, getOwnerId, requireOwnerId, siteOrigin } from "./owner";
 import { canEdit, checkIn, checkOut, saveEdit, teamNameOf } from "./teams";
+import { storage as blimpStorage } from "./storage";
 import { store, type StoredRecording } from "./store";
+import {
+  checkTrialRoom,
+  dropIfExpired,
+  moveTrialsHome,
+  rememberTrial,
+  sweepExpiredTrials,
+} from "./trials";
 
 /** Every rule about recordings lives here; routes only parse and respond. */
 
@@ -46,6 +56,7 @@ export function toPublic(recording: StoredRecording): Recording {
     ai: recording.ai,
     cursor: recording.cursor,
     editVersion: recording.editVersion ?? 0,
+    expiresAt: recording.expiresAt,
     posterVersion: recording.posterVersion,
     createdAt: recording.createdAt,
   };
@@ -81,9 +92,15 @@ export function hasDefaultTitle(title: string) {
   return /^Recording from \d{1,2} [A-Z][a-z]+$/.test(title);
 }
 
+/**
+ * Saves to the person's own storage. Without any, it's a free video in Blimp's own space,
+ * kept for a while and moved to their storage once they connect it.
+ */
 export async function createRecording(input: z.infer<typeof createRecordingSchema>) {
   const ownerId = await requireOwnerId();
-  const { storageId, storage } = await storageForNew(ownerId, await siteOrigin());
+  const own = await activeStorage(ownerId, await siteOrigin());
+  if (!own) await checkTrialRoom(ownerId);
+  const { storageId, storage } = own ?? { storageId: undefined, storage: blimpStorage };
   const id = nanoid(12);
   const now = new Date();
 
@@ -114,8 +131,10 @@ export async function createRecording(input: z.infer<typeof createRecordingSchem
       layout: tracks.screen ? "both" : "camera",
     },
     createdAt: now.toISOString(),
+    ...(own ? {} : { expiresAt: trialExpiry(now) }),
   };
   await store.insertRecording(recording);
+  if (!own) await rememberTrial(id);
   return toPublic(recording);
 }
 
@@ -159,6 +178,9 @@ export async function signPart(id: string, kind: TrackKind, partNumber: number) 
   const track = recording.tracks[kind];
   if (!track) throw new HttpError(400, `This recording has no ${kind} track.`);
   if (recording.status === "ready") throw new HttpError(409, "This recording is already saved.");
+  if (recording.expiresAt && partNumber > TRIAL.maxParts) {
+    throw new HttpError(413, "Free recordings stop at three minutes.");
+  }
   const storage = await storageFor(recording);
   return storage.signPart(storageKey(id, kind), track.uploadId, partNumber);
 }
@@ -187,7 +209,7 @@ export async function completeRecording(id: string, input: z.infer<typeof comple
 
 export async function getRecording(id: string) {
   const [recording, ownerId] = await Promise.all([find(id), getOwnerId()]);
-  if (!recording) return null;
+  if (!recording || (await dropIfExpired(recording))) return null;
   const isOwner = recording.ownerId === ownerId;
   return {
     recording: toPublic(recording),
@@ -214,7 +236,16 @@ export async function listOwnRecordings() {
   const ownerId = await getOwnerId();
   if (!ownerId || !canSaveRecordings) return [];
   await claimLegacyRecordings(ownerId);
-  const recordings = await store.listRecordings(ownerId);
+  // After the page is sent, so nobody waits: clears out expired free videos, and moves this
+  // person's to their own storage if they've connected some since (or a move failed before).
+  const origin = await siteOrigin();
+  after(async () => {
+    await sweepExpiredTrials().catch((error) => console.error(error));
+    await moveTrialsHome(ownerId, origin).catch((error) => console.error(error));
+  });
+  const recordings = (await store.listRecordings(ownerId)).filter(
+    (recording) => !recording.expiresAt || Date.parse(recording.expiresAt) > Date.now(),
+  );
   return recordings.filter((recording) => recording.status === "ready").map(toPublic);
 }
 

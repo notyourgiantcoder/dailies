@@ -1,6 +1,7 @@
 import { api } from "@/lib/api";
 import type { BackdropId } from "@/lib/backdrops";
 import { MAX_DURATION_MS, type TrackKind } from "@/lib/recording";
+import { TRIAL } from "@/lib/trial";
 import { type BackupSession, deleteSession, holdSession, saveChunk, saveSession } from "./backup";
 import type { Capture } from "./capture";
 import { finishUploads, TrackUploader } from "./track-uploader";
@@ -80,6 +81,8 @@ export class RecordingSession {
     readonly backup: BackupSession,
     private readonly tracks: TrackRecorder[],
     private readonly speech: MediaRecorder | null,
+    /** Free videos stop sooner than ones saved to the person's own storage. */
+    readonly limitMs: number,
   ) {
     this.releaseLock = holdSession(backup.id);
     speech?.addEventListener("dataavailable", ({ data }) => {
@@ -91,10 +94,13 @@ export class RecordingSession {
   static async create(capture: Capture, backdrop: BackdropId, quality: Quality = "standard") {
     const mimeType = pickFormat();
     const kinds = Object.keys(capture.streams) as TrackKind[];
-    const { id } = await api.createRecording({
+    const { id, expiresAt } = await api.createRecording({
       tracks: Object.fromEntries(kinds.map((kind) => [kind, mimeType])),
       backdrop,
     });
+    // A free video lives in Blimp's own small space, so it's kept short and light.
+    const isFree = Boolean(expiresAt);
+    if (isFree) quality = "standard";
 
     const tracks = kinds.map((kind) => {
       const options: RecorderOptions = {
@@ -113,6 +119,7 @@ export class RecordingSession {
       { id, tracks: kinds, startedAt: Date.now(), durationMs: 0, cameraOffsetMs: 0 },
       tracks,
       recordSpeech(capture),
+      isFree ? TRIAL.maxMs : MAX_DURATION_MS,
     );
   }
 
@@ -161,7 +168,7 @@ export class RecordingSession {
     this.saveToBackup(() => saveSession({ ...this.backup }));
 
     this.limitTimer = setInterval(() => {
-      if (this.elapsedMs >= MAX_DURATION_MS - CHUNK_MS) onLimitReached();
+      if (this.elapsedMs >= this.limitMs - CHUNK_MS) onLimitReached();
     }, CHUNK_MS);
   }
 
@@ -185,7 +192,7 @@ export class RecordingSession {
     clearInterval(this.limitTimer);
     this.recordedMs = this.elapsedMs;
     this.resumedAt = null;
-    this.backup.durationMs = Math.min(this.recordedMs, MAX_DURATION_MS);
+    this.backup.durationMs = Math.min(this.recordedMs, this.limitMs);
     await Promise.all(
       [...this.tracks.map(({ recorder }) => recorder), ...(this.speech ? [this.speech] : [])].map(
         (recorder) => {

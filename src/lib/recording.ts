@@ -87,6 +87,8 @@ export type Recording = {
   cursor?: CursorTrack;
   /** Goes up by one with each saved edit, so editors working together can tell what's new. */
   editVersion?: number;
+  /** Set for a free video in Blimp's own space: when it will be deleted unless it moves. */
+  expiresAt?: string;
   /** Missing while there is no link preview that matches the latest edit. */
   posterVersion?: string;
   createdAt: string;
