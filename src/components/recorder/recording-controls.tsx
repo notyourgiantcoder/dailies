@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -21,6 +22,7 @@ import {
   useState,
 } from "react";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
+import { Airship } from "@/components/ui/mark";
 import { formatTime } from "@/lib/format";
 import type { RecorderState } from "@/recorder/use-recorder";
 import { LevelMeter } from "./level-meter";
@@ -438,10 +440,30 @@ export function EdgeControls({
   const [isLanding, setIsLanding] = useState(false);
   const landing = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(landing.current), []);
+  // Dragged, the tab becomes the airship, which faces the way it's moved and dips its nose.
+  const [flight, setFlight] = useState({ face: 1, tilt: 0 });
+  const lastPoint = useRef<{ x: number; y: number } | null>(null);
+  const calm = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(calm.current), []);
+  const steer = (point: { x: number; y: number; done?: boolean }) => {
+    const last = lastPoint.current;
+    lastPoint.current = point.done ? null : point;
+    clearTimeout(calm.current);
+    if (point.done || !last) return;
+    const dx = point.x - last.x;
+    const dy = point.y - last.y;
+    // The nose is on the left, so +1 faces left and -1 faces right.
+    setFlight((current) => ({
+      face: Math.abs(dx) > 2 ? (dx > 0 ? -1 : 1) : current.face,
+      tilt: Math.max(-16, Math.min(16, -Math.abs(dx) * 0.5 - dy * 0.4)),
+    }));
+    calm.current = setTimeout(() => setFlight((current) => ({ ...current, tilt: 0 })), 140);
+  };
   const drag = useDrag(
     onDrag &&
       ((point) => {
         onDrag(point);
+        steer(point);
         if (!point.done) return;
         // The app glides the sphere to the nearer side; then it opens back into the tab.
         setIsLanding(true);
@@ -505,6 +527,16 @@ export function EdgeControls({
         {...drag.handlers}
         className="edge-tab-handle"
       >
+        <span
+          aria-hidden
+          className="edge-tab-ship"
+          style={{ "--face": flight.face, "--tilt": `${flight.tilt}deg` } as CSSProperties}
+        >
+          <Airship
+            className="edge-tab-ship-art"
+            lightClassName={state.phase === "recording" ? "edge-tab-ship-light" : undefined}
+          />
+        </span>
         <EdgeSign state={state} isFocused={focus?.isOn ?? false} />
         <span aria-hidden className="edge-tab-time">
           {live ? formatTime(elapsedMs) : state.phase === "saving" ? "Saving" : null}

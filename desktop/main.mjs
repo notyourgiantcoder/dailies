@@ -236,12 +236,12 @@ function placeControls(style) {
 }
 
 /**
- * Dragging the edge tab: the page turns it into a sphere, and its window shrinks to just fit it
- * and follows the pointer anywhere. Let go, and the sphere glides to the nearer side, where the
+ * Dragging the edge tab: the page turns it into the airship, and its window shrinks to just fit it
+ * and follows the pointer anywhere. Let go, and the airship glides to the nearer side, where the
  * window grows back and the page opens it into the tab again.
  */
 const SPHERE_WINDOW = 96;
-/** The page draws the sphere this far in from the window's edge: (96 - 44) / 2. */
+/** The page draws the airship's middle this far in from the window's edge: 96 / 2. */
 const SPHERE_INSET = 48;
 /** Long enough for the open tab to fold away before its window shrinks around the sphere. */
 const SHRINK_AFTER_MS = 220;

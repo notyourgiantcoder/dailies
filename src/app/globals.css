@@ -727,48 +727,85 @@
     display: none;
   }
 
-  /* Dragged: a black sphere, the dot in its middle like a lens, lifted off the screen. */
+  /*
+   * Dragged: the tab folds away and Blimp's airship floats in its place, the one from the logo,
+   * bobbing with its light blinking. It turns to face the way it's moved and dips its nose.
+   */
+  .edge-tab-ship {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 4.25rem;
+    opacity: 0;
+    pointer-events: none;
+    scale: 0.4;
+    translate: -50% -50%;
+    transition:
+      opacity 180ms ease,
+      scale 420ms var(--spring);
+  }
+  .edge-tab-ship-art {
+    display: block;
+    width: 100%;
+    filter: drop-shadow(0 8px 9px rgb(0 0 0 / 0.35));
+    transform: scaleX(var(--face, 1)) rotate(var(--tilt, 0deg));
+    transition: transform 320ms var(--edge-ease);
+  }
+  .edge-tab-ship-light {
+    animation: edge-ship-blink 1.6s ease-in-out infinite;
+  }
+  @keyframes edge-ship-blink {
+    50% {
+      opacity: 0.35;
+    }
+  }
+  @keyframes edge-ship-bob {
+    0%,
+    100% {
+      top: calc(50% - 2px);
+    }
+    50% {
+      top: calc(50% + 2px);
+    }
+  }
+  .edge-tab-handle {
+    position: relative;
+  }
+  .edge-tab-handle > :not(.edge-tab-ship) {
+    transition: opacity 160ms ease;
+  }
   .edge-tab[data-shape="sphere"] {
-    width: 2.75rem;
-    border-radius: 999px;
-    background: radial-gradient(circle at 34% 28%, #4b4b57 0%, #19191f 44%, #050506 80%);
-    box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 0.12),
-      inset 0 -6px 12px rgb(0 0 0 / 0.55),
-      0 16px 30px -10px rgb(0 0 0 / 0.75);
-    scale: 1.08;
+    width: 4.25rem;
+    background: transparent;
+    box-shadow: none;
     cursor: grabbing;
   }
-  /* The app's window is just big enough for the sphere then, with this much room each side. */
+  /* The app's window is just big enough for the airship then; its middle sits 48px in. */
   .edge-tab[data-shape="sphere"][data-side="right"] {
-    right: 26px;
+    right: 14px;
   }
   .edge-tab[data-shape="sphere"][data-side="left"] {
-    left: 26px;
+    left: 14px;
   }
   .edge-tab[data-shape="sphere"]::before,
   .edge-tab[data-shape="sphere"] .edge-tab-neck {
     display: none;
   }
-  /* Folding into the sphere is quicker than opening, so the window can shrink around it. */
+  /* Folding away is quicker than opening, so the window can shrink around the airship. */
   .edge-tab[data-shape="sphere"] .edge-tab-body {
     transition: grid-template-rows 220ms var(--edge-ease);
   }
   .edge-tab[data-shape="sphere"] .edge-tab-handle {
-    height: 2.75rem;
-    gap: 0;
+    height: 3rem;
     cursor: grabbing;
   }
-  .edge-tab[data-shape="sphere"] .edge-tab-time {
-    max-height: 0;
+  .edge-tab[data-shape="sphere"] .edge-tab-handle > :not(.edge-tab-ship) {
     opacity: 0;
   }
-  .edge-tab[data-shape="sphere"] .edge-tab-dot {
-    box-shadow:
-      0 0 0 4px rgb(0 0 0 / 0.65),
-      0 0 0 5.5px rgb(255 255 255 / 0.16),
-      0 0 12px var(--live);
-    animation: none;
+  .edge-tab[data-shape="sphere"] .edge-tab-ship {
+    opacity: 1;
+    scale: 1;
+    animation: edge-ship-bob 2.4s ease-in-out infinite;
   }
 
   @media (prefers-reduced-motion: reduce) {
