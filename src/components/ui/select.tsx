@@ -2,7 +2,7 @@
 
 import { Check, ChevronDown } from "lucide-react";
 import { Select as Picker } from "radix-ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { PANEL, ROW } from "./menu";
 
 export type Choice<Value extends string> = {
@@ -41,16 +41,27 @@ export function Select<Value extends string>({
   chevronClassName?: string;
   id?: string;
 }) {
+  // Closing gives the button its focus back, and browsers then ring it even after a mouse click.
+  // The ring is for people on a keyboard, so it stays off until a key is pressed.
+  const [isByMouse, setIsByMouse] = useState(false);
+  const isOpen = useRef(false);
   return (
     <Picker.Root
       value={value}
+      onOpenChange={(open) => (isOpen.current = open)}
       onValueChange={(next) => onChange(next as Value)}
       disabled={disabled}
     >
       <Picker.Trigger
         id={id}
         aria-label={label}
-        className={`group inline-flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-line bg-panel px-3 text-left text-sm font-medium transition-colors outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-default disabled:opacity-50 data-[state=open]:bg-hover [&>svg]:shrink-0 ${className}`}
+        data-by-mouse={isByMouse || undefined}
+        onPointerDown={() => setIsByMouse(true)}
+        onKeyDown={() => setIsByMouse(false)}
+        onBlur={() => {
+          if (!isOpen.current) setIsByMouse(false);
+        }}
+        className={`group inline-flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-line bg-panel px-3 text-left text-sm font-medium transition-colors outline-none hover:bg-hover not-data-by-mouse:focus-visible:ring-2 not-data-by-mouse:focus-visible:ring-accent/40 disabled:cursor-default disabled:opacity-50 data-[state=open]:bg-hover [&>svg]:shrink-0 ${className}`}
       >
         {children ?? (
           <span className="min-w-0 flex-1 truncate">
@@ -67,6 +78,9 @@ export function Select<Value extends string>({
           position="popper"
           sideOffset={6}
           collisionPadding={12}
+          onPointerUp={() => setIsByMouse(true)}
+          onPointerDownOutside={() => setIsByMouse(true)}
+          onKeyDown={() => setIsByMouse(false)}
           className={`${PANEL} max-h-[min(22rem,var(--radix-select-content-available-height))] min-w-[max(var(--radix-select-trigger-width),12rem)]`}
         >
           <Picker.Viewport>

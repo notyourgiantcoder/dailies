@@ -1,7 +1,7 @@
 import { api, ApiError } from "@/lib/api";
 import type { TrackKind } from "@/lib/recording";
 import { type BackupSession, deleteSession, holdSession, readChunks } from "./backup";
-import { finishUploads, TrackUploader } from "./track-uploader";
+import { finishUploads, keepFiles, TrackUploader } from "./track-uploader";
 
 /**
  * Uploads a recording again from its local backup, to the link it already has.
@@ -19,10 +19,11 @@ export async function rescueSession(session: BackupSession) {
         uploaders.get(chunk.track)?.push(chunk.data);
       }
       await api.completeRecording(session.id, {
-        parts: await finishUploads([...uploaders.values()]),
+        parts: await finishUploads([...uploaders.values()], session.durationMs),
         durationMs: session.durationMs,
         cameraOffsetMs: session.cameraOffsetMs,
       });
+      await keepFiles(session.id, [...uploaders.values()]);
     }
     await deleteSession(session.id);
   } finally {

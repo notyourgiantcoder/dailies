@@ -6,6 +6,8 @@ import {
   type UploadedParts,
   type UploadTarget,
 } from "@/lib/recording";
+import { keepVideo } from "@/lib/video-file";
+import { INDEX_SPACE, withIndex, withSpace } from "./mp4-index";
 import { PartBuffer } from "./part-buffer";
 
 const MAX_ATTEMPTS = 5;
@@ -48,10 +50,17 @@ async function sendPart(target: UploadTarget, part: Blob, partNumber: number, pl
   return response.headers.get("etag") ?? "";
 }
 
-/** Uploads one track in order while it is still being recorded. */
+/**
+ * Uploads one track in order while it is still being recorded. An MP4 leaves room for an index in
+ * its first part, which is sent again at the end with the index filled in.
+ */
 export class TrackUploader {
-  private readonly buffer = new PartBuffer(PART_SIZE);
-  private readonly uploaded: UploadedPart[] = [];
+  private buffer = new PartBuffer(PART_SIZE);
+  private readonly chunks: Blob[] = [];
+  private readonly uploaded = new Map<number, UploadedPart>();
+  /** The first part as recorded, kept until the index can be added. */
+  private head: Blob | null = null;
+  private hasIndex = false;
   private nextPartNumber = 1;
   private totalBytes = 0;
   private queue: Promise<void> = Promise.resolve();
@@ -61,35 +70,71 @@ export class TrackUploader {
     readonly track: TrackKind,
   ) {}
 
+  /** Everything recorded so far, as one file. */
+  get file() {
+    return new Blob(this.chunks, { type: this.chunks[0]?.type.split(";")[0] });
+  }
+
   push(chunk: Blob) {
-    for (const part of this.buffer.push(chunk)) this.enqueue(part);
+    if (this.chunks.length === 0 && chunk.type.startsWith("video/mp4")) {
+      this.hasIndex = true;
+      this.buffer = new PartBuffer(PART_SIZE, PART_SIZE - INDEX_SPACE);
+    }
+    this.chunks.push(chunk);
+    for (const part of this.buffer.push(chunk)) {
+      if (this.hasIndex && !this.head) {
+        this.head = part;
+        this.enqueue(part.size + INDEX_SPACE, () => withSpace(part));
+      } else this.enqueue(part.size, () => part);
+    }
   }
 
   /** Sends the last part and waits for everything. Rejects if any part failed. */
-  async finish(): Promise<UploadedPart[]> {
+  async finish(durationMs: number): Promise<UploadedPart[]> {
     // Always a last part, even an empty one, because Drive needs telling the file is done.
-    this.enqueue(this.buffer.flush() ?? new Blob([]), true);
+    const last = this.buffer.flush() ?? new Blob([]);
+    const { head, file } = this;
+    if (this.hasIndex && !head && last.size > 0) {
+      const whole = async () => (await withIndex(last, file, durationMs)) ?? withSpace(last);
+      this.enqueue(last.size + INDEX_SPACE, whole, true);
+    } else this.enqueue(last.size, () => last, true);
     await this.queue;
-    return this.uploaded;
+    if (head) await this.fillIndex(head, file, durationMs);
+    return [...this.uploaded.values()];
   }
 
-  private enqueue(part: Blob, isLast = false) {
+  /** Replaces the first part. Drive can't go back, so its videos open the slower way. */
+  private async fillIndex(head: Blob, file: Blob, durationMs: number) {
+    const part = await withIndex(head, file, durationMs);
+    if (!part) return;
+    const place = { start: 0, isLast: false, total: part.size };
+    await this.uploadWithRetries(part, 1, place, ({ kind }) => kind !== "drive");
+  }
+
+  private enqueue(size: number, getPart: () => Blob | Promise<Blob>, isLast = false) {
     const partNumber = this.nextPartNumber++;
-    const place = { start: this.totalBytes, isLast, total: this.totalBytes + part.size };
-    this.totalBytes += part.size;
-    this.queue = this.queue.then(() => this.uploadWithRetries(part, partNumber, place));
+    const place = { start: this.totalBytes, isLast, total: this.totalBytes + size };
+    this.totalBytes += size;
+    this.queue = this.queue.then(async () =>
+      this.uploadWithRetries(await getPart(), partNumber, place),
+    );
     // finish() reports the failure; this stops the browser logging it twice.
     this.queue.catch(() => undefined);
   }
 
-  private async uploadWithRetries(part: Blob, partNumber: number, place: Place) {
+  private async uploadWithRetries(
+    part: Blob,
+    partNumber: number,
+    place: Place,
+    // Elsewhere an empty last part means nothing is left to send.
+    isWanted = ({ kind }: UploadTarget) => part.size > 0 || kind === "drive",
+  ) {
     for (let attempt = 1; ; attempt++) {
       try {
         const target = await api.signPart(this.recordingId, this.track, partNumber);
-        // Elsewhere an empty last part means nothing is left to send.
-        if (part.size === 0 && target.kind !== "drive") return;
+        if (!isWanted(target)) return;
         const etag = await sendPart(target, part, partNumber, place);
-        this.uploaded.push({ partNumber, etag });
+        this.uploaded.set(partNumber, { partNumber, etag });
         return;
       } catch (error) {
         const isRejected = error instanceof ApiError && error.status < 500;
@@ -100,9 +145,16 @@ export class TrackUploader {
   }
 }
 
-export async function finishUploads(uploaders: TrackUploader[]): Promise<UploadedParts> {
+export async function finishUploads(
+  uploaders: TrackUploader[],
+  durationMs: number,
+): Promise<UploadedParts> {
   const finished = await Promise.all(
-    uploaders.map(async (uploader) => [uploader.track, await uploader.finish()] as const),
+    uploaders.map(async (uploader) => [uploader.track, await uploader.finish(durationMs)] as const),
   );
   return Object.fromEntries(finished);
 }
+
+/** Leaves the finished videos on this device, so the editor opens them without a download. */
+export const keepFiles = (recordingId: string, uploaders: TrackUploader[]) =>
+  Promise.all(uploaders.map(({ track, file }) => keepVideo(recordingId, track, file)));

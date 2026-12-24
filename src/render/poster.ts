@@ -1,6 +1,7 @@
 import { mediaPath } from "@/lib/api";
 import type { Edit } from "@/lib/edit";
 import type { Recording, TrackKind } from "@/lib/recording";
+import { keptVideo } from "@/lib/video-file";
 import { clipsOf, toSource, totalLength } from "@/lib/timeline";
 import type { Picture } from "./background";
 import { newCanvas } from "./blur";
@@ -17,10 +18,13 @@ const LOOK_AT_MS = 1000;
 export async function renderVideoPoster(recording: Recording, edit: Edit, background?: Picture) {
   const clips = clipsOf(edit.clips, recording.durationMs);
   const atMs = toSource(clips, Math.min(LOOK_AT_MS, totalLength(clips) / 2));
-  // Pixels can only be read back from our own address.
-  const open = (kind: TrackKind) =>
-    recording.tracks[kind] ? openFrames(`${mediaPath(recording.id, kind)}?direct`) : null;
-  const [screen, camera] = [open("screen"), open("camera")];
+  // Pixels can only be read back from our own address, or this device's copy.
+  const open = async (kind: TrackKind) => {
+    if (!recording.tracks[kind]) return null;
+    const kept = await keptVideo(recording.id, kind);
+    return openFrames(kept ?? `${mediaPath(recording.id, kind)}?direct`);
+  };
+  const [screen, camera] = await Promise.all([open("screen"), open("camera")]);
   try {
     const [screenAt, cameraAt] = await Promise.all([
       screen?.at(atMs),

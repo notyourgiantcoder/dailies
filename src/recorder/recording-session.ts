@@ -4,7 +4,7 @@ import { MAX_DURATION_MS, type TrackKind } from "@/lib/recording";
 import { TRIAL } from "@/lib/trial";
 import { type BackupSession, deleteSession, holdSession, saveChunk, saveSession } from "./backup";
 import type { Capture } from "./capture";
-import { finishUploads, TrackUploader } from "./track-uploader";
+import { finishUploads, keepFiles, TrackUploader } from "./track-uploader";
 
 const CHUNK_MS = 1000;
 /**
@@ -209,12 +209,14 @@ export class RecordingSession {
 
   /** Finishes the upload. On failure the backup stays, ready for `rescueSession`. */
   async save() {
+    const uploaders = this.tracks.map(({ uploader }) => uploader);
     try {
       await api.completeRecording(this.id, {
-        parts: await finishUploads(this.tracks.map(({ uploader }) => uploader)),
+        parts: await finishUploads(uploaders, this.backup.durationMs),
         durationMs: this.backup.durationMs,
         cameraOffsetMs: this.backup.cameraOffsetMs,
       });
+      await keepFiles(this.id, uploaders);
       await deleteSession(this.id).catch(() => undefined);
     } finally {
       this.releaseLock();
@@ -223,7 +225,11 @@ export class RecordingSession {
 
   async discard() {
     await this.stop();
-    await Promise.all(this.tracks.map(({ uploader }) => uploader.finish().catch(() => undefined)));
+    await Promise.all(
+      this.tracks.map(({ uploader }) =>
+        uploader.finish(this.backup.durationMs).catch(() => undefined),
+      ),
+    );
     this.releaseLock();
     await deleteSession(this.id).catch(() => undefined);
     await api.deleteRecording(this.id);

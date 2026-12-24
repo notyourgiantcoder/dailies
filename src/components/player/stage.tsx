@@ -1,7 +1,6 @@
 "use client";
 
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { mediaPath } from "@/lib/api";
 import type { Edit } from "@/lib/edit";
 import type { Recording } from "@/lib/recording";
 import type { Picture } from "@/render/background";
@@ -23,7 +22,9 @@ import { createPersonSegmenter, type PersonSegmenter, usesPerson } from "@/rende
 import { LoadingBoxes } from "./loading-boxes";
 import type { Playback } from "./playback";
 import { backgroundPath, usePicture } from "./use-picture";
+import { ReadableVideo } from "./readable-video";
 import { useSize } from "./use-size";
+import { useVideoSources } from "./video-sources";
 
 const MAX_PIXELS_WIDE = 2560;
 const GLIDE_MS = 450;
@@ -59,6 +60,7 @@ export function Stage({
   const screen = useRef<HTMLVideoElement>(null);
   const camera = useRef<HTMLVideoElement>(null);
   const size = useSize(root);
+  const { sources, progress } = useVideoSources(recording.id);
   const [render] = useState(createSceneRenderer);
   const captions = useMemo(() => {
     const clips = clipsOf(edit.clips, recording.durationMs);
@@ -69,6 +71,7 @@ export function Stage({
   const hasScreen = Boolean(recording.tracks.screen);
   const hasCamera = Boolean(recording.tracks.camera);
   const [isLoaded, setIsLoaded] = useState(!playback);
+  const [hasFailed, setHasFailed] = useState(false);
   const [ratio, setRatio] = useState(() => expectedRatios({}, hasScreen, hasCamera));
   const segmenter = usePersonSegmenter(hasCamera && usesPerson(edit));
   const checkLoaded = () => {
@@ -178,21 +181,22 @@ export function Stage({
   return (
     <div ref={root} className="absolute inset-0">
       {playback && hasScreen && (
-        <video
+        <ReadableVideo
           ref={screen}
-          src={mediaPath(recording.id, "screen")}
+          src={sources.screen}
           className={video}
           preload="auto"
           playsInline
           onLoadedMetadata={reportRatio}
           onLoadedData={checkLoaded}
           onCanPlay={checkLoaded}
+          onError={() => setHasFailed(true)}
         />
       )}
       {playback && hasCamera && (
-        <video
+        <ReadableVideo
           ref={camera}
-          src={mediaPath(recording.id, "camera")}
+          src={sources.camera}
           className={video}
           preload="auto"
           playsInline
@@ -200,6 +204,7 @@ export function Stage({
           onLoadedMetadata={reportRatio}
           onLoadedData={checkLoaded}
           onCanPlay={checkLoaded}
+          onError={() => setHasFailed(true)}
         />
       )}
       {size && (
@@ -214,7 +219,12 @@ export function Stage({
         />
       )}
       {size && playback && (
-        <LoadingBoxes boxes={planFrame(edit, size, ratio, 0).boxes} isLoaded={isLoaded} />
+        <LoadingBoxes
+          boxes={planFrame(edit, size, ratio, 0).boxes}
+          isLoaded={isLoaded}
+          progress={progress}
+          hasFailed={hasFailed}
+        />
       )}
       {size && children?.(size)}
     </div>

@@ -1,7 +1,8 @@
 import type { Picture } from "./background";
 
 /** A hidden video that hands over the picture at any moment. Ask for one at a time. */
-export function openFrames(src: string) {
+export function openFrames(from: string | Blob) {
+  const src = typeof from === "string" ? from : URL.createObjectURL(from);
   const video = document.createElement("video");
   Object.assign(video, { src, muted: true, playsInline: true, preload: "auto" });
   const closed = new AbortController();
@@ -28,6 +29,7 @@ export function openFrames(src: string) {
       closed.abort();
       video.removeAttribute("src");
       video.load();
+      if (from instanceof Blob) URL.revokeObjectURL(src);
     },
   };
 }

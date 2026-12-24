@@ -32,7 +32,8 @@ export function MicLevel({ deviceId, active }: { deviceId?: string; active: bool
           let peak = 0;
           for (const sample of samples) peak = Math.max(peak, Math.abs(sample - 128) / 128);
           shown = Math.max(peak * 1.6, shown * 0.88);
-          meter.style.transform = `scaleX(${Math.min(1, shown)})`;
+          // The `scale` that the class starts at zero. A transform would be multiplied by it.
+          meter.style.scale = `${Math.min(1, shown)} 1`;
           frame = requestAnimationFrame(draw);
         };
         draw();
@@ -46,11 +47,11 @@ export function MicLevel({ deviceId, active }: { deviceId?: string; active: bool
     return () => {
       cancelled = true;
       stop();
-      meter.style.transform = "scaleX(0)";
+      meter.style.scale = "0 1";
     };
   }, [deviceId, active]);
   return (
-    <span aria-hidden className="mr-3 mb-2.5 ml-14 block h-1 overflow-hidden rounded-full bg-hover">
+    <span aria-hidden className="mr-2 mb-2.5 ml-13 block h-1 overflow-hidden rounded-full bg-hover">
       <span
         ref={bar}
         className="block h-full origin-left scale-x-0 rounded-full bg-[#30d158] transition-transform duration-75"
@@ -99,7 +100,7 @@ export function DeviceRow({
               value: device.deviceId,
               label: device.label || label,
             }))}
-            className="device-select !h-8 !border-0"
+            className="device-select !h-8 !border-0 !px-1 [&:not(:hover)]:!bg-transparent"
           />
         ) : (
           <span className={`flex-1 truncate text-sm font-medium ${isOn ? "" : "text-soft"}`}>

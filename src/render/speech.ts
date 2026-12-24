@@ -1,23 +1,19 @@
 import type { Recording } from "@/lib/recording";
-import { mediaPath } from "@/lib/api";
+import { videoFile } from "@/lib/video-file";
 
 /** Low, because it is only for reading the words: ten minutes comes to about 2 MB. */
 const SPEECH_BITS_PER_SECOND = 24_000;
 
 /**
  * The sound of a saved video as a small audio file, for writing its script later. Null when it
- * has none. This downloads the whole video, so call it only when someone asks.
+ * has none. This may download the whole video, so call it only when someone asks.
  */
 export async function speechOf(recording: Recording): Promise<Blob | null> {
   // Sound is kept with the screen, or with the camera when there is no screen.
   const kind = recording.tracks.screen ? "screen" : "camera";
-  const [media, response] = await Promise.all([
-    import("mediabunny"),
-    fetch(`${mediaPath(recording.id, kind)}?direct`),
-  ]);
-  if (!response.ok) throw new Error("The video couldn't be loaded. Check your connection.");
+  const [media, file] = await Promise.all([import("mediabunny"), videoFile(recording.id, kind)]);
   const input = new media.Input({
-    source: new media.BlobSource(await response.blob()),
+    source: new media.BlobSource(file),
     formats: media.ALL_FORMATS,
   });
   if (!(await input.getPrimaryAudioTrack())) return null;

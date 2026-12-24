@@ -22,6 +22,7 @@ import { useLive } from "@/components/editor/use-live";
 import type { Playback } from "@/components/player/playback";
 import { Player } from "@/components/player/player";
 import { Scrubber } from "@/components/player/scrubber";
+import { VideoSourcesProvider } from "@/components/player/video-sources";
 import { usePlayback } from "@/components/player/use-playback";
 import {
   collaboratorsOf,
@@ -73,7 +74,16 @@ type Props = {
 const FLOAT_MS = 1800;
 
 /** One page for watching and for editing, because both show the same live video. */
-export function WatchPage({
+export function WatchPage(props: Props) {
+  const [inStudio, setInStudio] = useState(props.canEdit && props.startInStudio);
+  return (
+    <VideoSourcesProvider recording={props.recording} canEdit={props.canEdit} isEditing={inStudio}>
+      <WatchOrEdit {...props} inStudio={inStudio} setInStudio={setInStudio} />
+    </VideoSourcesProvider>
+  );
+}
+
+function WatchOrEdit({
   recording: loaded,
   initialComments,
   initialReactions,
@@ -81,10 +91,14 @@ export function WatchPage({
   isOwner,
   canEdit,
   teamName: initialTeamName,
-  startInStudio,
   hasAgents,
   justShared = null,
-}: Props) {
+  inStudio,
+  setInStudio,
+}: Omit<Props, "startInStudio"> & {
+  inStudio: boolean;
+  setInStudio: (isOpen: boolean) => void;
+}) {
   const [teamName, setTeamName] = useState(initialTeamName);
   const [recording, setRecording] = useState(loaded);
   const editor = useEditor(recording.id, recording.edit, recording.editVersion, recording.cursor);
@@ -92,7 +106,6 @@ export function WatchPage({
   usePoster(recording, editor, isOwner);
   const [comments, setComments] = useState(initialComments);
   const [reactions, setReactions] = useState(initialReactions);
-  const [inStudio, setInStudio] = useState(canEdit && startInStudio);
   const live = useLive(recording.id, editor, {
     isShared: inStudio && teamName !== null,
     hasAgents: inStudio && hasAgents,

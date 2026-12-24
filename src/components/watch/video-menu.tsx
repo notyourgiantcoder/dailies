@@ -41,6 +41,7 @@ import {
   type ViewerSettings,
   viewerSettingsOf,
 } from "@/lib/recording";
+import { forgetVideo } from "@/lib/video-file";
 import { toSource, toWatched } from "@/lib/timeline";
 
 type Open = "details" | "chapters" | "playlists" | "viewer" | "delete" | "failed" | null;
@@ -749,6 +750,7 @@ function DeleteDialog({
     setError(null);
     try {
       await api.deleteRecording(recording.id);
+      void forgetVideo(recording.id);
       onDeleted();
     } catch (failure) {
       setError(failureText(failure));

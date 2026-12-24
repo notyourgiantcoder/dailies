@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { useSize } from "@/components/player/use-size";
-import { mediaPath } from "@/lib/api";
 import type { Recording } from "@/lib/recording";
+import { videoFile } from "@/lib/video-file";
 import { newCanvas } from "@/render/blur";
 import { openFrames } from "@/render/frames";
 
@@ -21,9 +21,13 @@ export function Filmstrip({ recording }: { recording: Recording }) {
   const kind = recording.tracks.screen ? "screen" : "camera";
 
   useEffect(() => {
-    const source = openFrames(mediaPath(id, kind));
+    let source: ReturnType<typeof openFrames> | null = null;
+    let isGone = false;
     const collect = async () => {
       frames.current = [];
+      const file = await videoFile(id, kind);
+      if (isGone) return;
+      source = openFrames(file);
       for (let i = 0; i < FRAMES; i++) {
         const { image, width, height } = await source.at(((i + 0.5) / FRAMES) * durationMs);
         const small = { width: (FRAME_HEIGHT * width) / height, height: FRAME_HEIGHT };
@@ -35,7 +39,10 @@ export function Filmstrip({ recording }: { recording: Recording }) {
     };
     // Without pictures the clips are plain, which still works.
     collect().catch(() => undefined);
-    return source.close;
+    return () => {
+      isGone = true;
+      source?.close();
+    };
   }, [id, kind, durationMs]);
 
   // Changing a canvas's size clears it.

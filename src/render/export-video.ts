@@ -15,7 +15,7 @@ import {
   QUALITY_HIGH,
   type WrappedCanvas,
 } from "mediabunny";
-import { mediaPath } from "@/lib/api";
+import { videoFile } from "@/lib/video-file";
 import type { Clip, Edit } from "@/lib/edit";
 import type { Recording, TrackKind } from "@/lib/recording";
 import { scriptOf, subtitleWords } from "@/lib/script";
@@ -78,10 +78,12 @@ type Film = {
 
 async function openTrack(recording: Recording, kind: TrackKind, signal: AbortSignal) {
   if (!recording.tracks[kind]) return null;
-  const response = await fetch(`${mediaPath(recording.id, kind)}?direct`, { signal });
-  if (!response.ok) throw new ExportError("The original video couldn't be loaded. Try again.");
+  const file = await videoFile(recording.id, kind).catch(() => {
+    throw new ExportError("The original video couldn't be loaded. Try again.");
+  });
+  signal.throwIfAborted();
   const input = new Input({
-    source: new BlobSource(await response.blob()),
+    source: new BlobSource(file),
     formats: ALL_FORMATS,
   });
   const video = await input.getPrimaryVideoTrack();

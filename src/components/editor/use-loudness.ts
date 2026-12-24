@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { mediaPath } from "@/lib/api";
+import { videoFile } from "@/lib/video-file";
 import type { Recording } from "@/lib/recording";
 import type { Loudness } from "@/lib/silence";
 
@@ -16,7 +16,7 @@ const cache = new Map<string, Promise<Loudness | null>>();
 
 /**
  * How loud the recording is through time, read from the original file in the browser. Starts
- * only once `isWanted`, because it downloads the whole video.
+ * only once `isWanted`, because it needs the whole video.
  */
 export function useLoudness(recording: Recording, isWanted: boolean): LoudnessState {
   const [state, setState] = useState<LoudnessState>({ status: "idle" });
@@ -27,7 +27,7 @@ export function useLoudness(recording: Recording, isWanted: boolean): LoudnessSt
     if (!isWanted || !kind) return;
     let isCurrent = true;
     const key = `${recording.id}:${kind}`;
-    if (!cache.has(key)) cache.set(key, readLoudness(mediaPath(recording.id, kind)));
+    if (!cache.has(key)) cache.set(key, videoFile(recording.id, kind).then(readLoudness));
     const pending = cache.get(key)!;
     void Promise.resolve().then(() => isCurrent && setState({ status: "working" }));
     pending
@@ -47,13 +47,11 @@ export function useLoudness(recording: Recording, isWanted: boolean): LoudnessSt
   return state;
 }
 
-async function readLoudness(url: string): Promise<Loudness | null> {
-  const response = await fetch(`${url}?direct`);
-  if (!response.ok) throw new Error(`Couldn't read the sound (${response.status})`);
+async function readLoudness(file: Blob): Promise<Loudness | null> {
   const decoder = new OfflineAudioContext(1, 1, SAMPLE_RATE);
   let audio: AudioBuffer;
   try {
-    audio = await decoder.decodeAudioData(await response.arrayBuffer());
+    audio = await decoder.decodeAudioData(await file.arrayBuffer());
   } catch {
     // A video with no sound track can't be decoded at all.
     return null;

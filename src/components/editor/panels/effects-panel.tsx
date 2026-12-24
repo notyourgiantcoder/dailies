@@ -4,7 +4,6 @@ import { Ban, ChevronDown, Pipette, TriangleAlert, UserRound } from "lucide-reac
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BackgroundSwatch } from "@/components/ui/background-swatch";
 import { ColorPopover } from "@/components/ui/color-popover";
-import { mediaPath } from "@/lib/api";
 import { type WallpaperId, WALLPAPER_IDS, wallpaperName } from "@/lib/backdrops";
 import {
   type Background,
@@ -16,6 +15,7 @@ import {
   ROOM_BLURS,
 } from "@/lib/edit";
 import type { Recording } from "@/lib/recording";
+import { videoFile } from "@/lib/video-file";
 import { applyFilter } from "@/render/camera-effects";
 import { coverCrop } from "@/render/geometry";
 import { cutoutTrouble } from "@/render/segment";
@@ -246,6 +246,8 @@ function WallpaperRoom({
 function useCameraStill({ id, durationMs }: Recording) {
   const [still, setStill] = useState<HTMLCanvasElement | null>(null);
   useEffect(() => {
+    let src = "";
+    let isGone = false;
     const video = document.createElement("video");
     video.muted = true;
     video.playsInline = true;
@@ -262,12 +264,19 @@ function useCameraStill({ id, durationMs }: Recording) {
     };
     video.addEventListener("loadeddata", seek, { once: true });
     video.addEventListener("seeked", keep, { once: true });
-    video.src = mediaPath(id, "camera");
+    // Without it the filters show on a soft stand-in.
+    videoFile(id, "camera")
+      .then((file) => {
+        if (!isGone) video.src = src = URL.createObjectURL(file);
+      })
+      .catch(() => undefined);
     return () => {
+      isGone = true;
       video.removeEventListener("loadeddata", seek);
       video.removeEventListener("seeked", keep);
       video.removeAttribute("src");
       video.load();
+      URL.revokeObjectURL(src);
     };
   }, [id, durationMs]);
   return still;

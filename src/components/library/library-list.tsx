@@ -22,12 +22,14 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { LocalDate } from "@/components/ui/local-date";
 import { Modal } from "@/components/ui/modal";
+import { ReadableVideo } from "@/components/player/readable-video";
 import { backgroundPath, usePicture } from "@/components/player/use-picture";
 import { BackgroundSwatch } from "@/components/ui/background-swatch";
 import { api, imagePath, mediaPath, sharePath } from "@/lib/api";
 import { formatTime } from "@/lib/format";
 import type { Playlist } from "@/lib/playlists";
 import type { Recording } from "@/lib/recording";
+import { forgetVideo } from "@/lib/video-file";
 import { clipsOf, totalLength } from "@/lib/timeline";
 import { FreeVideoPill } from "@/components/ui/free-video";
 
@@ -218,17 +220,30 @@ export function LibraryItem({
             />
           ) : (
             <>
-              <video
-                src={`${mediaPath(id, posterTrack)}#t=${(clips[0].startMs + 100) / 1000}`}
-                preload="metadata"
-                muted
-                playsInline
-                tabIndex={-1}
-                className={`relative transition-transform duration-300 group-hover:scale-[1.03] ${POSTER}`}
-              />
-              <span className="absolute grid size-12 place-items-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 [&_svg]:size-5 [&_svg]:translate-x-px [&_svg]:fill-current">
-                <Play />
-              </span>
+              {/* The saved preview is one small picture. A video would load to show a single frame. */}
+              {recording.posterVersion ? (
+                // eslint-disable-next-line @next/next/no-img-element -- private, so it can't be optimised
+                <img
+                  src={imagePath(id, "poster", recording.posterVersion)}
+                  alt=""
+                  loading="lazy"
+                  className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+              ) : (
+                <ReadableVideo
+                  src={`${mediaPath(id, posterTrack)}#t=${(clips[0].startMs + 100) / 1000}`}
+                  preload="metadata"
+                  muted
+                  playsInline
+                  tabIndex={-1}
+                  className={`relative transition-transform duration-300 group-hover:scale-[1.03] ${POSTER}`}
+                />
+              )}
+              {!recording.posterVersion && (
+                <span className="absolute grid size-12 place-items-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 [&_svg]:size-5 [&_svg]:translate-x-px [&_svg]:fill-current">
+                  <Play />
+                </span>
+              )}
             </>
           )}
           {recording.expiresAt && <FreeVideoPill expiresAt={recording.expiresAt} />}
@@ -281,6 +296,7 @@ function DeleteButton({ recording, onDeleted }: { recording: Recording; onDelete
   const remove = async () => {
     try {
       await api.deleteRecording(recording.id);
+      void forgetVideo(recording.id);
       onDeleted();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "It wasn't deleted. Try again.");
