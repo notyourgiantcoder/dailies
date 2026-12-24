@@ -6,14 +6,21 @@ import type { Person, Presence } from "@/lib/team";
 import type { Editor } from "./use-editor";
 
 const EVERY_MS = 2500;
+/** Alone but for an AI agent, a slower check is plenty. */
+const AGENT_EVERY_MS = 8000;
 const SHOW_CHANGE_MS = 3500;
 
 /**
  * Editing a team video together. Every few seconds the editor says it's still here, hears who
- * else is, and takes any newer edit a teammate saved. Off for videos that aren't in a team,
- * where nobody else could be editing.
+ * else is, and takes any newer edit a teammate, or the person's own AI agent, saved. Off when
+ * neither could be editing.
  */
-export function useLive(recordingId: string, editor: Editor, isShared: boolean) {
+export function useLive(
+  recordingId: string,
+  editor: Editor,
+  { isShared, hasAgents }: { isShared: boolean; hasAgents: boolean },
+) {
+  const everyMs = isShared ? EVERY_MS : hasAgents ? AGENT_EVERY_MS : null;
   const [people, setPeople] = useState<Presence[]>([]);
   const [changedBy, setChangedBy] = useState<Person | null>(null);
   const { takeRemote, readVersion } = editor;
@@ -23,7 +30,7 @@ export function useLive(recordingId: string, editor: Editor, isShared: boolean) 
   });
 
   useEffect(() => {
-    if (!isShared) return;
+    if (!everyMs) return;
     let timer = 0;
     let isGone = false;
     const tick = async () => {
@@ -39,7 +46,7 @@ export function useLive(recordingId: string, editor: Editor, isShared: boolean) 
           // Offline for a moment, or the video left the team. The next try says which.
         }
       }
-      if (!isGone) timer = window.setTimeout(tick, EVERY_MS);
+      if (!isGone) timer = window.setTimeout(tick, everyMs);
     };
     void tick();
     const leave = () => api.checkOut(recordingId);
@@ -50,7 +57,7 @@ export function useLive(recordingId: string, editor: Editor, isShared: boolean) 
       window.removeEventListener("pagehide", leave);
       leave();
     };
-  }, [recordingId, isShared]);
+  }, [recordingId, everyMs]);
 
   useEffect(() => {
     if (!changedBy) return;

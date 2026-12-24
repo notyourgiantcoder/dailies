@@ -7,6 +7,7 @@ import { WaitingPage } from "@/components/watch/waiting-page";
 import { WatchPage } from "@/components/watch/watch-page";
 import { imagePath } from "@/lib/api";
 import { viewerSettingsOf } from "@/lib/recording";
+import { hasAgentKeys } from "@/server/agent-keys";
 import { listReactions } from "@/server/reactions";
 import { authorOf, getRecording, listComments } from "@/server/recordings";
 
@@ -55,11 +56,12 @@ export default async function Page({ params, searchParams }: Props) {
   }
   // What the owner turned off for viewers isn't sent to them at all.
   const viewer = viewerSettingsOf(recording);
-  const [query, comments, reactions, author] = await Promise.all([
+  const [query, comments, reactions, author, hasAgents] = await Promise.all([
     searchParams,
     canEdit || viewer.comments ? listComments(id) : [],
     canEdit || viewer.reactions ? listReactions(id) : [],
     authorOf(id),
+    canEdit && hasAgentKeys(),
   ]);
   return (
     <WatchPage
@@ -70,6 +72,7 @@ export default async function Page({ params, searchParams }: Props) {
       isOwner={isOwner}
       canEdit={canEdit}
       teamName={teamName}
+      hasAgents={hasAgents}
       startInStudio={query.studio !== undefined}
       justShared={
         isOwner && query.shared !== undefined ? { copied: query.shared === "copied" } : null

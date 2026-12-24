@@ -7,9 +7,9 @@ import {
   MousePointerClick,
   RotateCcw,
   Scissors,
+  Sparkles,
   TextSelect,
   TriangleAlert,
-  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { nanoid } from "nanoid";
@@ -63,17 +63,15 @@ export function ScriptPanel({
   clips,
   change,
   playback,
-  onClose,
-  onRetry,
+  onWrite,
 }: {
   words: Word[];
   notes: AiNotes | undefined;
-  /** Asks for the notes again after they failed. Only the owner can. */
-  onRetry?: () => Promise<void>;
+  /** Asks for a script, when there is none or it failed. Only the owner can. */
+  onWrite?: () => Promise<void>;
   clips: Clip[];
   change: ChangeEdit;
   playback: Playback;
-  onClose: () => void;
 }) {
   const [picked, setPicked] = useState<Picked | null>(null);
   const dragging = useRef<{ anchor: number; moved: boolean } | null>(null);
@@ -123,25 +121,9 @@ export function ScriptPanel({
   };
 
   return (
-    <aside
-      aria-label="Script"
-      className="relative flex min-h-0 flex-col overflow-hidden border-line bg-panel max-lg:order-4 max-lg:min-h-80 max-lg:border-t lg:border-l"
-    >
-      <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-line pr-3 pl-5">
-        <FileText className="size-[1.125rem] text-accent" />
-        <h2 className="flex-1 font-semibold">Script</h2>
-        <button
-          type="button"
-          aria-label="Hide the script"
-          onClick={onClose}
-          className="grid size-8 place-items-center rounded-lg text-soft hover:bg-hover hover:text-ink [&_svg]:size-4"
-        >
-          <X />
-        </button>
-      </header>
-
+    <div className="relative flex min-h-0 flex-1 flex-col">
       {words.length === 0 ? (
-        <NoScript notes={notes} onRetry={onRetry} />
+        <NoScript notes={notes} onWrite={onWrite} />
       ) : (
         <>
           <div
@@ -236,19 +218,19 @@ export function ScriptPanel({
           </div>
         </>
       )}
-    </aside>
+    </div>
   );
 }
 
 /** What the panel says while there are no words: why, and what to do instead. */
 function NoScript({
   notes,
-  onRetry,
+  onWrite,
 }: {
   notes: AiNotes | undefined;
-  onRetry?: () => Promise<void>;
+  onWrite?: () => Promise<void>;
 }) {
-  const [isRetrying, setIsRetrying] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const status = notes?.status;
 
@@ -274,19 +256,21 @@ function NoScript({
           : {
               icon: <FileText />,
               title: "No script for this video",
-              body: "Blimp writes one from what you say when a video is recorded with AI notes on. Cut this one on the timeline instead.",
+              body: onWrite
+                ? "Blimp can listen to it and write down what was said. Then you can edit the video by editing the words."
+                : "Its owner can have Blimp write one from what was said.",
             };
 
-  const retry = async () => {
-    if (!onRetry) return;
-    setIsRetrying(true);
+  const write = async () => {
+    if (!onWrite) return;
+    setIsStarting(true);
     setError(null);
     try {
-      await onRetry();
+      await onWrite();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "That didn't work. Try again.");
     } finally {
-      setIsRetrying(false);
+      setIsStarting(false);
     }
   };
 
@@ -298,9 +282,25 @@ function NoScript({
         </span>
         <h3 className="mt-4 font-semibold">{title}</h3>
         <p className="mt-1.5 max-w-[30ch] text-sm text-soft">{body}</p>
-        {status === "failed" && onRetry && (
-          <Button variant="outline" className="mt-4" disabled={isRetrying} onClick={retry}>
-            <RotateCcw /> {isRetrying ? "Starting…" : "Try again"}
+        {(status === undefined || status === "failed") && onWrite && (
+          <Button
+            variant={status === "failed" ? "outline" : "accent"}
+            className="mt-4"
+            disabled={isStarting}
+            onClick={write}
+          >
+            {isStarting ? (
+              <LoaderCircle className="animate-spin" />
+            ) : status === "failed" ? (
+              <RotateCcw />
+            ) : (
+              <Sparkles />
+            )}
+            {isStarting
+              ? "Reading the sound…"
+              : status === "failed"
+                ? "Try again"
+                : "Write the script"}
           </Button>
         )}
         {error && (

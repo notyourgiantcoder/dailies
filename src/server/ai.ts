@@ -21,12 +21,23 @@ export const isAiOn = Boolean(
   groqKey || process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL,
 );
 
+/** On your own computer it says what to do about it. Visitors can't, so they just hear it's off. */
+export function requireAi() {
+  if (isAiOn) return;
+  throw new HttpError(
+    503,
+    process.env.NODE_ENV === "development"
+      ? "AI is off here. Add GROQ_API_KEY to .env.local and restart Blimp."
+      : "AI isn't switched on for this site.",
+  );
+}
+
 /**
  * Whisper returns timings, which chapters and the clickable transcript need. Reading a transcript
  * and naming its parts needs only a small, quick model. Groq limits each model separately, so the
  * second of each pair takes over when the first has run out for the day.
  */
-function pickModels(): { speech: TranscriptionModel[]; writing: LanguageModel[] } {
+export function pickModels(): { speech: TranscriptionModel[]; writing: LanguageModel[] } {
   if (!groqKey) {
     return { speech: ["openai/whisper-1"], writing: ["anthropic/claude-haiku-5.5"] };
   }
@@ -67,7 +78,7 @@ function timedPieces({
 }
 
 /** Runs the work with each model in turn until one manages it. Only the last is worth retrying. */
-async function withBackup<Model, Result>(
+export async function withBackup<Model, Result>(
   models: readonly Model[],
   work: (model: Model, maxRetries: number) => Promise<Result>,
 ): Promise<Result> {
@@ -82,7 +93,7 @@ async function withBackup<Model, Result>(
 }
 
 /** What went wrong, without the request: that holds what the person said. */
-function describeFailure(error: unknown) {
+export function describeFailure(error: unknown) {
   if (!(error instanceof Error)) return "Unknown error";
   const status = "statusCode" in error ? ` (${String(error.statusCode)})` : "";
   return `${error.name}${status}: ${error.message.slice(0, 300)}`;
@@ -110,14 +121,14 @@ Chapters mark where the topic changes, start at line times from the transcript, 
 /** Saves the speech and starts the notes. The work carries on after the response is sent. */
 export async function startNotes(id: string, audio: ArrayBuffer | null, mimeType: string) {
   const recording = await findOwnedOrThrow(id);
-  if (!isAiOn) throw new HttpError(503, "AI notes aren't switched on for this site.");
+  requireAi();
   if (recording.kind !== "video" || recording.status !== "ready") {
     throw new HttpError(409, "Notes can only be made once the video is saved.");
   }
   if (audio)
     await (await storageFor(recording)).saveImage(storageKey(id, "audio"), audio, mimeType);
   else if (recording.ai?.status !== "failed") {
-    throw new HttpError(409, "There's nothing new to make notes from.");
+    throw new HttpError(409, "There's no speech to write a script from.");
   }
 
   const working: AiNotes = { status: "working" };

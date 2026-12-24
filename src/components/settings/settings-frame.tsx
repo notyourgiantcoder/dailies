@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  Bot,
   Building2,
   HardDrive,
   MessageCircleWarning,
@@ -26,6 +27,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { href: "/settings/profile", label: "Profile", icon: <UserRound /> },
       { href: "/settings/preferences", label: "Preferences", icon: <SlidersHorizontal /> },
       { href: "/settings/storage", label: "Storage", icon: <HardDrive /> },
+      { href: "/settings/agents", label: "AI agents", icon: <Bot /> },
     ],
   },
   {

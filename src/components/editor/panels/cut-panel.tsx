@@ -124,7 +124,7 @@ export function CutPanel({
           detail={
             words.length > 0
               ? "Every um and uh, wherever it is."
-              : "Needs the transcript from AI notes."
+              : "Needs a script. Open Script on the right to write one."
           }
           count={fillers.length}
           none={words.length > 0 ? "No ums or uhs found" : ""}

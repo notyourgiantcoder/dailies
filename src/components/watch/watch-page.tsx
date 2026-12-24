@@ -48,6 +48,7 @@ import { ChapterList, noteTabs, SummaryPanel, TranscriptPanel, useNotesArriving 
 import { type Floater, Floaters, ReactionBar } from "./reactions";
 import { LiveAvatars } from "./team-controls";
 import { VideoMenu } from "./video-menu";
+import { speechOf } from "@/render/speech";
 import { usePoster } from "./use-poster";
 
 type Props = {
@@ -62,6 +63,8 @@ type Props = {
   /** The team it's shared with, if any. */
   teamName: string | null;
   startInStudio: boolean;
+  /** Whether the person lets AI agents edit, so an open editor should look out for changes. */
+  hasAgents: boolean;
   /** Set straight after an instant recording, to say the link is ready. */
   justShared?: { copied: boolean } | null;
 };
@@ -78,6 +81,7 @@ export function WatchPage({
   canEdit,
   teamName: initialTeamName,
   startInStudio,
+  hasAgents,
   justShared = null,
 }: Props) {
   const [teamName, setTeamName] = useState(initialTeamName);
@@ -88,7 +92,10 @@ export function WatchPage({
   const [comments, setComments] = useState(initialComments);
   const [reactions, setReactions] = useState(initialReactions);
   const [inStudio, setInStudio] = useState(canEdit && startInStudio);
-  const live = useLive(recording.id, editor, inStudio && teamName !== null);
+  const live = useLive(recording.id, editor, {
+    isShared: inStudio && teamName !== null,
+    hasAgents: inStudio && hasAgents,
+  });
   const share = useShareDialog();
   const { access, setAccess } = useAccess(recording.id, canEdit);
   const takeAccess = (next: VideoAccess) => {
@@ -164,8 +171,14 @@ export function WatchPage({
           playback={playback}
           clips={clips}
           title={videoMenu}
-          onRetryNotes={
-            isOwner ? async () => change({ ai: await api.startNotes(recording.id) }) : undefined
+          onWriteScript={
+            isOwner
+              ? async () => {
+                  const speech = await speechOf(recording);
+                  if (!speech) throw new Error("This video has no sound to write a script from.");
+                  change({ ai: await api.startNotes(recording.id, speech) });
+                }
+              : undefined
           }
           actions={
             <>

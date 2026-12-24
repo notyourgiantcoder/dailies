@@ -64,7 +64,8 @@ export function CaptionsPanel({
           ) : (
             <>
               <CaptionsIcon className="text-accent" />
-              Subtitles are made from the transcript, which comes with AI notes.
+              Subtitles are made from the script. Open Script on the right and press Write the
+              script.
               {notes?.status === "silent" && " Nobody speaks in this video."}
             </>
           )}

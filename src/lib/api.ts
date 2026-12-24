@@ -1,3 +1,4 @@
+import type { AskInput, AssistantReply } from "./assistant";
 import type { BackdropId } from "./backdrops";
 import type { Edit } from "./edit";
 import type { Playlist } from "./playlists";
@@ -113,6 +114,10 @@ export const api = {
   /** Sends the speech for AI notes. Without it, tries again with what was sent last time. */
   startNotes: async (id: string, speech?: Blob): Promise<AiNotes> =>
     (await send("POST", `/recordings/${id}/ai`, speech ?? new Blob([]))).json(),
+
+  /** One message to the AI in Studio. The editor carries out the actions that come back. */
+  ask: async (id: string, input: AskInput): Promise<AssistantReply> =>
+    (await send("POST", `/recordings/${id}/assistant`, input)).json(),
 
   saveImage: async (id: string, kind: ImageKind, image: Blob): Promise<{ version: string }> =>
     (await send("PUT", `/recordings/${id}/images/${kind}`, image)).json(),

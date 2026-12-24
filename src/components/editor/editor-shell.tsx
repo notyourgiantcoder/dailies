@@ -19,9 +19,11 @@ import {
   Scissors,
   SkipBack,
   SkipForward,
+  Sparkles,
   Trash2,
   Undo2,
   UserRound,
+  X,
   ZoomIn,
 } from "lucide-react";
 import { nanoid } from "nanoid";
@@ -40,6 +42,7 @@ import { usePlaybackState } from "@/components/player/use-playback";
 import { Button, IconButton } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { formatTime } from "@/lib/format";
+import { findSilences, PACES } from "@/lib/silence";
 import { wordsOf } from "@/lib/words";
 import { WorkspaceMenu } from "@/components/ui/workspace-menu";
 import { type Aspect, type Clip, type Edit, FULL_CROP, type MarkType } from "@/lib/edit";
@@ -49,6 +52,7 @@ import type { Picture } from "@/render/background";
 import type { Size } from "@/render/geometry";
 import { planFrame, type Ratio } from "@/render/scene";
 import { CanvasOverlay } from "./canvas-overlay";
+import { ChatPanel } from "./chat-panel";
 import { CropOverlay } from "./crop-overlay";
 import { ASPECT_NAMES, MARKS, STICKY_TOOLS } from "./options";
 import { BackgroundPanel } from "./panels/background-panel";
@@ -62,6 +66,7 @@ import { LooksPanel } from "./panels/looks-panel";
 import { SoundPanel } from "./panels/sound-panel";
 import { ZoomPanel } from "./panels/zoom-panel";
 import { ScriptPanel } from "./script-panel";
+import { useAssistant } from "./use-assistant";
 import { useLoudness } from "./use-loudness";
 import { removeItem, type Selection, updateItem } from "./selection";
 import { Timeline } from "./timeline";
@@ -72,6 +77,13 @@ const NEW_MARK_MS = 3000;
 const MAX_TIMELINE_SCALE = 12;
 const NUDGE = 0.005;
 const SKIP_MS = 5000;
+
+/** What can sit to the right of the video. */
+type SidePanel = "script" | "chat";
+const SIDE_PANELS: { id: SidePanel; label: string; icon: ReactNode }[] = [
+  { id: "script", label: "Script", icon: <FileText /> },
+  { id: "chat", label: "Ask AI", icon: <Sparkles /> },
+];
 
 /** "00:05", as editors write it. */
 const formatClock = (ms: number) => formatTime(ms).padStart(5, "0");
@@ -92,8 +104,8 @@ type Props = {
   actions: ReactNode;
   /** The video's name, with its menu for whoever owns it. */
   title: ReactNode;
-  /** Asks for the AI notes again after they failed. Given only to the owner. */
-  onRetryNotes?: () => Promise<void>;
+  /** Has AI write the script from the video's sound. Given only to the owner. */
+  onWriteScript?: () => Promise<void>;
 } & (
   | { playback: Playback; clips: Clip[]; still?: undefined }
   | { playback?: undefined; clips?: undefined; still: Picture }
@@ -108,7 +120,7 @@ export function EditorShell({
   clips = [],
   still,
   title,
-  onRetryNotes,
+  onWriteScript,
 }: Props) {
   const { edit, change, undo, redo, status } = editor;
   const { isPlaying, timeMs } = usePlaybackState(playback ?? NOTHING_TO_PLAY);
@@ -128,10 +140,26 @@ export function EditorShell({
   const words = useMemo(() => wordsOf(recording.ai), [recording.ai]);
   const loudness = useLoudness(recording, !isScreenshot);
   const [tab, setTab] = useState(isScreenshot ? "draw" : "cut");
+  const assistant = useAssistant(
+    recording.id,
+    editor,
+    {
+      durationMs,
+      words,
+      cursor: recording.cursor,
+      hasScreen,
+      hasCamera,
+      silences:
+        loudness.status === "ready"
+          ? (pace) => findSilences(loudness.loudness, PACES[pace])
+          : undefined,
+    },
+    () => playback?.getState().timeMs ?? 0,
+  );
   // Until someone picks, the script shows only where there's room for it beside the video.
   const isWide = useSyncExternalStore(watchWidth, isWideNow, () => true);
-  const [scriptChoice, setScriptChoice] = useState<boolean | null>(null);
-  const isScriptOpen = scriptChoice ?? (!isScreenshot && isWide);
+  const [sideChoice, setSideChoice] = useState<SidePanel | "closed" | null>(null);
+  const side = isScreenshot ? "closed" : (sideChoice ?? (isWide ? "script" : "closed"));
   const [timelineScale, setTimelineScale] = useState(1);
 
   const isPlacingZoom = selection?.list === "zooms" && !isPlaying;
@@ -555,14 +583,19 @@ export function EditorShell({
           </IconButton>
         </div>
         {!isScreenshot && (
-          <Button
-            aria-pressed={isScriptOpen}
-            onClick={() => setScriptChoice(!isScriptOpen)}
-            title="Script"
-            className="aria-pressed:bg-accent/10 aria-pressed:text-accent-strong max-sm:!px-3"
-          >
-            <FileText /> <span className="max-sm:sr-only">Script</span>
-          </Button>
+          <div className="flex gap-1">
+            {SIDE_PANELS.map(({ id, label, icon }) => (
+              <Button
+                key={id}
+                aria-pressed={side === id}
+                onClick={() => setSideChoice(side === id ? "closed" : id)}
+                title={label}
+                className="aria-pressed:bg-accent/10 aria-pressed:text-accent-strong max-sm:!px-3"
+              >
+                {icon} <span className="max-sm:sr-only">{label}</span>
+              </Button>
+            ))}
+          </div>
         )}
         {/* On a phone these take a row of their own under the title. */}
         <div className="flex items-center gap-2 max-sm:basis-full max-sm:justify-end">
@@ -579,7 +612,7 @@ export function EditorShell({
           }}
           orientation="vertical"
           className={`grid min-h-0 flex-1 max-lg:flex max-lg:flex-col lg:grid-rows-[minmax(0,1fr)] ${
-            isScriptOpen && !isScreenshot
+            side !== "closed"
               ? "lg:grid-cols-[4.25rem_19.5rem_minmax(0,1fr)_20rem]"
               : "lg:grid-cols-[4.25rem_19.5rem_minmax(0,1fr)]"
           }`}
@@ -654,16 +687,52 @@ export function EditorShell({
             {transport}
           </div>
 
-          {isScriptOpen && playback && (
-            <ScriptPanel
-              words={words}
-              notes={recording.ai}
-              clips={clips}
-              change={change}
-              playback={playback}
-              onClose={() => setScriptChoice(false)}
-              onRetry={onRetryNotes}
-            />
+          {side !== "closed" && playback && (
+            <aside
+              aria-label={side === "script" ? "Script" : "Ask AI"}
+              className="flex min-h-0 flex-col overflow-hidden border-line bg-panel max-lg:order-4 max-lg:h-[30rem] max-lg:border-t lg:border-l"
+            >
+              <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-3">
+                <div className="flex flex-1 gap-1 rounded-xl bg-hover p-1">
+                  {SIDE_PANELS.map(({ id, label, icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={side === id}
+                      onClick={() => setSideChoice(id)}
+                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-medium text-soft transition-colors hover:text-ink aria-pressed:bg-panel aria-pressed:text-accent-strong aria-pressed:shadow-sm [&_svg]:size-4"
+                    >
+                      {icon} {label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close this panel"
+                  onClick={() => setSideChoice("closed")}
+                  className="grid size-8 place-items-center rounded-lg text-soft hover:bg-hover hover:text-ink [&_svg]:size-4"
+                >
+                  <X />
+                </button>
+              </header>
+              {side === "script" ? (
+                <ScriptPanel
+                  words={words}
+                  notes={recording.ai}
+                  clips={clips}
+                  change={change}
+                  playback={playback}
+                  onWrite={onWriteScript}
+                />
+              ) : (
+                <ChatPanel
+                  assistant={assistant}
+                  editor={editor}
+                  hasWords={words.length > 0}
+                  hasCamera={hasCamera}
+                />
+              )}
+            </aside>
           )}
         </Tabs.Root>
 
