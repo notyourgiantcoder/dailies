@@ -344,7 +344,7 @@ function Lane({
 const TONES = {
   clip: "text-on-accent outline-2 -outline-offset-2 outline-accent outline-solid aria-pressed:outline-4 aria-pressed:-outline-offset-4 aria-pressed:outline-ink",
   plain:
-    "border border-accent/35 bg-[#e9e3fd] text-accent-strong shadow-[0_1px_2px_rgb(20_22_28/0.08)] aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent",
+    "border border-accent/35 bg-[#e6f4cb] text-accent-strong shadow-[0_1px_2px_rgb(20_22_28/0.08)] aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent",
 };
 
 function SpanBlock({

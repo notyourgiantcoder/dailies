@@ -666,7 +666,7 @@ export function EditorShell({
             )}
           </aside>
 
-          <div className="flex min-h-0 min-w-0 flex-col bg-[#f6f4fd] max-lg:order-1">
+          <div className="flex min-h-0 min-w-0 flex-col bg-[#f4f6ef] max-lg:order-1">
             <div className="grid w-full flex-1 place-items-center p-6 [container-type:size] max-lg:h-[min(56dvh,75vw)] max-lg:flex-none max-lg:p-3">
               <div
                 style={{ aspectRatio: shape, width: `min(100cqw, 100cqh * ${shape})` }}

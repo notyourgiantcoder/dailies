@@ -4,9 +4,9 @@ import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 /**
- * A take being polished in Studio: new backdrop, a zoom, the camera moved, an arrow drawn, and
- * the link copied. It loops quietly, waits while scrolled away, and never starts by itself for
- * people who ask for less motion.
+ * Blimp from start to finish: pick a window, record it, let Ask AI and then an agent over MCP
+ * edit it, and send the link. It loops quietly, waits while scrolled away, and never starts by
+ * itself for people who ask for less motion.
  */
 export function ProductVideo() {
   const video = useRef<HTMLVideoElement>(null);
@@ -37,15 +37,15 @@ export function ProductVideo() {
     <figure className="mat relative p-1.5 sm:p-2.5">
       <video
         ref={video}
-        src="/demo/studio.mp4"
-        poster="/demo/studio.jpg"
+        src="/demo/tour.mp4"
+        poster="/demo/tour.jpg"
         muted
         loop
         playsInline
         preload="metadata"
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
-        aria-label="A recording being polished in Blimp Studio: a new backdrop, a zoom, the camera reframed, a layout switch, an arrow drawn, and the share link copied."
+        aria-label="Blimp from start to finish: a window is picked and recorded, Studio opens with the script written, Ask AI cuts the ums, adds subtitles and zooms in, an agent changes the layout and backdrop over MCP, and someone watches and comments through the link."
         className="block aspect-[16/10] w-full rounded-[1rem] bg-[#f1f5ea] object-cover sm:rounded-[1.1rem]"
       />
       <button

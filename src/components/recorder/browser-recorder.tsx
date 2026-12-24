@@ -428,7 +428,7 @@ function SetupPreview({
     </span>
   );
   return (
-    <div className="mat relative aspect-video w-full overflow-hidden bg-[radial-gradient(120%_90%_at_0%_0%,#efe9ff,transparent_60%),linear-gradient(135deg,#c9ec8f,#5aa812)] p-[5%]">
+    <div className="mat relative aspect-video w-full overflow-hidden bg-[radial-gradient(120%_90%_at_0%_0%,#f3fbe2,transparent_60%),linear-gradient(135deg,#c9ec8f,#5aa812)] p-[5%]">
       {source === "screen" ? (
         <>
           <div className="grid size-full grid-rows-[auto_1fr] overflow-hidden rounded-[0.9rem] bg-white/92 shadow-[0_24px_60px_-24px_rgb(42_29_92/0.6)]">
