@@ -234,19 +234,123 @@ function placeControls(style) {
   };
 }
 
-/** Follows the pointer while the edge tab is dragged, snapping to the nearer side. */
+/**
+ * Dragging the edge tab: the page turns it into a sphere, and its window shrinks to just fit it
+ * and follows the pointer anywhere. Let go, and the sphere glides to the nearer side, where the
+ * window grows back and the page opens it into the tab again.
+ */
+const SPHERE_WINDOW = 96;
+/** The page draws the sphere this far in from the window's edge: (96 - 44) / 2. */
+const SPHERE_INSET = 48;
+/** Long enough for the open tab to fold away before its window shrinks around the sphere. */
+const SHRINK_AFTER_MS = 220;
+/** The glide to the side, on the same curve as the page: cubic-bezier(0.22, 1, 0.36, 1). */
+const GLIDE_MS = 420;
+const glideCurve = (t) => 1 - (1 - t) ** 5;
+
+let edgeDrag = null;
+let glideTimer = null;
+
+function stopGlide() {
+  clearTimeout(glideTimer);
+  glideTimer = null;
+}
+
+function glide(win, to, done) {
+  stopGlide();
+  const from = win.getBounds();
+  const startedAt = Date.now();
+  const step = () => {
+    if (win.isDestroyed()) return;
+    const t = Math.min(1, (Date.now() - startedAt) / GLIDE_MS);
+    const along = glideCurve(t);
+    win.setBounds({
+      x: Math.round(from.x + (to.x - from.x) * along),
+      y: Math.round(from.y + (to.y - from.y) * along),
+      width: to.width,
+      height: to.height,
+    });
+    if (t < 1) glideTimer = setTimeout(step, 16);
+    else {
+      glideTimer = null;
+      done();
+    }
+  };
+  step();
+}
+
+/** The small window around the sphere, keeping the sphere where the big window drew it. */
+function shrinkAroundSphere(bounds) {
+  const centerX =
+    edgePlace.side === "right" ? bounds.x + bounds.width - SPHERE_INSET : bounds.x + SPHERE_INSET;
+  return {
+    x: Math.round(centerX - SPHERE_WINDOW / 2),
+    y: Math.round(bounds.y + bounds.height / 2 - SPHERE_WINDOW / 2),
+    width: SPHERE_WINDOW,
+    height: SPHERE_WINDOW,
+  };
+}
+
+/** Follows the pointer while the edge tab is dragged. */
 function moveEdge(point) {
   const win = windows.controls;
   if (!win || win.isDestroyed() || win.dailiesStyle !== "edge") return;
+  stopGlide();
+  if (!edgeDrag) {
+    edgeDrag = { from: point, bounds: win.getBounds(), startedAt: Date.now(), isSmall: false };
+  }
+  if (!edgeDrag.isSmall && Date.now() - edgeDrag.startedAt >= SHRINK_AFTER_MS) {
+    const moved = {
+      ...edgeDrag.bounds,
+      x: edgeDrag.bounds.x + point.x - edgeDrag.from.x,
+      y: edgeDrag.bounds.y + point.y - edgeDrag.from.y,
+    };
+    edgeDrag = { ...edgeDrag, from: point, bounds: shrinkAroundSphere(moved), isSmall: true };
+  }
+  // The sphere's middle stays on the screen the pointer is on.
+  const { bounds: area } = screen.getDisplayNearestPoint(point);
+  const { bounds, from } = edgeDrag;
+  const half = bounds.width / 2;
+  const centerX = Math.min(
+    Math.max(bounds.x + half + point.x - from.x, area.x + 22),
+    area.x + area.width - 22,
+  );
+  const centerY = Math.min(
+    Math.max(bounds.y + bounds.height / 2 + point.y - from.y, area.y + 22),
+    area.y + area.height - 22,
+  );
+  win.setBounds({
+    x: Math.round(centerX - half),
+    y: Math.round(centerY - bounds.height / 2),
+    width: bounds.width,
+    height: bounds.height,
+  });
+}
+
+/** Let go: picks the nearer side and height, and glides the sphere there. */
+function dropEdge(point) {
+  const win = windows.controls;
+  const drag = edgeDrag;
+  edgeDrag = null;
+  if (!win || win.isDestroyed() || win.dailiesStyle !== "edge") return;
   const display = screen.getDisplayNearestPoint(point);
   const { bounds, workArea } = display;
-  const side = point.x < bounds.x + bounds.width / 2 ? "left" : "right";
-  const y = Math.min(Math.max((point.y - workArea.y) / workArea.height, 0), 1);
-  const turned = side !== edgePlace.side;
-  edgePlace = { side, y };
-  win.setBounds(edgeBounds(display));
-  if (turned) sendEdge();
+  const current = drag?.isSmall ? win.getBounds() : shrinkAroundSphere(win.getBounds());
+  win.setBounds(current);
+  edgePlace = {
+    side: point.x < bounds.x + bounds.width / 2 ? "left" : "right",
+    y: Math.min(Math.max((point.y - workArea.y) / workArea.height, 0), 1),
+  };
+  sendEdge();
   saveEdgePlace();
+  const rest = edgeBounds(display);
+  const docked = {
+    x: edgePlace.side === "right" ? bounds.x + bounds.width - SPHERE_WINDOW : bounds.x,
+    y: Math.round(rest.y + rest.height / 2 - SPHERE_WINDOW / 2),
+    width: SPHERE_WINDOW,
+    height: SPHERE_WINDOW,
+  };
+  glide(win, docked, () => win.setBounds(rest));
 }
 
 /** Tells the edge tab which side it's on, and whether Focus can be or is on. */
@@ -264,6 +368,8 @@ function showControls() {
   const style = controlStyle;
   const existing = windows.controls;
   if (existing && !existing.isDestroyed() && existing.dailiesStyle === style) return;
+  stopGlide();
+  edgeDrag = null;
   existing?.destroy();
   const win = overlayWindow({ ...placeControls(style), focusable: false });
   win.dailiesStyle = style;
@@ -280,6 +386,8 @@ function showControls() {
 }
 
 function closeControls() {
+  stopGlide();
+  edgeDrag = null;
   stopFocus();
   stopWatchingWindows();
   windows.controls?.destroy();
@@ -753,9 +861,10 @@ on("desktop:command", (_event, command) => {
 });
 
 on("desktop:move-controls", (_event, point) => {
-  if (point && Number.isFinite(point.x) && Number.isFinite(point.y)) {
-    moveEdge({ x: Math.round(point.x), y: Math.round(point.y) });
-  }
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+  const at = { x: Math.round(point.x), y: Math.round(point.y) };
+  if (point.done) dropEdge(at);
+  else moveEdge(at);
 });
 
 on("desktop:focus", (_event, isOn) => {

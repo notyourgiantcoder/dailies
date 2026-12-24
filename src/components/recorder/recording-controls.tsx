@@ -15,6 +15,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -54,6 +55,9 @@ const isLive = ({ phase }: ControlsProps["state"]) => phase === "recording" || p
 /** Round buttons on black. */
 const ROUND =
   "grid size-10 shrink-0 place-items-center rounded-full bg-white/10 text-white transition-[background-color,scale] duration-200 hover:bg-white/20 active:scale-90 [&_svg]:size-[1.125rem]";
+/** How long the sphere takes to glide to the side after a drag, matching the app's own glide. */
+const LAND_MS = 420;
+
 const SMALL =
   "grid size-8 shrink-0 place-items-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/12 hover:text-white [&_svg]:size-4";
 
@@ -418,56 +422,84 @@ export function EdgeControls({
   ...props
 }: ControlsProps & {
   side: "left" | "right";
-  /** The pointer's place on the screen while the tab is dragged. */
-  onDrag?: (point: { x: number; y: number }) => void;
+  /** The pointer's place on the screen while the tab is dragged, and `done` once it's let go. */
+  onDrag?: (point: { x: number; y: number; done?: boolean }) => void;
 }) {
   const { state, elapsedMs, readLevel, focus, onDiscard, onRetry } = props;
   const live = isLive(state);
   // Some moments need a button straight away, so the tab stays open for them.
   const isPinned = state.phase === "countdown" || state.phase === "failed";
-  const drag = useDrag(onDrag);
+  const [isLanding, setIsLanding] = useState(false);
+  const landing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(landing.current), []);
+  const drag = useDrag(
+    onDrag &&
+      ((point) => {
+        onDrag(point);
+        if (!point.done) return;
+        // The app glides the sphere to the nearer side; then it opens back into the tab.
+        setIsLanding(true);
+        clearTimeout(landing.current);
+        landing.current = setTimeout(() => setIsLanding(false), LAND_MS);
+      }),
+  );
+  const isSphere = drag.isDragging || isLanding;
 
   return (
     <div
       role="toolbar"
       aria-label="Recording controls"
       data-side={side}
-      data-pinned={isPinned || undefined}
-      data-dragging={drag.isDragging || undefined}
+      data-shape={isSphere ? "sphere" : "tab"}
+      data-pinned={(isPinned && !isSphere) || undefined}
       data-focus={focus?.isOn || undefined}
-      className={`edge-tab fixed top-1/2 z-40 flex -translate-y-1/2 items-stretch ${side === "right" ? "right-0 flex-row-reverse" : "left-0"}`}
+      data-paused={state.phase === "paused" || undefined}
+      className="edge-tab"
     >
       <button
         type="button"
+        // No tooltip: it would hang below the small window, and the grab cursor says enough.
         aria-label={STATUS_LABEL[state.phase](state, elapsedMs)}
-        title={onDrag ? "Drag to move" : undefined}
+        aria-roledescription={onDrag ? "draggable" : undefined}
         {...drag.handlers}
-        className="edge-tab-handle grid w-8 shrink-0 cursor-grab touch-none place-items-center active:cursor-grabbing"
+        className="edge-tab-handle"
       >
         <EdgeSign state={state} isFocused={focus?.isOn ?? false} />
+        <span aria-hidden className="edge-tab-time">
+          {live
+            ? formatTime(elapsedMs)
+            : state.phase === "saving"
+              ? "Saving"
+              : state.phase === "preparing"
+                ? "Ready…"
+                : state.phase === "failed"
+                  ? "Stopped"
+                  : null}
+        </span>
       </button>
-      <div className="edge-tab-body grid">
+      <div className="edge-tab-body">
         <div className="min-w-0 overflow-hidden">
-          <div
-            className={`edge-tab-content flex h-full items-center gap-1 py-1.5 whitespace-nowrap ${side === "right" ? "pl-2" : "pr-2"}`}
-          >
+          <div className="edge-tab-content">
             {live ? (
               <>
-                <span className="flex items-center gap-2 px-2 text-[0.875rem] font-semibold tabular-nums">
-                  <span role="timer" className={state.phase === "paused" ? "text-white/55" : ""}>
-                    {formatTime(elapsedMs)}
-                  </span>
-                  {state.phase === "paused" ? (
-                    <span className="text-xs text-amber-300">Paused</span>
-                  ) : (
-                    readLevel && (
-                      <LevelMeter readLevel={readLevel} className="h-3.5 text-[#30d158]" />
-                    )
-                  )}
-                </span>
+                {state.phase === "paused" ? (
+                  <span className="px-1.5 text-xs font-semibold text-amber-300">Paused</span>
+                ) : (
+                  readLevel && (
+                    <LevelMeter readLevel={readLevel} className="mx-1.5 h-3.5 text-[#30d158]" />
+                  )
+                )}
                 <Divider />
                 <BarTake {...props} />
-                <StopButton onStop={props.onStop} />
+                <button
+                  type="button"
+                  aria-label="Stop"
+                  title="Stop and save"
+                  onClick={props.onStop}
+                  className="edge-tab-stop"
+                >
+                  <span className="size-3 rounded-[0.2rem] bg-white" />
+                </button>
                 {(props.recordingId || focus) && <Divider />}
                 <SideControls {...props} style="edge" />
                 {focus && (
@@ -488,27 +520,34 @@ export function EdgeControls({
                 )}
               </>
             ) : (
-              <span className="flex items-center gap-2 px-2 text-sm font-medium">
-                {STATUS[state.phase]?.(state)}
+              <>
                 {state.phase === "countdown" && (
-                  <button
-                    type="button"
-                    onClick={onDiscard}
-                    className="h-8 rounded-full bg-white/10 px-3.5 text-sm font-semibold hover:bg-white/20"
-                  >
-                    Cancel
-                  </button>
+                  <>
+                    <span className="px-1.5 text-sm font-medium text-white/80">Get ready</span>
+                    <button
+                      type="button"
+                      onClick={onDiscard}
+                      className="h-8 rounded-full bg-white/10 px-3.5 text-sm font-semibold transition-colors hover:bg-white/20"
+                    >
+                      Cancel
+                    </button>
+                  </>
                 )}
                 {state.phase === "failed" && (
-                  <button
-                    type="button"
-                    onClick={onRetry}
-                    className="h-8 rounded-full bg-white px-3.5 text-sm font-semibold text-black"
-                  >
-                    Try again
-                  </button>
+                  <>
+                    <span className="max-w-56 truncate px-1.5 text-sm text-white/80">
+                      {STATUS.failed?.(state)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={onRetry}
+                      className="h-8 rounded-full bg-white px-3.5 text-sm font-semibold text-black"
+                    >
+                      Try again
+                    </button>
+                  </>
                 )}
-              </span>
+              </>
             )}
           </div>
         </div>
@@ -530,27 +569,32 @@ const STATUS_LABEL: Record<
   failed: () => "Upload stopped",
 };
 
-/** What the closed tab shows: a dot that says recording or paused, or a spinner while busy. */
+/** The mark on the handle: a recording dot, the countdown, or a spinner while busy. */
 function EdgeSign({ state, isFocused }: { state: ControlsProps["state"]; isFocused: boolean }) {
   if (state.phase === "countdown") {
-    return <span className="text-sm font-bold tabular-nums">{state.secondsLeft}</span>;
+    return <span className="edge-tab-mark text-[0.9375rem] font-bold">{state.secondsLeft}</span>;
   }
   if (state.phase === "preparing" || state.phase === "saving") {
-    return <LoaderCircle className="size-3.5 animate-spin text-white/70" />;
+    return (
+      <span className="edge-tab-mark">
+        <LoaderCircle className="size-3.5 animate-spin text-white/70" />
+      </span>
+    );
   }
-  if (state.phase === "failed") return <span className="size-2.5 rounded-full bg-amber-400" />;
   return (
-    <span className="relative grid place-items-center">
-      {isFocused && <span className="absolute size-5 rounded-full ring-[1.5px] ring-white/70" />}
+    <span className="edge-tab-mark">
+      {isFocused && (
+        <span className="absolute size-[1.125rem] rounded-full ring-[1.5px] ring-white/60" />
+      )}
       <span
-        className={`size-2.5 rounded-full ${state.phase === "paused" ? "bg-amber-400" : "animate-pulse bg-live shadow-[0_0_8px_var(--live)]"}`}
+        className={`edge-tab-dot ${state.phase === "recording" ? "edge-tab-dot-live" : "bg-amber-400"}`}
       />
     </span>
   );
 }
 
 /** A press that moves past a few pixels becomes a drag; a still press is an ordinary click. */
-function useDrag(onDrag: ((point: { x: number; y: number }) => void) | undefined) {
+function useDrag(onDrag: ((point: { x: number; y: number; done?: boolean }) => void) | undefined) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const moved = useRef(false);
@@ -576,7 +620,10 @@ function useDrag(onDrag: ((point: { x: number; y: number }) => void) | undefined
         }
         onDrag({ x: event.screenX, y: event.screenY });
       },
-      onPointerUp() {
+      onPointerUp(event: ReactPointerEvent<HTMLElement>) {
+        if (start.current && moved.current) {
+          onDrag({ x: event.screenX, y: event.screenY, done: true });
+        }
         start.current = null;
         setIsDragging(false);
       },

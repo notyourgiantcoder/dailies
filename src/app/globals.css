@@ -285,54 +285,260 @@
   }
 
   /*
-   * The edge tab: black, flush with the side of the screen, rounded on the inside. Hover, or tab
-   * into it, and it slides open into the controls. Right is the default; left mirrors it.
+   * The edge tab: a slim black pill on the side of the screen with the recording dot and the
+   * time. Hover, or tab into it, and it opens along the edge, its buttons arriving one after
+   * another from the handle. Dragged, it becomes a black sphere that the app glides to the nearer
+   * side, where it opens back into the pill. Right is the default; left mirrors it.
    */
   .edge-tab {
-    --edge-radius: 0.875rem;
-    min-height: 3.25rem;
+    --edge-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --edge-round: 0.95rem;
+    position: fixed;
+    top: 50%;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    height: 2.75rem;
     color: #fff;
-    background: #000;
-    border-radius: var(--edge-radius) 0 0 var(--edge-radius);
-    box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0);
+    background: linear-gradient(180deg, #1c1c22, #0a0a0d);
+    border-radius: var(--edge-round) 0 0 var(--edge-round);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      0 0 0 1px rgb(255 255 255 / 0.07),
+      0 10px 26px -12px rgb(0 0 0 / 0.6);
+    translate: 0 -50%;
+    user-select: none;
     transition:
-      border-radius 420ms var(--settle),
-      box-shadow 420ms var(--settle);
+      height 560ms var(--spring),
+      border-radius 520ms var(--edge-ease),
+      box-shadow 420ms var(--edge-ease),
+      right 420ms var(--edge-ease),
+      left 420ms var(--edge-ease),
+      scale 360ms var(--edge-ease);
+  }
+  .edge-tab[data-side="right"] {
+    right: 0;
+    flex-direction: row-reverse;
   }
   .edge-tab[data-side="left"] {
-    border-radius: 0 var(--edge-radius) var(--edge-radius) 0;
+    left: 0;
+    border-radius: 0 var(--edge-round) var(--edge-round) 0;
   }
-  .edge-tab[data-focus] .edge-tab-handle {
-    color: #fff;
+
+  .edge-tab-handle {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding-inline: 0.85rem;
+    cursor: grab;
+    touch-action: none;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+    transition: padding 420ms var(--edge-ease);
   }
+  .edge-tab-handle:active {
+    cursor: grabbing;
+  }
+  .edge-tab-mark {
+    position: relative;
+    display: grid;
+    min-width: 0.75rem;
+    height: 0.75rem;
+    place-items: center;
+  }
+  .edge-tab-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    transition: box-shadow 420ms var(--edge-ease);
+  }
+  .edge-tab-dot-live {
+    background: var(--live);
+    animation: edge-breathe 1.8s ease-in-out infinite;
+  }
+  @keyframes edge-breathe {
+    0%,
+    100% {
+      box-shadow:
+        0 0 0 2.5px rgb(255 77 94 / 0.22),
+        0 0 8px var(--live);
+    }
+    50% {
+      box-shadow:
+        0 0 0 5px rgb(255 77 94 / 0.06),
+        0 0 14px var(--live);
+    }
+  }
+  .edge-tab-time {
+    max-width: 4.5rem;
+    margin-inline-start: 0.55rem;
+    overflow: hidden;
+    white-space: nowrap;
+    transition:
+      max-width 420ms var(--edge-ease),
+      margin 420ms var(--edge-ease),
+      opacity 220ms ease,
+      color 300ms ease;
+  }
+  .edge-tab-time:empty {
+    margin-inline-start: 0;
+  }
+  .edge-tab[data-paused] .edge-tab-time {
+    color: rgb(255 255 255 / 0.55);
+  }
+
   .edge-tab-body {
+    display: grid;
+    height: 100%;
     grid-template-columns: 0fr;
-    transition: grid-template-columns 460ms var(--spring);
+    transition: grid-template-columns 600ms var(--spring);
   }
   .edge-tab-content {
-    opacity: 0;
-    filter: blur(4px);
-    transform: translateX(8px) scale(0.96);
-    transition:
-      opacity 200ms ease,
-      filter 300ms ease,
-      transform 420ms var(--settle);
+    display: flex;
+    height: 100%;
+    align-items: center;
+    gap: 0.2rem;
+    padding-inline: 0.5rem 0.15rem;
+    white-space: nowrap;
+  }
+  .edge-tab[data-side="right"] .edge-tab-content {
+    padding-inline: 0.5rem 0.15rem;
   }
   .edge-tab[data-side="left"] .edge-tab-content {
-    transform: translateX(-8px) scale(0.96);
+    padding-inline: 0.15rem 0.5rem;
   }
-  .edge-tab:is(:hover, :has(:focus-visible), [data-pinned]):not([data-dragging]) {
-    --edge-radius: 1.625rem;
-    box-shadow: 0 18px 40px -14px rgb(0 0 0 / 0.55);
+  /* Closing is quick and all at once; opening brings them in one by one, nearest first. */
+  .edge-tab-content > * {
+    opacity: 0;
+    filter: blur(3px);
+    translate: 10px 0;
+    transition:
+      opacity 140ms ease,
+      filter 140ms ease,
+      translate 160ms ease;
   }
-  .edge-tab:is(:hover, :has(:focus-visible), [data-pinned]):not([data-dragging]) .edge-tab-body {
+  .edge-tab[data-side="left"] .edge-tab-content > * {
+    translate: -10px 0;
+  }
+  .edge-tab[data-side="right"] .edge-tab-content > :nth-last-child(2),
+  .edge-tab[data-side="left"] .edge-tab-content > :nth-child(2) {
+    --i: 1;
+  }
+  .edge-tab[data-side="right"] .edge-tab-content > :nth-last-child(3),
+  .edge-tab[data-side="left"] .edge-tab-content > :nth-child(3) {
+    --i: 2;
+  }
+  .edge-tab[data-side="right"] .edge-tab-content > :nth-last-child(4),
+  .edge-tab[data-side="left"] .edge-tab-content > :nth-child(4) {
+    --i: 3;
+  }
+  .edge-tab[data-side="right"] .edge-tab-content > :nth-last-child(5),
+  .edge-tab[data-side="left"] .edge-tab-content > :nth-child(5) {
+    --i: 4;
+  }
+  .edge-tab[data-side="right"] .edge-tab-content > :nth-last-child(6),
+  .edge-tab[data-side="left"] .edge-tab-content > :nth-child(6) {
+    --i: 5;
+  }
+  .edge-tab[data-side="right"] .edge-tab-content > :nth-last-child(n + 7),
+  .edge-tab[data-side="left"] .edge-tab-content > :nth-child(n + 7) {
+    --i: 6;
+  }
+  .edge-tab-stop {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--live);
+    box-shadow: 0 0 0 3px rgb(255 77 94 / 0.22);
+    transition:
+      scale 200ms var(--edge-ease),
+      box-shadow 200ms ease;
+  }
+  .edge-tab-stop:hover {
+    box-shadow: 0 0 0 5px rgb(255 77 94 / 0.28);
+  }
+  .edge-tab-stop:active {
+    scale: 0.9;
+  }
+
+  /* Open. */
+  .edge-tab[data-shape="tab"]:is(:hover, :has(:focus-visible), [data-pinned]) {
+    --edge-round: 1.625rem;
+    height: 3.25rem;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      0 0 0 1px rgb(255 255 255 / 0.08),
+      0 22px 44px -16px rgb(0 0 0 / 0.7);
+  }
+  .edge-tab[data-shape="tab"]:is(:hover, :has(:focus-visible), [data-pinned]) .edge-tab-body {
     grid-template-columns: 1fr;
   }
-  .edge-tab:is(:hover, :has(:focus-visible), [data-pinned]):not([data-dragging]) .edge-tab-content {
+  .edge-tab[data-shape="tab"]:is(:hover, :has(:focus-visible), [data-pinned])
+    .edge-tab-content
+    > * {
     opacity: 1;
     filter: none;
-    transform: none;
-    transition-delay: 60ms;
+    translate: 0 0;
+    transition:
+      opacity 320ms ease,
+      filter 360ms ease,
+      translate 560ms var(--spring);
+    transition-delay: calc(70ms + var(--i, 0) * 38ms);
+  }
+
+  /* Dragged: a black sphere, the dot in its middle like a lens, lifted off the screen. */
+  .edge-tab[data-shape="sphere"] {
+    height: 2.75rem;
+    border-radius: 999px;
+    background: radial-gradient(circle at 34% 28%, #4b4b57 0%, #19191f 44%, #050506 80%);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.12),
+      inset 0 -6px 12px rgb(0 0 0 / 0.55),
+      0 16px 30px -10px rgb(0 0 0 / 0.75);
+    scale: 1.08;
+    cursor: grabbing;
+  }
+  /* The app's window is just big enough for the sphere then, with this much room each side. */
+  .edge-tab[data-shape="sphere"][data-side="right"] {
+    right: 26px;
+  }
+  .edge-tab[data-shape="sphere"][data-side="left"] {
+    left: 26px;
+  }
+  /* Folding into the sphere is quicker than opening, so the window can shrink around it. */
+  .edge-tab[data-shape="sphere"] .edge-tab-body {
+    transition: grid-template-columns 220ms var(--edge-ease);
+  }
+  .edge-tab[data-shape="sphere"] .edge-tab-handle {
+    padding-inline: 1rem;
+    cursor: grabbing;
+  }
+  .edge-tab[data-shape="sphere"] .edge-tab-time {
+    max-width: 0;
+    margin-inline-start: 0;
+    opacity: 0;
+  }
+  .edge-tab[data-shape="sphere"] .edge-tab-dot {
+    box-shadow:
+      0 0 0 4px rgb(0 0 0 / 0.65),
+      0 0 0 5.5px rgb(255 255 255 / 0.16),
+      0 0 12px var(--live);
+    animation: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .edge-tab,
+    .edge-tab *,
+    .edge-tab-content > * {
+      transition-duration: 1ms !important;
+      transition-delay: 0ms !important;
+      animation: none !important;
+    }
   }
 
   /* Focus fades in over the screen rather than snapping on. */

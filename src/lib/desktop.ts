@@ -73,7 +73,8 @@ export type DesktopBridge = {
    * Moves the edge tab while it's dragged: the pointer's place on the screen. The app snaps it
    * to the nearer side. This and the rest of the edge tab and Focus are missing before 0.1.3.
    */
-  moveControls?(point: { x: number; y: number }): void;
+  /** Moves the edge tab while it is dragged; `done` when it is let go, to glide to a side. */
+  moveControls?(point: { x: number; y: number; done?: boolean }): void;
   onEdge?(callback: (state: EdgeState) => void): () => void;
   /** Turns Focus on or off. */
   setFocus?(on: boolean): void;
