@@ -239,6 +239,8 @@ npm run test:e2e    # the whole flow in real Chrome, against a running app
   window or a browser recording, add zooms by hand or ask AI. There are no cursor effects yet.
 - Blur on a shared video covers it in the player, but the original file is still behind the link.
   Export the video when something must stay private. Screenshots don't have this problem.
+- Google Drive isn't switched on at getblimp.vercel.app yet, so connect a storage bucket there. On
+  your own copy, it works once you add the two Google keys above.
 - A recording saved to Google Drive can't be rescued after a crash mid-upload, as bucket ones can.
 - The Focus shortcut is Windows only for now. On macOS it would need an extra permission.
 - The desktop app isn't signed, so Windows SmartScreen and macOS Gatekeeper ask before it opens.
