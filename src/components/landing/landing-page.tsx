@@ -4,15 +4,13 @@ import "@fontsource-variable/caveat/wght.css";
 import { ChevronDown, Download, LogIn } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
-import { Mark } from "@/components/ui/mark";
 import { backdropStyle } from "@/lib/backdrops";
 import { FeatureReel } from "./feature-reel";
 import { Kit } from "./kit";
-import { REPO_URL } from "@/lib/project";
-import { DesktopSection, GitHubMark } from "./desktop-section";
+import { DesktopSection } from "./desktop-section";
 import { delay } from "./focus-text";
 import { Hero } from "./hero";
-import { SECTIONS } from "./sections";
+import { SiteFooter } from "./site-footer";
 import { SiteNav } from "./site-nav";
 import { Sky } from "./sky";
 import { ProductVideo } from "./product-video";
@@ -137,25 +135,7 @@ export function LandingPage() {
           <div className="h-20 sm:h-28" />
         </div>
       </main>
-      <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-start justify-between gap-x-12 gap-y-8 px-4 py-14 sm:px-7">
-        <div className="flex max-w-[42ch] gap-4 text-soft">
-          <Mark className="size-9 shrink-0" />
-          <p>
-            Named after the blimp, the quiet case film crews put around a camera so nobody hears it
-            running.
-          </p>
-        </div>
-        <nav aria-label="Footer" className="-mx-4 flex flex-wrap">
-          {[...SECTIONS, { href: "/library", label: "Library" }].map(({ href, label }) => (
-            <ButtonLink key={href} href={href}>
-              {label}
-            </ButtonLink>
-          ))}
-          <ButtonLink href={REPO_URL}>
-            <GitHubMark className="size-4" /> GitHub
-          </ButtonLink>
-        </nav>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
