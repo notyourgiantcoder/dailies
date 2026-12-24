@@ -127,8 +127,9 @@ export function Timeline(props: Props) {
         </div>
         <div
           ref={scroller}
-          // At full width there is nothing to scroll to, only the playhead's edge.
-          className={`scroll-slim overflow-y-hidden pb-1 ${scale > 1 ? "overflow-x-auto" : "overflow-x-hidden"}`}
+          // At full width there is nothing to scroll to, only the playhead's edge. The room at
+          // each side keeps the playhead's knob, the first time and the clip's handles clear.
+          className={`scroll-slim overflow-y-hidden px-2.5 pb-1 ${scale > 1 ? "overflow-x-auto" : "overflow-x-hidden"}`}
         >
           <div
             ref={rail}
@@ -147,7 +148,7 @@ export function Timeline(props: Props) {
                 <span
                   key={i}
                   style={{ left: `${((i * step) / durationMs) * 100}%` }}
-                  className="absolute top-0 bottom-0 pt-0.5 not-first:-translate-x-1/2 after:absolute after:bottom-0 after:left-0 after:h-1.5 after:w-px after:bg-line not-first:after:left-1/2"
+                  className="absolute top-0 bottom-0 pt-1 leading-none not-first:-translate-x-1/2 after:absolute after:bottom-0 after:left-0 after:h-1.5 after:w-px after:bg-line not-first:after:left-1/2"
                 >
                   {formatTime(i * step).padStart(5, "0")}
                 </span>
@@ -242,7 +243,7 @@ export function Timeline(props: Props) {
 
             <div
               ref={playhead}
-              className="pointer-events-none absolute inset-y-0 z-20 !mt-0 w-0.5 -translate-x-1/2 rounded-full bg-live shadow-[0_0_0_1px_rgb(255_255_255/0.6)] before:absolute before:top-3 before:left-1/2 before:size-3 before:-translate-x-1/2 before:rounded-full before:bg-live before:shadow-[0_0_0_2px_#fff]"
+              className="pointer-events-none absolute top-[1.0625rem] bottom-0 z-20 !mt-0 w-0.5 -translate-x-1/2 rounded-full bg-live shadow-[0_0_0_1px_rgb(255_255_255/0.6)] before:absolute before:top-0 before:left-1/2 before:size-3 before:-translate-x-1/2 before:rounded-full before:bg-live before:shadow-[0_0_0_2px_#fff]"
             />
           </div>
         </div>
