@@ -178,7 +178,8 @@ function showLauncher() {
 // ─── The controls: a tab on the side, a notch at the top, or a bar at the bottom ─────────────
 
 const CONTROL_SIZES = {
-  edge: { width: 480, height: 120 },
+  // Tall enough for the open column of buttons, and wide enough for the label beside it.
+  edge: { width: 300, height: 500 },
   notch: { width: 620, height: 170 },
   bar: { width: 820, height: 260 },
 };
@@ -383,6 +384,7 @@ function showControls() {
   void win.loadURL(page(`/desktop/controls?style=${style}`));
   windows.controls = win;
   watchWindows();
+  void watchFocusShortcut();
 }
 
 function closeControls() {
@@ -390,6 +392,7 @@ function closeControls() {
   edgeDrag = null;
   stopFocus();
   stopWatchingWindows();
+  stopFocusShortcut();
   windows.controls?.destroy();
   windows.controls = null;
 }
@@ -440,6 +443,26 @@ function onDisplay(rect, display) {
   };
 }
 
+/**
+ * Parts of Windows itself that become the window in front when clicked: the desktop, the
+ * taskbar, Start, search and the notification panels. Clicking them shouldn't move the hole, and
+ * the desktop would take all of the screen and switch the blur off.
+ */
+const SHELL_APPS = new Set([
+  "startmenuexperiencehost.exe",
+  "searchhost.exe",
+  "searchapp.exe",
+  "shellexperiencehost.exe",
+  "shellhost.exe",
+  "lockapp.exe",
+]);
+function isShell(window) {
+  const app = path.win32.basename(window.owner?.path ?? "").toLowerCase();
+  if (SHELL_APPS.has(app)) return true;
+  // File Explorer windows have titles; the desktop and the taskbar don't.
+  return app === "explorer.exe" && (!window.title || window.title === "Program Manager");
+}
+
 /** Focus is offered while a screen is recorded and more than one window is on it. */
 let canFocus = false;
 let windowWatch = null;
@@ -462,6 +485,7 @@ async function countWindows() {
       const shown = open.filter(
         (candidate) =>
           !own.has(candidate.owner?.processId) &&
+          !isShell(candidate) &&
           onDisplay(windowRect(candidate.bounds), recordedDisplay),
       );
       next = shown.length > 1;
@@ -489,6 +513,8 @@ function stopWatchingWindows() {
 
 let focusWatch = null;
 let lastHole = null;
+/** The window the hole is cut for, so picking it again with the shortcut turns Focus off. */
+let focusedWindowId = null;
 
 async function startFocus() {
   const display = recordedDisplay;
@@ -514,6 +540,7 @@ async function startFocus() {
   win.setIgnoreMouseEvents(true);
   windows.focus = win;
   lastHole = null;
+  focusedWindowId = null;
   win.on("closed", () => {
     if (windows.focus === win) windows.focus = null;
   });
@@ -538,15 +565,17 @@ async function startFocus() {
 }
 
 /**
- * The window in front, on the recorded display. Undefined when it's one of Blimp's own, so the
- * hole stays where it was while the controls are used.
+ * The window in front, on the recorded display. Undefined when it's one of Blimp's own or part of
+ * Windows itself, so the hole stays where it was while the controls or the taskbar are used.
  */
 async function frontHole(library) {
   try {
     const front = await library.activeWindow(WINDOW_OPTIONS);
     if (!front) return null;
-    if (ownProcesses().has(front.owner?.processId)) return undefined;
-    return recordedDisplay ? onDisplay(windowRect(front.bounds), recordedDisplay) : null;
+    if (ownProcesses().has(front.owner?.processId) || isShell(front)) return undefined;
+    const hole = recordedDisplay ? onDisplay(windowRect(front.bounds), recordedDisplay) : null;
+    if (hole) focusedWindowId = front.id;
+    return hole;
   } catch {
     return undefined;
   }
@@ -555,10 +584,81 @@ async function frontHole(library) {
 function stopFocus() {
   clearInterval(focusWatch);
   focusWatch = null;
+  focusedWindowId = null;
   const win = windows.focus;
   windows.focus = null;
   if (win && !win.isDestroyed()) win.destroy();
   sendEdge();
+}
+
+/**
+ * The Focus shortcut on Windows: hold Win and Shift and click a window. The click goes on to the
+ * window and brings it to the front, so Focus turns on around it. Do it again on the same window,
+ * or on the desktop, and Focus turns off. It listens only while a screen is being recorded.
+ */
+let inputHook = null;
+let runningHook = null;
+const loadInputHook = () =>
+  (inputHook ??= import("uiohook-napi")
+    .then(({ uIOhook }) => {
+      uIOhook.on("mousedown", (event) => {
+        // 1 is the left button; metaKey is the Windows key.
+        if (event.button === 1 && event.metaKey && event.shiftKey) onFocusClick();
+      });
+      return uIOhook;
+    })
+    .catch((error) => {
+      console.warn("The Focus shortcut is off: can't listen for clicks here.", error);
+      return null;
+    }));
+
+async function watchFocusShortcut() {
+  if (process.platform !== "win32" || runningHook) return;
+  const hook = await loadInputHook();
+  if (!hook || runningHook || !windows.controls) return;
+  try {
+    hook.start();
+    runningHook = hook;
+  } catch (error) {
+    console.warn("The Focus shortcut is off.", error);
+  }
+}
+
+function stopFocusShortcut() {
+  const hook = runningHook;
+  runningHook = null;
+  try {
+    hook?.stop();
+  } catch {
+    // Already stopped.
+  }
+}
+
+/** Long enough for Windows to bring the clicked window to the front. */
+const PICK_AFTER_MS = 150;
+
+function onFocusClick() {
+  if (!isRecordingScreen()) return;
+  setTimeout(async () => {
+    const library = await loadWindowLibrary();
+    if (!library || !recordedDisplay) return;
+    let front = null;
+    try {
+      front = await library.activeWindow(WINDOW_OPTIONS);
+    } catch {
+      return;
+    }
+    const isOn = Boolean(windows.focus && !windows.focus.isDestroyed());
+    if (!front || ownProcesses().has(front.owner?.processId)) return;
+    if (isShell(front)) {
+      if (isOn) stopFocus();
+      return;
+    }
+    if (!onDisplay(windowRect(front.bounds), recordedDisplay)) return;
+    if (!isOn) void startFocus();
+    else if (front.id === focusedWindowId) stopFocus();
+    // Another window: Focus follows the front window, so the hole moves there by itself.
+  }, PICK_AFTER_MS);
 }
 
 // ─── The camera bubble: floats above everything, and is added to the video later ─────────────
@@ -869,7 +969,7 @@ on("desktop:move-controls", (_event, point) => {
 
 on("desktop:focus", (_event, isOn) => {
   if (!isOn) return stopFocus();
-  if (canFocus && isRecordingScreen()) void startFocus();
+  if (isRecordingScreen()) void startFocus();
 });
 
 on("desktop:interactive", (event, interactive) => {
@@ -967,6 +1067,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on("second-instance", showLauncher);
   app.on("before-quit", () => {
     quitting = true;
+    stopFocusShortcut();
   });
   // The app lives in the tray, so closing every window doesn't quit it.
   app.on("window-all-closed", () => {});

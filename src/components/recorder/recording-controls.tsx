@@ -10,6 +10,7 @@ import {
   Play,
   RotateCcw,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   type MouseEvent as ReactMouseEvent,
@@ -45,7 +46,12 @@ export type ControlsProps = {
    */
   onChangeStyle?: (style: ControlStyle) => void;
   /** Focus, offered by the desktop app's edge tab when there's more than one window to blur. */
-  focus?: { isOn: boolean; onToggle: () => void };
+  focus?: {
+    isOn: boolean;
+    onToggle: () => void;
+    /** The keys that pick a window to focus from anywhere, where the app listens for them. */
+    shortcut?: string;
+  };
   /** Throws this take away and starts a new one. Only the desktop app offers it. */
   onRestart?: () => void;
 };
@@ -425,7 +431,7 @@ export function EdgeControls({
   /** The pointer's place on the screen while the tab is dragged, and `done` once it's let go. */
   onDrag?: (point: { x: number; y: number; done?: boolean }) => void;
 }) {
-  const { state, elapsedMs, readLevel, focus, onDiscard, onRetry } = props;
+  const { state, elapsedMs, readLevel, focus, recordingId } = props;
   const live = isLive(state);
   // Some moments need a button straight away, so the tab stays open for them.
   const isPinned = state.phase === "countdown" || state.phase === "failed";
@@ -445,20 +451,55 @@ export function EdgeControls({
   );
   const isSphere = drag.isDragging || isLanding;
 
+  // The pill behind the button under the pointer, and the label beside the tab that names it.
+  const tab = useRef<HTMLDivElement>(null);
+  const [aim, setAim] = useState<Aim>(NO_AIM);
+  const aimAt = (target: EventTarget | null) => {
+    const button = target instanceof Element ? target.closest<HTMLElement>(".edge-tab-item") : null;
+    const root = tab.current;
+    if (!button || !root) {
+      setAim((current) => (current.isShown ? { ...current, isShown: false } : current));
+      return;
+    }
+    const next: Aim = {
+      isShown: true,
+      top: button.offsetTop,
+      middle:
+        button.getBoundingClientRect().top -
+        root.getBoundingClientRect().top +
+        button.offsetHeight / 2,
+      label: button.dataset.hint ?? button.getAttribute("aria-label") ?? "",
+      keys: button.dataset.keys,
+    };
+    setAim((current) =>
+      current.isShown &&
+      current.top === next.top &&
+      Math.abs(current.middle - next.middle) < 0.5 &&
+      current.label === next.label &&
+      current.keys === next.keys
+        ? current
+        : next,
+    );
+  };
+  const failure = state.phase === "failed" ? STATUS.failed?.(state) : null;
+
   return (
     <div
+      ref={tab}
       role="toolbar"
       aria-label="Recording controls"
+      aria-orientation="vertical"
       data-side={side}
       data-shape={isSphere ? "sphere" : "tab"}
       data-pinned={(isPinned && !isSphere) || undefined}
-      data-focus={focus?.isOn || undefined}
       data-paused={state.phase === "paused" || undefined}
       className="edge-tab"
     >
+      {/* Joins the closed tab to the side of the screen, and pinches off as it opens. */}
+      <span aria-hidden className="edge-tab-neck" />
       <button
         type="button"
-        // No tooltip: it would hang below the small window, and the grab cursor says enough.
+        // No tooltip: the label beside the tab names the buttons, and the grab cursor says enough.
         aria-label={STATUS_LABEL[state.phase](state, elapsedMs)}
         aria-roledescription={onDrag ? "draggable" : undefined}
         {...drag.handlers}
@@ -466,94 +507,142 @@ export function EdgeControls({
       >
         <EdgeSign state={state} isFocused={focus?.isOn ?? false} />
         <span aria-hidden className="edge-tab-time">
-          {live
-            ? formatTime(elapsedMs)
-            : state.phase === "saving"
-              ? "Saving"
-              : state.phase === "preparing"
-                ? "Ready…"
-                : state.phase === "failed"
-                  ? "Stopped"
-                  : null}
+          {live ? formatTime(elapsedMs) : state.phase === "saving" ? "Saving" : null}
         </span>
       </button>
       <div className="edge-tab-body">
-        <div className="min-w-0 overflow-hidden">
-          <div className="edge-tab-content">
+        <div className="min-h-0 overflow-hidden">
+          <div
+            className="edge-tab-content"
+            onPointerMove={(event) => aimAt(event.target)}
+            onPointerLeave={() => aimAt(null)}
+            onFocus={(event) => aimAt(event.target.matches(":focus-visible") ? event.target : null)}
+            onBlur={() => aimAt(null)}
+          >
+            <span
+              aria-hidden
+              className="edge-tab-pill"
+              data-shown={aim.isShown || undefined}
+              style={{ translate: `0 ${aim.top}px` }}
+            />
             {live ? (
               <>
-                {state.phase === "paused" ? (
-                  <span className="px-1.5 text-xs font-semibold text-amber-300">Paused</span>
-                ) : (
-                  readLevel && (
-                    <LevelMeter readLevel={readLevel} className="mx-1.5 h-3.5 text-[#30d158]" />
-                  )
+                {readLevel && state.phase !== "paused" && (
+                  <span className="edge-tab-level">
+                    <LevelMeter readLevel={readLevel} className="h-3.5 text-[#30d158]" />
+                  </span>
                 )}
-                <Divider />
-                <BarTake {...props} />
-                <button
-                  type="button"
-                  aria-label="Stop"
-                  title="Stop and save"
-                  onClick={props.onStop}
-                  className="edge-tab-stop"
+                {state.phase === "paused" ? (
+                  <EdgeButton label="Resume" onClick={props.onResume}>
+                    <Play fill="currentColor" />
+                  </EdgeButton>
+                ) : (
+                  <EdgeButton label="Pause" onClick={props.onPause}>
+                    <Pause fill="currentColor" />
+                  </EdgeButton>
+                )}
+                <EdgeButton label="Stop" hint="Stop and save" onClick={props.onStop}>
+                  <span className="edge-tab-stop">
+                    <span className="size-3 rounded-[0.2rem] bg-white" />
+                  </span>
+                </EdgeButton>
+                <EdgeRule />
+                {props.onRestart && (
+                  <EdgeButton label="Start this take again" onClick={props.onRestart}>
+                    <RotateCcw />
+                  </EdgeButton>
+                )}
+                <EdgeButton
+                  label={props.onRestart ? "Delete" : "Delete and start over"}
+                  onClick={props.onDiscard}
                 >
-                  <span className="size-3 rounded-[0.2rem] bg-white" />
-                </button>
-                {(props.recordingId || focus) && <Divider />}
-                <SideControls {...props} style="edge" />
+                  <Trash2 />
+                </EdgeButton>
+                {(recordingId || focus) && <EdgeRule />}
+                {recordingId && (
+                  <CopyLinkButton
+                    recordingId={recordingId}
+                    iconClassName="edge-tab-item"
+                    hasTooltip={false}
+                  />
+                )}
                 {focus && (
-                  <button
-                    type="button"
-                    aria-pressed={focus.isOn}
-                    aria-label="Focus"
-                    title={
-                      focus.isOn
-                        ? "Stop blurring the other windows"
-                        : "Blur every window but this one"
-                    }
+                  <EdgeButton
+                    label="Focus"
+                    hint={focus.isOn ? "Stop focusing" : "Focus the window in front"}
+                    keys={focus.shortcut}
+                    isPressed={focus.isOn}
                     onClick={focus.onToggle}
-                    className={`${SMALL} size-9 aria-pressed:bg-white aria-pressed:text-black [&_svg]:size-[1.125rem]`}
                   >
                     <Focus />
-                  </button>
+                  </EdgeButton>
                 )}
               </>
-            ) : (
-              <>
-                {state.phase === "countdown" && (
-                  <>
-                    <span className="px-1.5 text-sm font-medium text-white/80">Get ready</span>
-                    <button
-                      type="button"
-                      onClick={onDiscard}
-                      className="h-8 rounded-full bg-white/10 px-3.5 text-sm font-semibold transition-colors hover:bg-white/20"
-                    >
-                      Cancel
-                    </button>
-                  </>
-                )}
-                {state.phase === "failed" && (
-                  <>
-                    <span className="max-w-56 truncate px-1.5 text-sm text-white/80">
-                      {STATUS.failed?.(state)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={onRetry}
-                      className="h-8 rounded-full bg-white px-3.5 text-sm font-semibold text-black"
-                    >
-                      Try again
-                    </button>
-                  </>
-                )}
-              </>
-            )}
+            ) : state.phase === "countdown" ? (
+              <EdgeButton label="Cancel" onClick={props.onDiscard}>
+                <X />
+              </EdgeButton>
+            ) : state.phase === "failed" ? (
+              <EdgeButton label="Try again" onClick={props.onRetry}>
+                <RotateCcw />
+              </EdgeButton>
+            ) : null}
           </div>
         </div>
       </div>
+      {!isSphere && (aim.isShown || failure) && (
+        <span
+          aria-hidden={!failure || aim.isShown}
+          role={failure && !aim.isShown ? "status" : undefined}
+          className="edge-tab-hint"
+          style={{ top: aim.isShown ? `${aim.middle}px` : "50%" }}
+        >
+          <span>{aim.isShown ? aim.label : failure}</span>
+          {aim.isShown && aim.keys && <kbd>{aim.keys}</kbd>}
+        </span>
+      )}
     </div>
   );
+}
+
+type Aim = { isShown: boolean; top: number; middle: number; label: string; keys?: string };
+const NO_AIM: Aim = { isShown: false, top: 0, middle: 0, label: "" };
+
+/** One of the edge tab's round buttons. The label beside the tab names it, so no tooltip. */
+function EdgeButton({
+  label,
+  hint,
+  keys,
+  isPressed,
+  onClick,
+  children,
+}: {
+  label: string;
+  /** What the label beside the tab says, when it's more than the button's name. */
+  hint?: string;
+  keys?: string;
+  isPressed?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={isPressed}
+      aria-keyshortcuts={keys ? keys.replaceAll(" ", "") : undefined}
+      data-hint={hint}
+      data-keys={keys}
+      onClick={onClick}
+      className="edge-tab-item"
+    >
+      {children}
+    </button>
+  );
+}
+
+function EdgeRule() {
+  return <span aria-hidden className="edge-tab-rule" />;
 }
 
 const STATUS_LABEL: Record<

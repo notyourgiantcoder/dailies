@@ -90,7 +90,12 @@ export function FloatingControls({
         onDrag={moveControls}
         focus={
           setFocus && (edge.canFocus || edge.isFocused)
-            ? { isOn: edge.isFocused, onToggle: () => setFocus(!edge.isFocused) }
+            ? {
+                isOn: edge.isFocused,
+                onToggle: () => setFocus(!edge.isFocused),
+                // The app listens for it anywhere on Windows while a screen is recorded.
+                shortcut: desktop.platform === "win32" ? "Win + Shift + click" : undefined,
+              }
             : undefined
         }
       />

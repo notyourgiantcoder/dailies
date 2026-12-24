@@ -1,7 +1,7 @@
 {
   "name": "blimp",
   "productName": "Blimp",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "description": "Blimp for your desktop: record any app, with controls that stay on top and out of the video.",
   "main": "main.mjs",
@@ -65,10 +65,12 @@
     "publish": null,
     "npmRebuild": false,
     "asarUnpack": [
-      "node_modules/get-windows/**"
+      "node_modules/get-windows/**",
+      "node_modules/uiohook-napi/**"
     ]
   },
   "dependencies": {
-    "get-windows": "10.0.0"
+    "get-windows": "10.0.0",
+    "uiohook-napi": "1.5.5"
   }
 }
