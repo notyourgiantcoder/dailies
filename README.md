@@ -108,9 +108,9 @@ the tab, or on Windows hold **Win + Shift** and click any window.
   watch the moment you stop. If the app crashes, the recording is offered back when you return.
 - **Restyle in Studio:** wallpapers, colours, gradients or your own picture, plus padding, corners,
   shadow, window frames, crop and six shapes from wide to vertical. Save a look and reuse it.
-- **Edit on a timeline:** split, cut and speed up; zoom in on the detail; layouts that bring your
-  face forward for a moment; arrows, shapes, text, highlights, blur and pixelate. Everything can be
-  undone.
+- **Edit on a timeline:** split, cut and speed up; zoom in by hand, or let auto zoom find the places
+  your pointer rested; layouts that bring your face forward for a moment; arrows, shapes, text,
+  highlights, blur and pixelate. Everything can be undone.
 - **Edit by script:** every word is written out. Delete a sentence and it's cut from the video. Tap a
   word to correct it or add your own text, and the subtitles follow.
   Pauses, dead air and filler words go in one click.
@@ -235,7 +235,8 @@ npm run test:e2e    # the whole flow in real Chrome, against a running app
 
 ## Known limits
 
-- Zooms are placed by hand. Cursor effects and automatic zooms aren't there yet.
+- Auto zoom needs a display or area recorded in the desktop app. For a single
+  window or a browser recording, add zooms by hand or ask AI. There are no cursor effects yet.
 - Blur on a shared video covers it in the player, but the original file is still behind the link.
   Export the video when something must stay private. Screenshots don't have this problem.
 - A recording saved to Google Drive can't be rescued after a crash mid-upload, as bucket ones can.
@@ -250,7 +251,7 @@ The code is under the [MIT license](LICENSE). The stock people and landscapes in
 ## Credits
 
 [Cap](https://github.com/CapSoftware/Cap), Loom and Tella were studied for how screen recorders are
-built and what they offer. No code or artwork from them is used here. Made for learning by
-[@notyourgiantcoder](https://github.com/notyourgiantcoder).
+built and what they offer. No code or artwork from them is used here. Built in two days as a
+rebuild of Loom by [@notyourgiantcoder](https://github.com/notyourgiantcoder).
 
 <img src=".github/assets/footer.jpg" alt="" width="100%">
