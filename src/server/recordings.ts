@@ -179,7 +179,7 @@ export async function signPart(id: string, kind: TrackKind, partNumber: number) 
   if (!track) throw new HttpError(400, `This recording has no ${kind} track.`);
   if (recording.status === "ready") throw new HttpError(409, "This recording is already saved.");
   if (recording.expiresAt && partNumber > TRIAL.maxParts) {
-    throw new HttpError(413, "Free recordings stop at three minutes.");
+    throw new HttpError(413, `Free recordings stop at ${TRIAL.maxMs / 60_000} minutes.`);
   }
   const storage = await storageFor(recording);
   return storage.signPart(storageKey(id, kind), track.uploadId, partNumber);

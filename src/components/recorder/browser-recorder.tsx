@@ -2,6 +2,8 @@
 
 import {
   Aperture,
+  AppWindow,
+  ArrowRight,
   Camera,
   CameraOff,
   Clapperboard,
@@ -12,12 +14,13 @@ import {
   Mic,
   Monitor,
   MousePointerClick,
+  Square,
   PictureInPicture2,
   Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useCallback, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { DesktopCallout, type DesktopFeature, LockBadge } from "@/components/ui/desktop-only";
 import { Room } from "@/components/ui/room";
@@ -152,6 +155,9 @@ export function BrowserRecorder({
           )}
         </main>
         <BarControls {...controls} />
+        {capture?.streams.screen && (
+          <GoRecordOverlay key={recordingId} isRecording={state.phase === "recording"} />
+        )}
       </Room>
     );
   }
@@ -432,6 +438,79 @@ function SetupPreview({
 }
 
 /** The big panel while recording: the countdown, then what's being captured. */
+/**
+ * Once the take starts, says plainly where to go next: off to what's being shown, then back
+ * here to stop. Goes away on its own the moment they leave this tab.
+ */
+function GoRecordOverlay({ isRecording }: { isRecording: boolean }) {
+  const [isOpen, setIsOpen] = useState(true);
+  useEffect(() => {
+    if (!isOpen) return;
+    const leave = () => {
+      if (document.visibilityState === "hidden") setIsOpen(false);
+    };
+    document.addEventListener("visibilitychange", leave);
+    return () => document.removeEventListener("visibilitychange", leave);
+  }, [isOpen]);
+  if (!isOpen || !isRecording) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="go-record-title"
+      className="fixed inset-0 z-40 grid place-items-center bg-ink/45 px-4 backdrop-blur-[6px]"
+    >
+      <div className="focus-in w-full max-w-md rounded-[1.75rem] border border-white/60 bg-panel p-6 text-center shadow-2xl sm:p-8">
+        <div aria-hidden className="mx-auto flex items-center justify-center gap-3 text-accent">
+          <span className="grid size-14 place-items-center rounded-2xl bg-accent/10">
+            <AppWindow className="size-7" />
+          </span>
+          <ArrowRight className="size-5 animate-pulse text-soft" />
+          <span className="grid size-14 place-items-center rounded-2xl bg-accent text-white shadow-lg shadow-accent/30">
+            <Monitor className="size-7" />
+          </span>
+        </div>
+        <p className="mt-5 flex items-center justify-center gap-2 text-xs font-semibold tracking-wide text-live uppercase">
+          <span className="size-2 animate-pulse rounded-full bg-live" /> Recording
+        </p>
+        <h2 id="go-record-title" className="display mt-2 text-3xl sm:text-4xl">
+          Off you go
+        </h2>
+        <ol className="mx-auto mt-5 grid max-w-xs gap-3 text-left text-sm leading-snug">
+          <li className="flex gap-3">
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent/12 text-xs font-bold text-accent-strong">
+              1
+            </span>
+            <span>
+              <strong className="font-semibold">Go to the screen you want to record:</strong> the
+              window, tab or app you&apos;re showing.
+            </span>
+          </li>
+          <li className="flex gap-3">
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent/12 text-xs font-bold text-accent-strong">
+              2
+            </span>
+            <span>
+              <strong className="font-semibold">Come back to this tab when you&apos;re done</strong>{" "}
+              and press <Square className="inline size-3.5 fill-live text-live" /> to stop. Your
+              browser&apos;s &ldquo;Stop sharing&rdquo; button works too.
+            </span>
+          </li>
+        </ol>
+        <button
+          type="button"
+          autoFocus
+          onClick={() => setIsOpen(false)}
+          className="mt-7 w-full rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white transition-transform hover:scale-[1.02] active:scale-[0.98]"
+        >
+          Got it
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function LiveScreen({
   state,
   stream,

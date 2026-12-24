@@ -6,11 +6,11 @@
 export const TRIAL = {
   /** How long a free video is kept. */
   days: 7,
-  maxMs: 3 * 60 * 1000,
+  maxMs: 5 * 60 * 1000,
   /** Free videos one person can have at once. */
   maxVideos: 3,
-  /** Parts of 5 MB per track: three minutes at the standard quality, with room to spare. */
-  maxParts: 24,
+  /** Parts of 5 MB per track: five minutes at the standard quality is about 23, so room to spare. */
+  maxParts: 40,
 } as const;
 
 export const trialExpiry = (from = new Date()) =>
