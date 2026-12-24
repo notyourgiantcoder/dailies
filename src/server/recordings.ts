@@ -24,7 +24,7 @@ import { canSaveRecordings, freeVideosOn } from "./config";
 import { HttpError } from "./http";
 import { claimLegacyRecordings, getOwnerId, requireOwnerId, siteOrigin } from "./owner";
 import { canEdit, checkIn, checkOut, ownerOf, saveEdit, teamNameOf } from "./teams";
-import { storage as blimpStorage } from "./storage";
+import { storage as blimpStorage, readyFreeStorage } from "./storage";
 import { forgetFromPlaylists } from "./playlists";
 import { forgetReactions } from "./reactions";
 import { store, type StoredRecording } from "./store";
@@ -114,11 +114,21 @@ export function hasDefaultTitle(title: string) {
  */
 export async function createRecording(input: z.infer<typeof createRecordingSchema>) {
   const ownerId = await requireOwnerId();
-  const own = await activeStorage(ownerId, await siteOrigin());
+  const origin = await siteOrigin();
+  const own = await activeStorage(ownerId, origin);
   if (!own && !freeVideosOn) {
     throw new HttpError(409, "Connect Google Drive or a storage bucket to record.");
   }
-  if (!own) await checkTrialRoom(ownerId);
+  if (!own) {
+    await checkTrialRoom(ownerId);
+    await readyFreeStorage(origin).catch((error: unknown) => {
+      console.error("Blimp's free-video bucket isn't working:", error);
+      throw new HttpError(
+        503,
+        "Free recordings aren't working right now. Connect Google Drive or a storage bucket to record.",
+      );
+    });
+  }
   const { storageId, storage } = own ?? { storageId: undefined, storage: blimpStorage };
   const id = nanoid(12);
   const now = new Date();

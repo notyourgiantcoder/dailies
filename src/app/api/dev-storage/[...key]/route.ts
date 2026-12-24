@@ -1,5 +1,5 @@
 import { signPartSchema } from "@/lib/recording";
-import { blobToken } from "@/server/config";
+import { blobToken, freeBucket } from "@/server/config";
 import { HttpError, route } from "@/server/http";
 import { isSafeKey, readVideo, writePart } from "@/server/storage/local";
 
@@ -8,7 +8,7 @@ type Context = { params: Promise<{ key: string[] }> };
 /** Stands in for Vercel Blob on your own machine. Switched off once a store is connected. */
 async function readKey({ params }: Context) {
   const key = (await params).key.join("/");
-  if (blobToken || !isSafeKey(key)) throw new HttpError(404, "Not found.");
+  if (blobToken || freeBucket || !isSafeKey(key)) throw new HttpError(404, "Not found.");
   return key;
 }
 
