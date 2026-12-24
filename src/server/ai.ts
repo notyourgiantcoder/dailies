@@ -1,5 +1,6 @@
 import "server-only";
-import { generateText, Output, transcribe } from "ai";
+import { createGroq } from "@ai-sdk/groq";
+import { generateText, Output, transcribe, type LanguageModel, type TranscriptionModel } from "ai";
 import { after } from "next/server";
 import { z } from "zod";
 import type { AiNotes } from "@/lib/recording";
@@ -11,15 +12,81 @@ import { storageFor } from "./accounts";
 import { store } from "./store";
 
 /**
- * AI notes for a recording: a transcript, a better title, a summary and chapters. Everything
- * goes through Vercel AI Gateway, which needs a key on your own computer and none on Vercel.
+ * AI notes for a recording: a transcript, a better title, a summary and chapters. With a Groq key
+ * they're made on Groq, whose free plan covers a small site. Without one they go through Vercel
+ * AI Gateway, which needs a key on your own computer and none on Vercel.
  */
-export const isAiOn = Boolean(process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL);
+const groqKey = process.env.GROQ_API_KEY?.trim();
+export const isAiOn = Boolean(
+  groqKey || process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL,
+);
 
-/** Whisper returns timings, which chapters and the clickable transcript need. */
-const TRANSCRIPTION_MODEL = "openai/whisper-1";
-/** Small and quick: reading a transcript and naming its parts needs nothing bigger. */
-const WRITING_MODEL = "anthropic/claude-haiku-5.5";
+/**
+ * Whisper returns timings, which chapters and the clickable transcript need. Reading a transcript
+ * and naming its parts needs only a small, quick model. Groq limits each model separately, so the
+ * second of each pair takes over when the first has run out for the day.
+ */
+function pickModels(): { speech: TranscriptionModel[]; writing: LanguageModel[] } {
+  if (!groqKey) {
+    return { speech: ["openai/whisper-1"], writing: ["anthropic/claude-haiku-5.5"] };
+  }
+  const groq = createGroq({ apiKey: groqKey });
+  return {
+    speech: [groq.transcription("whisper-large-v3"), groq.transcription("whisper-large-v3-turbo")],
+    writing: [groq("openai/gpt-oss-120b"), groq("openai/gpt-oss-20b")],
+  };
+}
+
+/** Groq's own reply, for the word timings the SDK leaves out when Groq also lists segments. */
+const timedReply = z.object({
+  body: z.object({
+    words: z.array(z.object({ word: z.string(), start: z.number(), end: z.number() })).min(1),
+  }),
+});
+
+/** The speech in timed pieces: words where the model gives them, or longer stretches. */
+function timedPieces({
+  text,
+  segments,
+  durationInSeconds,
+  responses,
+}: Pick<
+  Awaited<ReturnType<typeof transcribe>>,
+  "text" | "segments" | "durationInSeconds" | "responses"
+>) {
+  const reply = timedReply.safeParse(responses[0]);
+  if (reply.success) {
+    return reply.data.body.words.map(({ word, start, end }) => ({
+      text: word,
+      startSecond: start,
+      endSecond: end,
+    }));
+  }
+  if (segments.length > 0) return segments;
+  return [{ text, startSecond: 0, endSecond: durationInSeconds ?? 0 }];
+}
+
+/** Runs the work with each model in turn until one manages it. Only the last is worth retrying. */
+async function withBackup<Model, Result>(
+  models: readonly Model[],
+  work: (model: Model, maxRetries: number) => Promise<Result>,
+): Promise<Result> {
+  const [model, ...backups] = models;
+  if (backups.length === 0) return work(model, 2);
+  try {
+    return await work(model, 0);
+  } catch (error) {
+    console.warn("AI notes are trying the backup model:", describeFailure(error));
+    return withBackup(backups, work);
+  }
+}
+
+/** What went wrong, without the request: that holds what the person said. */
+function describeFailure(error: unknown) {
+  if (!(error instanceof Error)) return "Unknown error";
+  const status = "statusCode" in error ? ` (${String(error.statusCode)})` : "";
+  return `${error.name}${status}: ${error.message.slice(0, 300)}`;
+}
 
 const notesSchema = z.object({
   title: z.string().describe("A specific title of at most 60 characters, in sentence case"),
@@ -65,17 +132,22 @@ async function writeNotes(id: string) {
     if (!saved) return;
     const file = await (await storageFor(saved)).open(storageKey(id, "audio"), null);
     if (!file) throw new Error("The audio is missing");
-    const transcript = await transcribe({
-      model: TRANSCRIPTION_MODEL,
-      audio: new Uint8Array(await file.arrayBuffer()),
-      // Word timings let the owner edit by script, and keep subtitles in step with the voice.
-      providerOptions: { openai: { timestampGranularities: ["word"] } },
-    });
+    const models = pickModels();
+    const audio = new Uint8Array(await file.arrayBuffer());
+    const transcript = await withBackup(models.speech, (model, maxRetries) =>
+      transcribe({
+        model,
+        maxRetries,
+        audio,
+        // Word timings let the owner edit by script, and keep subtitles in step with the voice.
+        providerOptions: {
+          openai: { timestampGranularities: ["word"] },
+          groq: { responseFormat: "verbose_json", timestampGranularities: ["word"] },
+        },
+      }),
+    );
 
-    const pieces =
-      transcript.segments.length > 0
-        ? transcript.segments
-        : [{ text: transcript.text, startSecond: 0, endSecond: transcript.durationInSeconds ?? 0 }];
+    const pieces = timedPieces(transcript);
     const lines = toTranscriptLines(pieces);
     const words = spreadWords(
       pieces.map(({ text, startSecond, endSecond }) => ({
@@ -89,11 +161,16 @@ async function writeNotes(id: string) {
       return;
     }
 
-    const { output } = await generateText({
-      model: WRITING_MODEL,
-      instructions: INSTRUCTIONS,
-      prompt: transcriptForModel(lines),
-      output: Output.object({ schema: notesSchema }),
+    const output = await withBackup(models.writing, async (model, maxRetries) => {
+      const written = await generateText({
+        model,
+        maxRetries,
+        providerOptions: { groq: { reasoningEffort: "low" } },
+        instructions: INSTRUCTIONS,
+        prompt: transcriptForModel(lines),
+        output: Output.object({ schema: notesSchema }),
+      });
+      return written.output;
     });
 
     const recording = await store.findRecording(id);
@@ -125,7 +202,7 @@ async function writeNotes(id: string) {
       },
     });
   } catch (error) {
-    console.error("AI notes failed", error);
+    console.error("AI notes failed:", describeFailure(error));
     await store.updateRecording(id, { ai: { status: "failed" } }).catch(() => undefined);
   }
 }

@@ -157,7 +157,8 @@ site, so deploy first, or start it with `--url=http://localhost:3000` (or set `D
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`                                                | Signing in, through [Clerk](https://clerk.com).                                                           |
 | `BLIMP_SECRET_KEY`                                                                                     | Any long random string. Seals people's storage keys and tokens.                                           |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                                             | Optional. Lets people pick Google Drive.                                                                  |
-| `AI_GATEWAY_API_KEY`                                                                                   | Optional. Not needed once AI Gateway is on for the project.                                               |
+| `GROQ_API_KEY`                                                                                         | Optional. Turns on AI notes, on Groq's free plan.                                                         |
+| `AI_GATEWAY_API_KEY`                                                                                   | Optional. AI notes through Vercel AI Gateway, when there's no Groq key.                                   |
 | `BLIMP_FREE_ENDPOINT`, `BLIMP_FREE_BUCKET`, `BLIMP_FREE_ACCESS_KEY_ID`, `BLIMP_FREE_SECRET_ACCESS_KEY` | Optional. A bucket of Blimp's own (Backblaze B2 works well) for free videos and screenshots, kept 7 days. |
 
 Without a free bucket, or with `BLIMP_FREE_VIDEOS=off`, people connect storage before their first

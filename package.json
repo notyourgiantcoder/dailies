@@ -15,6 +15,7 @@
     "desktop:win": "npm --prefix desktop run build:win"
   },
   "dependencies": {
+    "@ai-sdk/groq": "^4.0.102",
     "@clerk/nextjs": "^7.15.3",
     "@fontsource-variable/anybody": "^5.3.1",
     "@fontsource-variable/caveat": "^5.3.1",
