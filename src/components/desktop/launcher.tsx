@@ -113,7 +113,7 @@ export function Launcher({
   desktop: DesktopBridge;
   hasAi: boolean;
   email: string;
-  /** Without it, videos are free ones for now; screenshots need it. */
+  /** Without it, videos and screenshots are free ones, kept for a while. */
   hasStorage: boolean;
 }) {
   const [pickedMode, setMode] = useState<Mode>("display");
@@ -572,14 +572,14 @@ export function Launcher({
             ) : (
               <p className="-mt-1 text-center text-xs text-soft">
                 {isScreenshot
-                  ? "Screenshots are saved to your own storage."
+                  ? `Free for now: kept ${TRIAL.days} days.`
                   : `Free for now: up to ${TRIAL.maxMs / 60_000} minutes, kept ${TRIAL.days} days.`}{" "}
                 <button
                   type="button"
                   onClick={() => desktop.open("/settings/storage")}
                   className="font-semibold text-accent-strong underline underline-offset-2"
                 >
-                  {isScreenshot ? "Connect storage" : "Connect storage to keep it"}
+                  Connect storage to keep it
                 </button>
               </p>
             )}

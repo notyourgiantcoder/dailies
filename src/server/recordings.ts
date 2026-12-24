@@ -19,7 +19,7 @@ import {
   viewerSettingsOf,
 } from "@/lib/recording";
 import { TRIAL, trialExpiry } from "@/lib/trial";
-import { activeStorage, storageFor, storageForNew } from "./accounts";
+import { activeStorage, storageFor } from "./accounts";
 import { canSaveRecordings, freeVideosOn } from "./config";
 import { HttpError } from "./http";
 import { claimLegacyRecordings, getOwnerId, requireOwnerId, siteOrigin } from "./owner";
@@ -167,10 +167,32 @@ export async function createRecording(input: z.infer<typeof createRecordingSchem
   return toPublic(recording);
 }
 
-/** Saves a screenshot from the desktop app to its owner's storage, ready to mark up. */
+/**
+ * Saves a screenshot from the desktop app to its owner's storage, ready to mark up. Without any,
+ * it's a free one in Blimp's own space, kept for a while like a free video and moved to their
+ * storage once they connect it.
+ */
 export async function createScreenshot(image: ArrayBuffer, mimeType: string) {
   const ownerId = await requireOwnerId();
-  const { storageId, storage } = await storageForNew(ownerId, await siteOrigin());
+  const origin = await siteOrigin();
+  const own = await activeStorage(ownerId, origin);
+  if (!own && !freeVideosOn) {
+    throw new HttpError(
+      409,
+      "Screenshots are saved to your own storage. Connect Google Drive or a storage bucket to take one.",
+    );
+  }
+  if (!own) {
+    await checkTrialRoom(ownerId, "screenshot");
+    await readyFreeStorage(origin).catch((error: unknown) => {
+      console.error("Blimp's free bucket isn't working:", error);
+      throw new HttpError(
+        503,
+        "Free screenshots aren't working right now. Connect Google Drive or a storage bucket to take one.",
+      );
+    });
+  }
+  const { storageId, storage } = own ?? { storageId: undefined, storage: blimpStorage };
   const id = nanoid(12);
   const now = new Date();
   await storage.saveImage(storageKey(id, "screen"), image, mimeType);
@@ -186,8 +208,10 @@ export async function createScreenshot(image: ArrayBuffer, mimeType: string) {
     tracks: { screen: { mimeType, uploadId: "" } },
     edit: { ...DEFAULT_EDIT, aspect: "auto", layout: "screen" },
     createdAt: now.toISOString(),
+    ...(own ? {} : { expiresAt: trialExpiry(now) }),
   };
   await store.insertRecording(recording);
+  if (!own) await rememberTrial(id);
   return toPublic(recording);
 }
 

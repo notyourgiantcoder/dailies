@@ -66,18 +66,6 @@ export async function activeStorage(userId: string, siteOrigin: string) {
   return connection && { storageId: connection.id, storage: open(connection, siteOrigin) };
 }
 
-/** Where a new recording goes. Recording waits until some storage is connected. */
-export async function storageForNew(userId: string, siteOrigin: string) {
-  const connection = active(await getAccount(userId));
-  if (!connection) {
-    throw new HttpError(
-      409,
-      "Screenshots are saved to your own storage. Connect Google Drive or a storage bucket to take one.",
-    );
-  }
-  return { storageId: connection.id, storage: open(connection, siteOrigin) };
-}
-
 async function addConnection(
   userId: string,
   connection: Omit<StorageConnection, "id" | "createdAt">,

@@ -151,10 +151,13 @@ camera ─ MediaRecorder ─┬─ 5 MB parts ─ signed URL ─ storage ─┘
 4. Redeploy.
 
 The videos themselves go to each person's own Google Drive or bucket, straight from their
-computer. Optionally, also connect a **private** Blob store: it holds free videos, recorded before
-someone connects storage, for 7 days. Without Blob, or with `BLIMP_FREE_VIDEOS=off`, recording asks
-for storage first. Blob's free plan allows 10,000 operations a month and pauses the store for 30
-days once they run out, which is why the records live in Redis.
+computer. Optionally, give Blimp a space of its own for free videos and app screenshots, made
+before someone connects storage and kept for 7 days: an S3-compatible bucket such as Backblaze B2
+(`BLIMP_FREE_ENDPOINT`, `BLIMP_FREE_BUCKET`, `BLIMP_FREE_ACCESS_KEY_ID`,
+`BLIMP_FREE_SECRET_ACCESS_KEY`), or else a **private** Blob store. Without either, or with
+`BLIMP_FREE_VIDEOS=off`, recording and screenshots ask for storage first. Blob's free plan allows
+10,000 operations a month and pauses the store for 30 days once they run out, which is why the
+records live in Redis.
 
 ## Release the desktop app
 

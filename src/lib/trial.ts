@@ -9,6 +9,8 @@ export const TRIAL = {
   maxMs: 5 * 60 * 1000,
   /** Free videos one person can have at once. */
   maxVideos: 3,
+  /** Free screenshots one person can have at once, taken in the app. They're small. */
+  maxScreenshots: 20,
   /** Parts of 5 MB per track: five minutes at the standard quality is about 23, so room to spare. */
   maxParts: 40,
 } as const;

@@ -47,8 +47,9 @@ vi.mock("@/server/store", () => ({
   },
 }));
 
-/** The bucket the person has just connected. Parts arrive by signed address. */
+/** The bucket the person has just connected. Parts arrive by signed address; pictures whole. */
 const received: { key: string; parts: Map<number, Uint8Array> }[] = [];
+const ownPictures = new Map<string, Uint8Array>();
 const ownStorage = {
   async startUpload(key: string) {
     received.push({ key, parts: new Map() });
@@ -59,7 +60,13 @@ const ownStorage = {
     url: `https://bucket.test/${key}?upload=${uploadId}&part=${partNumber}`,
   }),
   finishUpload: async (_key: string, _id: string, parts: UploadedPart[]) => parts.length > 0,
-  saveImage: vi.fn(async () => undefined),
+  async saveImage(key: string, image: ArrayBuffer) {
+    ownPictures.set(key, new Uint8Array(image));
+  },
+  async open(key: string) {
+    const picture = ownPictures.get(key);
+    return picture ? new Response(picture as BodyInit) : null;
+  },
 } as unknown as VideoStorage;
 
 vi.mock("@/server/accounts", () => ({
@@ -83,6 +90,7 @@ describe("moving free videos home", () => {
     docs.clear();
     recordings.clear();
     received.length = 0;
+    ownPictures.clear();
   });
 
   it("copies each track in equal parts, then points the video at the person's storage", async () => {
@@ -121,6 +129,29 @@ describe("moving free videos home", () => {
     expect(moved.tracks.camera?.uploadId).toBe("upload-1");
     expect(blimpFiles.size).toBe(0);
   }, 20_000);
+
+  it("moves a free screenshot as a picture, not in parts", async () => {
+    const picture = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+    blimpFiles.set("shot1/screen", picture);
+    recordings.set("shot1", {
+      id: "shot1",
+      ownerId: "me",
+      kind: "screenshot",
+      status: "ready",
+      tracks: { screen: { mimeType: "image/png", uploadId: "" } },
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    } as StoredRecording);
+
+    expect(await moveTrialsHome("me", "https://blimp.test")).toEqual({ moved: 1, failed: 0 });
+
+    expect(received).toEqual([]);
+    expect(ownPictures.get("shot1/screen")).toEqual(picture);
+    const moved = recordings.get("shot1")!;
+    expect(moved.storageId).toBe("own");
+    expect(moved.expiresAt).toBeUndefined();
+    expect(moved.tracks.screen).toEqual({ mimeType: "image/png", uploadId: "" });
+    expect(blimpFiles.size).toBe(0);
+  });
 
   it("leaves a video it couldn't copy as a free video, to try again later", async () => {
     recordings.set("free2", {

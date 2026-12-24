@@ -25,7 +25,6 @@ const bucket = {
 vi.mock("@/server/accounts", () => ({
   storageFor: async () => bucket,
   activeStorage: async () => null,
-  storageForNew: async () => bucket,
 }));
 
 const recordings = new Map<string, StoredRecording>();

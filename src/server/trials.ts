@@ -85,13 +85,23 @@ export async function dropIfExpired(recording: StoredRecording) {
   return true;
 }
 
-/** Says politely why there's no room for another free video, or returns quietly. */
-export async function checkTrialRoom(ownerId: string) {
+/**
+ * Says politely why there's no room for another free video or screenshot, or returns quietly.
+ * Each has its own allowance, so screenshots never use up someone's free recordings.
+ */
+export async function checkTrialRoom(ownerId: string, kind: StoredRecording["kind"] = "video") {
   await sweepExpiredTrials();
   const mine = (await store.listRecordings(ownerId)).filter(
-    (recording) => recording.expiresAt && !isExpired(recording),
+    (recording) =>
+      recording.expiresAt && !isExpired(recording) && (recording.kind ?? "video") === kind,
   );
-  if (mine.length >= TRIAL.maxVideos) {
+  if (kind === "screenshot" && mine.length >= TRIAL.maxScreenshots) {
+    throw new HttpError(
+      409,
+      `You've used all ${TRIAL.maxScreenshots} free screenshots. Connect your Google Drive or a storage bucket to keep taking them, and your free ones will move there too.`,
+    );
+  }
+  if (kind === "video" && mine.length >= TRIAL.maxVideos) {
     throw new HttpError(
       409,
       `You've used all ${TRIAL.maxVideos} free recordings. Connect your Google Drive or a storage bucket to keep recording, and your free videos will move there too.`,
@@ -178,8 +188,11 @@ async function copyTrack(key: string, mimeType: string, target: VideoStorage) {
 }
 
 async function moveOne(recording: StoredRecording, storageId: string, target: VideoStorage) {
-  const tracks: StoredRecording["tracks"] = {};
-  for (const kind of TRACK_KINDS) {
+  // A screenshot's picture is saved as a picture, not uploaded in parts like a video.
+  const isScreenshot = recording.kind === "screenshot";
+  const tracks: StoredRecording["tracks"] = isScreenshot ? recording.tracks : {};
+  const pictures = isScreenshot ? ["screen", ...IMAGE_KINDS] : IMAGE_KINDS;
+  for (const kind of isScreenshot ? [] : TRACK_KINDS) {
     const track = recording.tracks[kind];
     if (!track) continue;
     const uploadId = await copyTrack(storageKey(recording.id, kind), track.mimeType, target);
@@ -187,11 +200,14 @@ async function moveOne(recording: StoredRecording, storageId: string, target: Vi
     tracks[kind] = { ...track, uploadId };
   }
   // Pictures are small: a custom background and the link preview.
-  for (const kind of IMAGE_KINDS) {
+  for (const kind of pictures) {
     const file = await blimpStorage.open(storageKey(recording.id, kind), null).catch(() => null);
     if (!file?.ok) continue;
     const type = file.headers.get("content-type") ?? "image/png";
     await target.saveImage(storageKey(recording.id, kind), await file.arrayBuffer(), type);
+  }
+  if (isScreenshot && !(await target.open(storageKey(recording.id, "screen"), null))) {
+    throw new Error("The screenshot couldn't be copied.");
   }
   await store.changeRecording(recording.id, (current) => ({
     ...current,
