@@ -150,7 +150,7 @@ describe("what the AI can do to a video", () => {
   });
 
   it("changes the camera's effects one at a time", () => {
-    const none = { room: null, filter: null, light: null, soften: null };
+    const none = { room: null, filter: null, light: null, soften: null, from: null, to: null };
     const { edit, done, skipped } = run([
       { type: "camera_effects", ...none, room: "blur" },
       { type: "camera_effects", ...none, filter: "warm", light: 7 },
@@ -169,6 +169,34 @@ describe("what the AI can do to a video", () => {
     expect(skipped).toHaveLength(1);
     const swapped = run([{ type: "camera_effects", ...none, room: "dunes-night" }], edit);
     expect(swapped.edit.camera.effects.room).toEqual({ type: "wallpaper", id: "dunes-night" });
+  });
+
+  it("changes the camera's effects for a part, and leaves the rest", () => {
+    const none = { room: null, filter: null, light: null, soften: null, from: null, to: null };
+    const { edit, done } = run([
+      { type: "camera_effects", ...none, filter: "warm" },
+      { type: "camera_effects", ...none, room: "blur", from: 2, to: 10 },
+      { type: "camera_effects", ...none, filter: "mono", from: 4, to: 6 },
+    ]);
+    expect(edit.camera.effects).toMatchObject({ filter: "warm", room: { type: "real" } });
+    expect(
+      edit.effectParts.map(({ startMs, endMs, effects }) => [
+        startMs,
+        endMs,
+        effects.filter,
+        effects.room.type,
+      ]),
+    ).toEqual([
+      [2000, 4000, "warm", "blur"],
+      [4000, 6000, "mono", "blur"],
+      [6000, 10000, "warm", "blur"],
+    ]);
+    expect(new Set(edit.effectParts.map(({ id }) => id)).size).toBe(3);
+    expect(done[1]).toBe("Changed the camera's effects: a blurred room, at 0:02–0:10");
+    // A change to the whole video reaches the parts too, and keeps what makes them different.
+    const lit = run([{ type: "camera_effects", ...none, light: 0.5 }], edit).edit;
+    expect(lit.effectParts.map(({ effects }) => effects.light)).toEqual([0.5, 0.5, 0.5]);
+    expect(lit.effectParts[1].effects.filter).toBe("mono");
   });
 
   it("says why it couldn't do something, and still does the rest", () => {

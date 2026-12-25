@@ -3,16 +3,18 @@ import type { ReactNode } from "react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choices";
 import { withFollow } from "@/lib/auto-zoom";
-import type { Clip, Edit, Mark, Scene, Zoom } from "@/lib/edit";
-import type { CursorTrack } from "@/lib/recording";
+import type { Clip, Edit, EffectPart, Mark, Scene, Zoom } from "@/lib/edit";
+import type { CursorTrack, Recording } from "@/lib/recording";
 import { zoomCentre } from "@/lib/timeline";
 import { hidesPicture } from "@/render/marks";
 import { ColorPicker, Segments, Slider, Switch } from "../controls";
 import { LAYOUTS, markName, SPEEDS } from "../options";
 import { removeItem, type Select, type Selection, updateItem } from "../selection";
 import type { ChangeEdit } from "../use-editor";
+import { EffectPartPicker } from "./effects-panel";
 
 type Props = {
+  recording: Recording;
   /** Clips come in ready to show, because an uncut video has none saved. */
   edit: Edit;
   change: ChangeEdit;
@@ -24,7 +26,8 @@ type Props = {
 };
 
 /** Settings for whatever is selected on the canvas or the timeline. */
-export function ItemPanel({ edit, change, selection, onSelect, isScreenshot, cursor }: Props) {
+export function ItemPanel(props: Props) {
+  const { recording, edit, change, selection, onSelect, isScreenshot, cursor } = props;
   const { list, id } = selection;
   const item = edit[list].find((candidate) => candidate.id === id);
   if (!item) return null;
@@ -121,6 +124,16 @@ export function ItemPanel({ edit, change, selection, onSelect, isScreenshot, cur
         "Delete scene",
       );
     }
+    case "effectParts":
+      return shell(
+        "Effects for this part",
+        <EffectPartPicker
+          recording={recording}
+          effects={(item as EffectPart).effects}
+          onChange={(effects) => set({ effects })}
+        />,
+        "Delete this part's effects",
+      );
     case "marks":
       return shell(
         markName((item as Mark).type),

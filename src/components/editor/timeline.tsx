@@ -1,6 +1,6 @@
 "use client";
 
-import { Clapperboard, Film, MousePointer2, PenTool, ZoomIn } from "lucide-react";
+import { Clapperboard, Film, MousePointer2, PenTool, Sparkles, ZoomIn } from "lucide-react";
 import { nanoid } from "nanoid";
 import { type PointerEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import type { Playback } from "@/components/player/playback";
@@ -21,7 +21,7 @@ import {
   stackSpans,
 } from "@/lib/timeline";
 import { Filmstrip } from "./filmstrip";
-import { layoutName, markName } from "./options";
+import { effectsName, layoutName, markName, newEffectPart } from "./options";
 import type { Select, Selection } from "./selection";
 import type { ChangeEdit } from "./use-editor";
 
@@ -43,6 +43,7 @@ type Props = {
   /** How far the timeline is zoomed in: 1 shows the whole video. */
   scale: number;
   hasScenes: boolean;
+  hasCamera: boolean;
   /** Drawn behind the clips as a waveform, once the sound has been read. */
   loudness?: Loudness | null;
 };
@@ -53,7 +54,7 @@ type Props = {
  */
 export function Timeline(props: Props) {
   const { recording, edit, change, clips, playback, selection, onSelect, scale, hasScenes } = props;
-  const { loudness, cursor } = props;
+  const { loudness, cursor, hasCamera } = props;
   const { durationMs } = recording;
   const scroller = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
@@ -77,7 +78,7 @@ export function Timeline(props: Props) {
   const timeAt = (event: { clientX: number }) =>
     toMs(event.clientX - (rail.current?.getBoundingClientRect().left ?? 0));
 
-  const adjust = (list: "scenes" | "zooms" | "marks" | "clips") => {
+  const adjust = (list: NonNullable<Selection>["list"]) => {
     const before: Span[] = list === "clips" ? clips : edit[list];
     return (span: Span, part: SpanPart, deltaMs: number) => {
       const middle = (span.startMs + span.endMs) / 2;
@@ -116,19 +117,29 @@ export function Timeline(props: Props) {
     playback.seek((place.startMs + place.endMs) / 2);
   };
 
+  const addEffects = (atMs: number) => {
+    const place = placeSpan(edit.effectParts, atMs, NEW_SPAN_MS, durationMs);
+    if (!place) return;
+    const part = newEffectPart(edit, place);
+    change((current) => ({ ...current, effectParts: [...current.effectParts, part] }));
+    onSelect({ list: "effectParts", id: part.id });
+    playback.seek((place.startMs + place.endMs) / 2);
+  };
+
   const lane = { durationMs, toMs, selection, onSelect };
   const markRows = stackSpans(edit.marks);
   const step = TICK_STEPS.find((ms) => (ms / durationMs) * width >= TICK_PIXELS) ?? 120_000;
 
   return (
     <section aria-label="Timeline" className="border-t border-line bg-panel px-3 pt-2 pb-3">
-      <div className="scroll-slim grid max-h-[15.5rem] grid-cols-[auto_minmax(0,1fr)] gap-x-2 overflow-y-auto">
+      <div className="scroll-slim grid max-h-[17rem] grid-cols-[auto_minmax(0,1fr)] gap-x-2 overflow-y-auto">
         <div className="space-y-1.5 pt-8 text-soft">
           <LaneName icon={<Film />} isTall>
             Clips
           </LaneName>
           <LaneName icon={<ZoomIn />}>Zoom</LaneName>
           {hasScenes && <LaneName icon={<Clapperboard />}>Scene</LaneName>}
+          {hasCamera && <LaneName icon={<Sparkles />}>Effects</LaneName>}
           <LaneName icon={<PenTool />}>Marks</LaneName>
         </div>
         <div
@@ -224,6 +235,27 @@ export function Timeline(props: Props) {
                     onAdjust={adjust("scenes")}
                   >
                     {layoutName(scene.layout)}
+                  </SpanBlock>
+                ))}
+              </Lane>
+            )}
+            {hasCamera && (
+              <Lane
+                hint={
+                  edit.effectParts.length === 0 && "Click to change the camera effects for a moment"
+                }
+                onAdd={(event) => addEffects(timeAt(event))}
+              >
+                {edit.effectParts.map((part) => (
+                  <SpanBlock
+                    key={part.id}
+                    {...lane}
+                    span={part}
+                    list="effectParts"
+                    name="Effects"
+                    onAdjust={adjust("effectParts")}
+                  >
+                    {effectsName(part.effects)}
                   </SpanBlock>
                 ))}
               </Lane>

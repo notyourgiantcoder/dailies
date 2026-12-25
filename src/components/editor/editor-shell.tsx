@@ -383,7 +383,15 @@ export function EditorShell({
       id: "effects",
       label: "Camera effects",
       icon: <Sparkles />,
-      panel: <EffectsPanel recording={recording} edit={edit} change={change} />,
+      panel: (
+        <EffectsPanel
+          recording={recording}
+          edit={edit}
+          change={change}
+          playback={playback}
+          onSelect={setSelection}
+        />
+      ),
     },
     !isScreenshot && {
       id: "subtitles",
@@ -667,6 +675,7 @@ export function EditorShell({
                   <DrawPanel tool={tool} onTool={pickTool} isScreenshot={isScreenshot} />
                 )}
                 <ItemPanel
+                  recording={recording}
                   edit={{ ...edit, clips }}
                   change={change}
                   selection={selection}
@@ -768,6 +777,7 @@ export function EditorShell({
             cursor={cursor}
             scale={timelineScale}
             hasScenes={hasScreen && hasCamera}
+            hasCamera={hasCamera}
             loudness={loudness.status === "ready" ? loudness.loudness : null}
           />
         )}

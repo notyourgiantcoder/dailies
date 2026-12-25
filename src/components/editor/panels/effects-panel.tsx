@@ -1,7 +1,8 @@
 "use client";
 
-import { Ban, ChevronDown, Pipette, TriangleAlert, UserRound } from "lucide-react";
+import { Ban, ChevronDown, Pipette, Plus, Sparkles, TriangleAlert, UserRound } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { Playback } from "@/components/player/playback";
 import { BackgroundSwatch } from "@/components/ui/background-swatch";
 import { ColorPopover } from "@/components/ui/color-popover";
 import { type WallpaperId, WALLPAPER_IDS, wallpaperName } from "@/lib/backdrops";
@@ -14,12 +15,16 @@ import {
   type Room,
   ROOM_BLURS,
 } from "@/lib/edit";
+import { formatTime } from "@/lib/format";
 import type { Recording } from "@/lib/recording";
+import { placeSpan } from "@/lib/timeline";
 import { videoFile } from "@/lib/video-file";
 import { applyFilter } from "@/render/camera-effects";
 import { coverCrop } from "@/render/geometry";
 import { cutoutTrouble } from "@/render/segment";
 import { Section, Slider } from "../controls";
+import { effectsName, FILTER_NAMES, newEffectPart } from "../options";
+import type { Select } from "../selection";
 import type { ChangeEdit } from "../use-editor";
 
 /** Rooms shown before "More": one of each look, light and dark. */
@@ -35,37 +40,111 @@ const FIRST_ROOMS: WallpaperId[] = [
 ];
 const ROOMS = [...FIRST_ROOMS, ...WALLPAPER_IDS.filter((id) => !FIRST_ROOMS.includes(id))];
 const PREVIEW_SIDE = 168;
-
-const FILTER_NAMES: Record<CameraFilter, string> = {
-  none: "None",
-  vivid: "Vivid",
-  warm: "Warm",
-  cool: "Cool",
-  rosy: "Rosy",
-  film: "Film",
-  mono: "Mono",
-  noir: "Noir",
-};
+const PART_MS = 3000;
 
 const TILE =
   "relative grid aspect-square w-full place-items-center overflow-hidden rounded-xl bg-hover text-soft ring-1 ring-black/10 ring-inset transition-transform hover:scale-[1.04] aria-checked:text-accent-strong aria-checked:outline-[2.5px] aria-checked:outline-offset-2 aria-checked:outline-accent aria-checked:outline-solid [&_svg]:size-5";
 
-type Props = { recording: Recording; edit: Edit; change: ChangeEdit };
+type Props = {
+  recording: Recording;
+  edit: Edit;
+  change: ChangeEdit;
+  /** Missing for a screenshot, which has no parts. */
+  playback: Playback | undefined;
+  onSelect: Select;
+};
 
-/** What a video call offers for your camera, but afterwards: your room, filters and a touch-up. */
-export function EffectsPanel({ recording, edit, change }: Props) {
+const NOTE =
+  "This changes how the video plays. The original file behind your link still has your room in it, so export the video if it has to stay private.";
+
+/** What a video call offers for your camera, but afterwards, and different for each part. */
+export function EffectsPanel({ recording, edit, change, playback, onSelect }: Props) {
+  const still = useCameraStill(recording);
+  const { durationMs } = recording;
+  const addPart = () => {
+    if (!playback) return;
+    const place = placeSpan(edit.effectParts, playback.getState().timeMs, PART_MS, durationMs);
+    if (!place) return;
+    const part = newEffectPart(edit, place);
+    change((current) => ({ ...current, effectParts: [...current.effectParts, part] }));
+    onSelect({ list: "effectParts", id: part.id });
+  };
+  return (
+    <div className="space-y-6">
+      {playback && (
+        <Section title="Change them for a part">
+          <button
+            type="button"
+            onClick={addPart}
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-soft/50 text-sm font-medium transition-colors hover:border-accent hover:text-accent-strong [&_svg]:size-4"
+          >
+            <Plus /> Add other effects at the playhead
+          </button>
+          {edit.effectParts.length > 0 && (
+            <ul className="grid gap-1">
+              {[...edit.effectParts]
+                .sort((a, b) => a.startMs - b.startMs)
+                .map(({ id, effects, startMs, endMs }) => (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelect({ list: "effectParts", id });
+                        playback.seek((startMs + endMs) / 2);
+                      }}
+                      className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-hover [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-accent"
+                    >
+                      <Sparkles />
+                      <span className="min-w-0 flex-1 truncate font-medium">
+                        {effectsName(effects)}
+                      </span>
+                      <span className="text-soft tabular-nums">
+                        {formatTime(startMs)}–{formatTime(endMs)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          )}
+          <p className="text-sm text-soft">
+            {edit.effectParts.length > 0
+              ? "The rest of the video uses the effects below."
+              : "You can also click the Effects row of the timeline."}
+          </p>
+        </Section>
+      )}
+      <EffectsPicker
+        effects={edit.camera.effects}
+        onChange={(changes) =>
+          change((current) => ({
+            ...current,
+            camera: { ...current.camera, effects: { ...current.camera.effects, ...changes } },
+          }))
+        }
+        still={still}
+        note={NOTE}
+      />
+    </div>
+  );
+}
+
+/** The effects of one part, picked on the timeline. */
+export function EffectPartPicker({
+  recording,
+  effects,
+  onChange,
+}: {
+  recording: Recording;
+  effects: CameraEffects;
+  onChange: (effects: CameraEffects) => void;
+}) {
   const still = useCameraStill(recording);
   return (
     <EffectsPicker
-      effects={edit.camera.effects}
-      onChange={(changes) =>
-        change((current) => ({
-          ...current,
-          camera: { ...current.camera, effects: { ...current.camera.effects, ...changes } },
-        }))
-      }
+      effects={effects}
+      onChange={(changes) => onChange({ ...effects, ...changes })}
       still={still}
-      note="This changes how the video plays. The original file behind your link still has your room in it, so export the video if it has to stay private."
+      note={NOTE}
     />
   );
 }

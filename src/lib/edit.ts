@@ -198,6 +198,11 @@ export const NO_EFFECTS: CameraEffects = {
   soften: 0,
 };
 
+/** Other camera effects for a stretch of the video, in place of the ones it usually has. */
+const effectPartSchema = z.object({ ...span, effects: effectsSchema });
+export type EffectPart = z.infer<typeof effectPartSchema>;
+export const MAX_EFFECT_PARTS = 100;
+
 export const MAX_SCRIPT_TEXT = 200;
 export const MAX_SCRIPT_CHANGES = 300;
 
@@ -250,6 +255,8 @@ export const editSchema = z.object({
   clips: z.array(clipSchema).max(200),
   scenes: z.array(sceneSchema).max(100),
   zooms: z.array(zoomSchema).max(100),
+  /** Edits saved before effects could change along the way get none. */
+  effectParts: z.array(effectPartSchema).max(MAX_EFFECT_PARTS).default([]),
   marks: z.array(markSchema).max(200),
   /** Edits saved before people could write in the script get none. */
   script: z.array(scriptChangeSchema).max(MAX_SCRIPT_CHANGES).default([]),
@@ -285,6 +292,7 @@ export const DEFAULT_EDIT: Edit = {
   clips: [],
   scenes: [],
   zooms: [],
+  effectParts: [],
   marks: [],
   script: [],
 };

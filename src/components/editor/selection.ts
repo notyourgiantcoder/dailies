@@ -1,12 +1,15 @@
 import type { Edit } from "@/lib/edit";
 
 /** The one thing being worked on. The side panel shows its settings. */
-export type Selection = { list: "clips" | "scenes" | "zooms" | "marks"; id: string } | null;
+export type Selection = {
+  list: "clips" | "scenes" | "zooms" | "effectParts" | "marks";
+  id: string;
+} | null;
 export type Select = (selection: Selection) => void;
 
 type Item<L extends NonNullable<Selection>["list"]> = Edit[L][number];
 
-/** Changes one clip, scene, zoom or mark and leaves the rest alone. */
+/** Changes one clip, scene, zoom, part with its own effects or mark and leaves the rest alone. */
 export function updateItem<L extends NonNullable<Selection>["list"]>(
   edit: Edit,
   list: L,

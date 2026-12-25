@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_EDIT, type Edit, editSchema, readEdit } from "@/lib/edit";
+import { DEFAULT_EDIT, type Edit, editSchema, NO_EFFECTS, readEdit } from "@/lib/edit";
+import { effectsAt } from "@/lib/timeline";
 import { coverCrop, layoutBoxes, pictureRect, stageRatio } from "@/render/geometry";
-import { planFrame } from "@/render/scene";
+import { needsMask, planFrame } from "@/render/scene";
+import { usesPerson } from "@/render/segment";
 import { stretch } from "@/render/stretch";
 
 const STAGE = { width: 1600, height: 900 };
@@ -34,6 +36,42 @@ describe("readEdit", () => {
   });
   it("falls back to the defaults for anything unreadable", () => {
     expect(readEdit({ nonsense: true }, 8000)).toEqual(DEFAULT_EDIT);
+  });
+});
+
+describe("effects that change along the way", () => {
+  const blur = { ...NO_EFFECTS, room: { type: "blur" as const, amount: 0.75 } };
+  const mono = { ...NO_EFFECTS, filter: "mono" as const };
+  const edit: Edit = {
+    ...DEFAULT_EDIT,
+    effectParts: [
+      { id: "a", startMs: 2000, endMs: 4000, effects: blur },
+      { id: "b", startMs: 4000, endMs: 6000, effects: mono },
+    ],
+  };
+  it("keeps an edit saved before they could, and gives it none", () => {
+    const { effectParts, ...older } = { ...DEFAULT_EDIT, aspect: "square" as const };
+    expect(readEdit(older, 8000)).toEqual({ ...older, effectParts });
+  });
+  it("shows each part's own, and the usual ones around them", () => {
+    expect(effectsAt(edit, 1000)).toEqual({ from: NO_EFFECTS, to: NO_EFFECTS, progress: 1 });
+    expect(effectsAt(edit, 3000)).toEqual({ from: NO_EFFECTS, to: blur, progress: 1 });
+    expect(effectsAt(edit, 5000)).toEqual({ from: blur, to: mono, progress: 1 });
+    expect(effectsAt(edit, null).to).toBe(NO_EFFECTS);
+  });
+  it("fades from one to the next", () => {
+    const [inside, after] = [effectsAt(edit, 4100), effectsAt(edit, 6100)];
+    expect(inside).toMatchObject({ from: blur, to: mono });
+    expect(after).toMatchObject({ from: mono, to: NO_EFFECTS });
+    for (const { progress } of [inside, after]) {
+      expect(progress).toBeGreaterThan(0);
+      expect(progress).toBeLessThan(1);
+    }
+  });
+  it("looks for the person only while a part needs them", () => {
+    const needed = (ms: number) => needsMask(edit, planFrame(edit, STAGE, RATIO, ms));
+    expect(usesPerson(edit)).toBe(true);
+    expect([1000, 3000, 4100, 5000].map(needed)).toEqual([false, true, true, false]);
   });
 });
 

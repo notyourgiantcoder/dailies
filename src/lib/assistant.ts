@@ -12,9 +12,11 @@ import {
   type Edit,
   editSchema,
   LAYOUT_IDS,
+  MAX_EFFECT_PARTS,
   ROOM_BLURS,
   type Room,
   type Scene,
+  type Span,
 } from "./edit";
 import { formatTime } from "./format";
 import type { CursorTrack } from "./recording";
@@ -22,6 +24,7 @@ import { type Pace, PACES } from "./silence";
 import {
   clamp,
   clipsOf,
+  effectsAt,
   gapsBetween,
   keptShare,
   MIN_SPAN_MS,
@@ -129,9 +132,11 @@ export const actionSchema = z.union([
       filter: z.enum(CAMERA_FILTERS).nullable(),
       light: z.number().nullable(),
       soften: z.number().nullable(),
+      from: seconds.nullable(),
+      to: seconds.nullable(),
     })
     .describe(
-      "Effects on the camera, like a video call's. Room blurs or replaces what is behind the person. Light brightens them and soften smooths skin, each 0 to 1. Null keeps what's there.",
+      "Effects on the camera, like a video call's. Room blurs or replaces what is behind the person. Light brightens them and soften smooths skin, each 0 to 1. Null keeps what's there. Null times mean the whole video.",
     ),
   z
     .object({ type: named("shape"), aspect: z.enum(Object.keys(ASPECTS) as [Aspect, ...Aspect[]]) })
@@ -211,6 +216,18 @@ const roomText = (room: Room) => {
   if (room.type === "blur") return "a blurred room";
   return room.type === "wallpaper" ? `${wallpaperName(room.id)} behind you` : "a plain room";
 };
+
+/** Puts a part on its row. Any others there give way, keeping what's left on either side. */
+const withPart = <T extends Span>(parts: T[], part: T, makeId: () => string): T[] =>
+  [
+    part,
+    ...parts.flatMap((other): T[] =>
+      [
+        { ...other, endMs: Math.min(other.endMs, part.startMs) },
+        { ...other, id: makeId(), startMs: Math.max(other.startMs, part.endMs) },
+      ].filter((piece) => piece.endMs - piece.startMs >= MIN_SPAN_MS),
+    ),
+  ].sort((a, b) => a.startMs - b.startMs);
 
 /** Pauses between words, for when only the transcript is at hand. */
 export function pausesBetween(words: readonly Word[], durationMs: number, pace: Pace): Range[] {
@@ -403,15 +420,8 @@ function apply(edit: Edit, action: Action, facts: VideoFacts): [Edit, string] {
         return [{ ...edit, layout, scenes: [] }, `Changed the layout to ${name}`];
       }
       const range = longEnough(rangeOf(action.from ?? 0, action.to ?? durationMs / 1000));
-      const others = edit.scenes.flatMap((scene): Scene[] =>
-        [
-          { ...scene, endMs: Math.min(scene.endMs, range.startMs) },
-          { ...scene, id: makeId(), startMs: Math.max(scene.startMs, range.endMs) },
-        ].filter((piece) => piece.endMs - piece.startMs >= MIN_SPAN_MS),
-      );
-      const scenes = [...others, { id: makeId(), ...range, layout }].sort(
-        (a, b) => a.startMs - b.startMs,
-      );
+      const part: Scene = { id: makeId(), ...range, layout };
+      const scenes = withPart(edit.scenes, part, makeId);
       return [{ ...edit, scenes }, `Changed the layout to ${name} at ${spanText(range)}`];
     }
     case "wallpaper":
@@ -474,25 +484,43 @@ function apply(edit: Edit, action: Action, facts: VideoFacts): [Edit, string] {
       if ([room, filter, light, soften].every((value) => value === null)) {
         throw new Skip("Nothing about the camera's effects was changed.");
       }
-      const effects: CameraEffects = { ...edit.camera.effects };
-      if (room === "real") effects.room = { type: "real" };
-      else if (room === "slight-blur" || room === "blur") {
-        const amount = room === "blur" ? ROOM_BLURS.strong : ROOM_BLURS.slight;
-        effects.room = { type: "blur", amount };
-      } else if (room) effects.room = { type: "wallpaper", id: room };
-      if (filter) effects.filter = filter;
-      if (light !== null) effects.light = clamp(light, 0, 1);
-      if (soften !== null) effects.soften = clamp(soften, 0, 1);
+      const changed = (before: CameraEffects) => {
+        const effects = { ...before };
+        if (room === "real") effects.room = { type: "real" };
+        else if (room === "slight-blur" || room === "blur") {
+          const amount = room === "blur" ? ROOM_BLURS.strong : ROOM_BLURS.slight;
+          effects.room = { type: "blur", amount };
+        } else if (room) effects.room = { type: "wallpaper", id: room };
+        if (filter) effects.filter = filter;
+        if (light !== null) effects.light = clamp(light, 0, 1);
+        if (soften !== null) effects.soften = clamp(soften, 0, 1);
+        return effects;
+      };
+      const isWhole = action.from === null && action.to === null;
+      const range = isWhole
+        ? null
+        : longEnough(rangeOf(action.from ?? 0, action.to ?? durationMs / 1000));
+      const effects = changed(range ? effectsAt(edit, range.startMs).to : edit.camera.effects);
       const changes = [
-        effects.room !== edit.camera.effects.room && roomText(effects.room),
+        room && roomText(effects.room),
         filter && (filter === "none" ? "no filter" : `${filter} filter`),
         light !== null && `light ${Math.round(effects.light * 100)}%`,
         soften !== null && `touch-up ${Math.round(effects.soften * 100)}%`,
       ].filter(Boolean);
-      return [
-        { ...edit, camera: { ...edit.camera, effects } },
-        `Changed the camera's effects: ${changes.join(", ")}`,
-      ];
+      const done = `Changed the camera's effects: ${changes.join(", ")}`;
+      if (range) {
+        const effectParts = withPart(edit.effectParts, { id: makeId(), ...range, effects }, makeId);
+        if (effectParts.length > MAX_EFFECT_PARTS) {
+          throw new Skip("The camera's effects change as often as they can already.");
+        }
+        return [{ ...edit, effectParts }, `${done}, at ${spanText(range)}`];
+      }
+      // Parts with effects of their own get this change too, and keep the rest of theirs.
+      const effectParts = edit.effectParts.map((part) => ({
+        ...part,
+        effects: changed(part.effects),
+      }));
+      return [{ ...edit, camera: { ...edit.camera, effects }, effectParts }, done];
     }
     case "shape":
       return [
@@ -602,7 +630,7 @@ export function describeVideo(edit: Edit, facts: Omit<VideoFacts, "makeId" | "si
     speeds.length > 0 && `Speed: ${speeds.slice(0, 20).join(", ")}.`,
     `Zooms: ${edit.zooms.length}. Marks: ${edit.marks.length}. Layout: ${edit.layout}${edit.scenes.length > 0 ? `, with ${count(edit.scenes.length, "change")}` : ""}.`,
     facts.hasCamera &&
-      `Camera effects: ${roomText(effects.room)}, ${effects.filter === "none" ? "no filter" : `${effects.filter} filter`}, light ${Math.round(effects.light * 100)}%, touch-up ${Math.round(effects.soften * 100)}%.`,
+      `Camera effects: ${roomText(effects.room)}, ${effects.filter === "none" ? "no filter" : `${effects.filter} filter`}, light ${Math.round(effects.light * 100)}%, touch-up ${Math.round(effects.soften * 100)}%${edit.effectParts.length > 0 ? `, with ${count(edit.effectParts.length, "change")}` : ""}.`,
     `Shape: ${edit.aspect}. Background: ${background}. Subtitles: ${edit.captions.isOn ? `on, ${edit.captions.style}, ${edit.captions.position}` : "off"}. Sound: ${edit.sound.isMuted ? "muted" : `${Math.round(edit.sound.volume * 100)}%`}.`,
   ]
     .filter(Boolean)

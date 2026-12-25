@@ -204,8 +204,11 @@ function quietly<T>(run: () => T): T {
 }
 
 /** True when any moment of an edit needs the person told apart from their room. */
-export const usesPerson = (edit: Parameters<typeof usesCutout>[0] & Pick<Edit, "camera">) =>
-  usesCutout(edit) || effectsNeedPerson(edit.camera.effects);
+export const usesPerson = (
+  edit: Parameters<typeof usesCutout>[0] & Pick<Edit, "camera" | "effectParts">,
+) =>
+  usesCutout(edit) ||
+  [edit.camera, ...edit.effectParts].some(({ effects }) => effectsNeedPerson(effects));
 
 /** True when an edit shows a cut-out at any point. */
 export const usesCutout = (edit: { layout: string; scenes: readonly { layout: string }[] }) =>

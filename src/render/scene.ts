@@ -1,6 +1,7 @@
-import { type Crop, type Edit, FULL_CROP, type Layout } from "@/lib/edit";
+import { type CameraEffects, type Crop, type Edit, FULL_CROP, type Layout } from "@/lib/edit";
 import {
   clamp,
+  effectsAt,
   isShowing,
   layoutAt,
   NO_ZOOM,
@@ -63,8 +64,13 @@ export type Frame = {
 };
 
 /** Whether this moment needs `cameraMask`. */
-export const needsMask = (edit: Edit, { boxes }: Frame) =>
-  boxes.camera.opacity > 0 && (boxes.cut === "cutout" || effectsNeedPerson(edit.camera.effects));
+export function needsMask(edit: Edit, { boxes, timeMs }: Frame) {
+  if (boxes.camera.opacity <= 0) return false;
+  const { from, to, progress } = effectsAt(edit, timeMs);
+  return (
+    boxes.cut === "cutout" || effectsNeedPerson(to) || (progress < 1 && effectsNeedPerson(from))
+  );
+}
 
 const ratioOf = ({ width, height }: Size) => width / height;
 
@@ -159,7 +165,8 @@ const shrink = (box: Box, by: number, { x, y }: { x: number; y: number }): Box =
 export function createSceneRenderer() {
   const backgroundFor = createBackgroundCache();
   const cutoutLayer = createLayer();
-  const paintCamera = createCameraPainter();
+  // One for each side of a fade, so their canvases keep their size.
+  const painters = [createCameraPainter(), createCameraPainter()];
 
   /**
    * `isSolid` skips fades, so a mark can be seen while it is being edited. `captions` are the
@@ -205,7 +212,14 @@ export function createSceneRenderer() {
       const isMain = main === "camera";
       const rect = pictureRect(box, frame.crops.camera, isMain ? frame.zoom : NO_ZOOM);
       if (boxes.cut === "cutout" && sources.cameraMask) {
-        drawCutout(ctx, sources.camera, sources.cameraMask, rect, box, edit, stage, cutoutLayer);
+        const { from, to, progress } = effectsAt(edit, timeMs);
+        const effects = progress < 0.5 ? from : to;
+        drawCutout(ctx, sources.camera, sources.cameraMask, rect, box, {
+          edit,
+          effects,
+          stage,
+          layer: cutoutLayer,
+        });
         return;
       }
       const shape = boxes.cut === "cutout" ? null : boxes.cut;
@@ -224,8 +238,11 @@ export function createSceneRenderer() {
         ctx.restore();
       }
       framed(ctx, box, shadow, stage, outline, () => {
-        const { effects, isMirrored } = edit.camera;
-        if (hasEffects(effects)) {
+        const { isMirrored } = edit.camera;
+        const paint = (effects: CameraEffects, paintCamera: (typeof painters)[number]) => {
+          if (!hasEffects(effects)) {
+            return drawPicture(ctx, sources.camera!, rect, box, isMirrored);
+          }
           const width = Math.max(1, Math.ceil(box.width));
           const height = Math.max(1, Math.ceil(box.height));
           const painted = paintCamera({
@@ -243,7 +260,13 @@ export function createSceneRenderer() {
             },
           });
           ctx.drawImage(painted, box.x, box.y, width, height);
-        } else drawPicture(ctx, sources.camera!, rect, box, isMirrored);
+        };
+        const { from, to, progress } = effectsAt(edit, timeMs);
+        if (progress < 1) paint(from, painters[1]);
+        ctx.save();
+        ctx.globalAlpha *= progress;
+        if (progress > 0) paint(to, painters[0]);
+        ctx.restore();
         if (isMain) drawPictureMarks(ctx, pictureMarks, picture, view);
       });
       if (isMain) drawBorder(ctx, box, edit, stage);
@@ -316,9 +339,12 @@ function drawCutout(
   mask: Picture,
   rect: Rect,
   box: Box,
-  edit: Edit,
-  stage: Size,
-  layer: Layer,
+  {
+    edit,
+    effects,
+    stage,
+    layer,
+  }: { edit: Edit; effects: CameraEffects; stage: Size; layer: Layer },
 ) {
   const { canvas, ctx: own } = layer();
   const width = Math.max(1, Math.ceil(box.width));
@@ -331,8 +357,8 @@ function drawCutout(
   own.translate(-box.x, -box.y);
   drawPicture(own, camera, rect, box, edit.camera.isMirrored);
   own.restore();
-  flatter(own, edit.camera.effects);
-  applyFilter(own, edit.camera.effects.filter);
+  flatter(own, effects);
+  applyFilter(own, effects.filter);
   own.save();
   own.translate(-box.x, -box.y);
   // Keeps only the person. The mask is small, so smoothing it softens the edge nicely.

@@ -1,4 +1,4 @@
-import type { Clip, Layout, Scene, Span, Zoom, ZoomPath } from "./edit";
+import type { Clip, Edit, Layout, Scene, Span, Zoom, ZoomPath } from "./edit";
 
 /**
  * Pure time maths, shared by the player, the editor and exports.
@@ -11,6 +11,7 @@ import type { Clip, Layout, Scene, Span, Zoom, ZoomPath } from "./edit";
 export const MIN_SPAN_MS = 500;
 const ZOOM_RAMP_MS = 700;
 const SCENE_RAMP_MS = 500;
+const EFFECTS_RAMP_MS = 350;
 
 export type Range = { startMs: number; endMs: number };
 export type ZoomFrame = { scale: number; x: number; y: number };
@@ -245,21 +246,45 @@ export function zoomAt(zooms: Zoom[], ms: number): ZoomFrame {
   return { scale, ...zoomCentre(zoom, ms) };
 }
 
-/** Which layout is showing, and how far along the change to the next one is. */
-export function layoutAt(scenes: Scene[], usual: Layout, ms: number) {
-  const scene = scenes.find((span) => covers(span, ms));
-  if (scene) {
-    const before = scenes.find((other) => Math.abs(other.endMs - scene.startMs) < 1);
-    const ramp = Math.min(SCENE_RAMP_MS, scene.endMs - scene.startMs);
+type Change<V> = { from: V; to: V; progress: number };
+
+/** What is showing when parts of a video differ from the rest, and how far along the change is. */
+function changeAt<S extends Span, V>(
+  parts: S[],
+  valueOf: (part: S) => V,
+  usual: V,
+  ms: number,
+  rampMs: number,
+): Change<V> {
+  const part = parts.find((span) => covers(span, ms));
+  if (part) {
+    const before = parts.find((other) => Math.abs(other.endMs - part.startMs) < 1);
+    const ramp = Math.min(rampMs, part.endMs - part.startMs);
     // Nothing comes before the first frame, so there is nothing to change from.
-    const progress = scene.startMs === 0 ? 1 : ease(clamp((ms - scene.startMs) / ramp, 0, 1));
-    return { from: before?.layout ?? usual, to: scene.layout, progress };
+    const progress = part.startMs === 0 ? 1 : ease(clamp((ms - part.startMs) / ramp, 0, 1));
+    return { from: before ? valueOf(before) : usual, to: valueOf(part), progress };
   }
-  const last = scenes.find((span) => ms >= span.endMs && ms < span.endMs + SCENE_RAMP_MS);
-  if (last)
-    return { from: last.layout, to: usual, progress: ease((ms - last.endMs) / SCENE_RAMP_MS) };
+  const last = parts.find((span) => ms >= span.endMs && ms < span.endMs + rampMs);
+  if (last) return { from: valueOf(last), to: usual, progress: ease((ms - last.endMs) / rampMs) };
   return { from: usual, to: usual, progress: 1 };
 }
+
+/** Which layout is showing. */
+export const layoutAt = (scenes: Scene[], usual: Layout, ms: number) =>
+  changeAt(scenes, ({ layout }) => layout, usual, ms, SCENE_RAMP_MS);
+
+/** Which camera effects are showing. Without a moment, the ones the whole video has. */
+export const effectsAt = (
+  { camera, effectParts }: Pick<Edit, "camera" | "effectParts">,
+  ms: number | null,
+) =>
+  changeAt(
+    ms === null ? [] : effectParts,
+    (part) => part.effects,
+    camera.effects,
+    ms ?? 0,
+    EFFECTS_RAMP_MS,
+  );
 
 /** Fades a mark in and out, except at the very start, where there's nothing to fade from. */
 export function opacityAt(span: Span, ms: number, fadeMs = 200) {

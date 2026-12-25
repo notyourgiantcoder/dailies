@@ -21,7 +21,21 @@ import {
 } from "lucide-react";
 import type { Option } from "@/components/ui/choices";
 import { BLIMP } from "@/lib/blimp";
-import type { Aspect, Edit, Layout, MarkType } from "@/lib/edit";
+import { nanoid } from "nanoid";
+import { wallpaperName } from "@/lib/backdrops";
+import {
+  type Aspect,
+  type CameraEffects,
+  type CameraFilter,
+  type Edit,
+  type EffectPart,
+  type Layout,
+  type MarkType,
+  NO_EFFECTS,
+  ROOM_BLURS,
+} from "@/lib/edit";
+import type { Range } from "@/lib/timeline";
+import { hasEffects } from "@/render/camera-effects";
 import { CAMERA_SHAPES, type CameraShape, shapeIconPath } from "@/render/shapes";
 
 /** A person standing beside a screen, facing either way. */
@@ -141,3 +155,36 @@ export const ASPECT_NAMES: { value: Aspect; label: string; detail: string }[] = 
 ];
 
 export const SPEEDS = [0.5, 1, 1.25, 1.5, 2, 4, 8].map((value) => ({ value, label: `${value}×` }));
+
+export const FILTER_NAMES: Record<CameraFilter, string> = {
+  none: "None",
+  vivid: "Vivid",
+  warm: "Warm",
+  cool: "Cool",
+  rosy: "Rosy",
+  film: "Film",
+  mono: "Mono",
+  noir: "Noir",
+};
+
+/** A few words for the timeline, like "Blur · Warm". */
+export function effectsName({ room, filter, light, soften }: CameraEffects) {
+  const parts = [
+    room.type === "blur" && "Blur",
+    room.type === "wallpaper" && wallpaperName(room.id),
+    room.type === "color" && "Plain room",
+    filter !== "none" && FILTER_NAMES[filter],
+    light > 0 && "Light",
+    soften > 0 && "Touch-up",
+  ].filter(Boolean);
+  return parts.join(" · ") || "No effects";
+}
+
+/** Starts out unlike the rest of the video, so the change shows at once. */
+export const newEffectPart = ({ camera }: Edit, place: Range): EffectPart => ({
+  id: nanoid(8),
+  ...place,
+  effects: hasEffects(camera.effects)
+    ? NO_EFFECTS
+    : { ...NO_EFFECTS, room: { type: "blur", amount: ROOM_BLURS.strong } },
+});
