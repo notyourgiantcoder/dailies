@@ -66,7 +66,7 @@ const PRODUCT: Item[] = [
   {
     href: "/settings/storage",
     title: "Your own storage",
-    text: "Keep videos in your Google Drive or a bucket",
+    text: "Keep videos in a bucket you own",
     icon: <HardDrive />,
   },
   {

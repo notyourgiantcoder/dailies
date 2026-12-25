@@ -51,7 +51,7 @@ Paste this into Claude Code, Cursor or Codex.
 <summary><b>Show the prompt</b></summary>
 
 ```text
-Install and open Blimp, a free screen recorder, on this computer. Don't clone the repo or install Node: just download the ready-made app. Share links run through https://getblimp.vercel.app, so they work for anyone. When it opens, I sign in with my browser and choose where my videos are kept: my Google Drive, or an S3-compatible bucket (Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO). If I want a bucket, help me make one and a key that can only reach it.
+Install and open Blimp, a free screen recorder, on this computer. Don't clone the repo or install Node: just download the ready-made app. Share links run through https://getblimp.vercel.app, so they work for anyone. When it opens, I sign in with my browser. Free videos run up to 5 minutes and are kept for 7 days. To keep them longer I can connect an S3-compatible bucket (Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO): if I ask, help me make one and a key that can only reach it.
 
 1. Work out my operating system and processor (Windows, macOS on Apple silicon or Intel, or Linux).
 2. Download the matching file from the latest release of https://github.com/notyourgiantcoder/dailies:
@@ -64,7 +64,8 @@ Install and open Blimp, a free screen recorder, on this computer. Don't clone th
    - macOS: mount the .dmg with hdiutil, copy Blimp.app to /Applications (or ~/Applications if that fails), then detach it. The app isn't signed by Apple, so run xattr -cr on the copied app, then codesign --force --deep --sign - on it, then open it with open -a.
    - Linux: move the AppImage to ~/Applications, make it executable, and start it in the background.
 4. Check it started: a Blimp process is running, and its small launcher window is in the corner of my screen (it also lives in the tray or menu bar).
-5. Tell me in a few lines how to use it: pick Display, Window, Area or Camera; pick Instant (stop and the link is copied), Studio (an editor opens to polish it) or Screenshot (snap a still and mark it up); press Start recording, and the controls sit in a small tab on the edge of the screen (bring the pointer near to open it, drag it to move it; Settings can switch it to a top notch or a bottom bar). On macOS, say I'll be asked to allow Screen Recording, Camera and Microphone in System Settings, and may need to restart Blimp after allowing Screen Recording.
+5. Tell me in a few lines how to use it: pick Display, Window, Area or Camera; pick Instant (stop and the link is copied), Studio (an editor opens to polish it) or Screenshot (snap a still and mark it up); use the bar at the bottom for Effects (blur or replace my room, filters), Notes (a teleprompter that rolls my script and, on Windows, stays out of the video) and Public or Private (who can open the link); press Start recording, and the controls sit in a small tab on the edge of the screen (bring the pointer near to open it, drag it to move it; Settings can switch it to a top notch or a bottom bar). On macOS, say I'll be asked to allow Screen Recording, Camera and Microphone in System Settings, and may need to restart Blimp after allowing Screen Recording.
+6. Offer to connect yourself so you can edit my videos when I ask. I make a key at https://getblimp.vercel.app/settings/agents and run the command it shows me. Don't ask me to paste the key into this chat.
 
 If a download fails because no release exists yet, stop and tell me, rather than building from source.
 ```
@@ -83,8 +84,14 @@ Pick a display, a window, an area or just your camera. Then pick a mode:
 | **Studio**     | Stop, and the editor opens.           |
 | **Screenshot** | Snap a still, then mark it up.        |
 
-The controls sit on the edge of the screen and stay out of the video. **Focus** blurs everything but
-the window you're talking about.
+Before you press record, the bar at the bottom of the launcher has:
+
+- **Effects:** blur or replace your room, add a filter, or touch up. You see it live.
+- **Notes:** a see-through teleprompter near your camera. Paste your script and it rolls by itself.
+- **Public or Private:** who can open the link.
+
+While you record, the controls sit on the edge of the screen and stay out of the video. **Focus**
+blurs everything but the window you're talking about.
 
 ## Edit
 
@@ -93,7 +100,7 @@ the window you're talking about.
 - **By script:** delete a word and it's cut from the video.
 - **On a timeline:** split, trim, speed up, zoom, and change the layout.
 - **Following your cursor:** Studio takes zoom in where it stops and glide along with it.
-- **On your camera:** blur or replace your room, add a filter, brighten and touch up.
+- **On your camera:** blur, a new room, filters and touch-up, for the whole video or one part of it.
 - **In one click:** remove pauses and filler words.
 - **Make it yours:** backgrounds, subtitles, arrows, text and blur.
 
@@ -110,10 +117,12 @@ the window you're talking about.
 
 <img src=".github/assets/share.jpg" alt="The page a viewer sees: the video, chapters, a comment and reactions" width="100%">
 
-- **No account needed** to watch, comment or react.
+- **No account needed** to watch, comment or react on a public link.
+- **Private links** open only for you, your team and people you invite.
+- **Live:** new comments and invites show up in seconds, with no reload.
 - **Teams** get a shared library.
 - **Export** an MP4 or GIF when you need a file.
-- **Your storage:** an S3-compatible bucket or Google Drive.
+- **Your storage:** an S3-compatible bucket, or Google Drive on a copy you host.
 
 ## How it works
 
@@ -182,6 +191,9 @@ npm run test:e2e    # the whole flow in real Chrome, against a running app
 - Zoom that follows the cursor needs a desktop recording. Single windows need app 0.1.7 or later.
 - Blur and camera backgrounds on a shared video are drawn by the player. The original file keeps what
   was filmed, so export the video if something must stay private.
+- The teleprompter stays out of the video on Windows. Linux can't hide it, and newer versions of macOS
+  may not either.
+- Recordings stop at 10 minutes, or 5 on free storage.
 - Google Drive isn't switched on at getblimp.vercel.app yet.
 - The Focus shortcut (**Win + Shift + click**) is Windows only.
 - The desktop app isn't signed yet.

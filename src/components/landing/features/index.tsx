@@ -22,29 +22,34 @@ import {
   Layers,
   Link2,
   ListOrdered,
+  Lock,
   type LucideIcon,
   MessageCircle,
   Mic,
+  Minus,
   Monitor,
   MousePointer2,
   Palette,
   Pause,
   PenLine,
-  Proportions,
+  Plus,
   RotateCcw,
+  ScrollText,
   Scissors,
   ScreenShare,
   Shapes,
   SmilePlus,
   Sparkles,
+  Square,
   SquareDashed,
+  StickyNote,
   Timer,
   Trash2,
   Undo2,
+  UserPlus,
   UserRound,
   Users,
   Video,
-  Volume2,
   Wand2,
   ZoomIn,
 } from "lucide-react";
@@ -52,6 +57,7 @@ import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { Airship } from "@/components/ui/mark";
 import { BLIMP } from "@/lib/blimp";
 import { BACKDROPS, type BackdropId, backdropStyle } from "@/lib/backdrops";
+import { paintWallpaper } from "@/render/wallpapers";
 import { Heading } from "./heading";
 import {
   type HeroProps,
@@ -215,10 +221,10 @@ const MODES: Mode[] = [
       { icon: AppWindow, name: "One window" },
       { icon: SquareDashed, name: "An area" },
       { icon: UserRound, name: "Camera only" },
-      { icon: Mic, name: "Microphone" },
-      { icon: Volume2, name: "Computer sound" },
+      { icon: Mic, name: "Mic and computer sound" },
       { icon: Timer, name: "Countdown" },
-      { icon: Focus, name: "Focus" },
+      { icon: ScrollText, name: "Teleprompter" },
+      { icon: Sparkles, name: "Camera effects, live" },
     ],
   },
   {
@@ -256,8 +262,8 @@ const MODES: Mode[] = [
       },
     ],
     also: [
-      { icon: Crop, name: "Crop" },
-      { icon: Proportions, name: "Wide, square or tall" },
+      { icon: Sparkles, name: "Camera effects" },
+      { icon: Crop, name: "Crop to any shape" },
       { icon: Shapes, name: "Camera shapes" },
       { icon: AppWindow, name: "Window frames" },
       { icon: Gauge, name: "Speed up" },
@@ -379,7 +385,7 @@ const MODES: Mode[] = [
       },
       {
         title: "Comments at the second",
-        body: "Viewers comment on a moment, or react, without making an account.",
+        body: "Viewers comment or react without an account, and you see it seconds later.",
         demo: <MiniComments />,
       },
       {
@@ -392,11 +398,11 @@ const MODES: Mode[] = [
       { icon: Users, name: "Team library" },
       { icon: SmilePlus, name: "Reactions" },
       { icon: Code2, name: "Embed" },
-      { icon: Film, name: "MP4" },
-      { icon: ImagePlay, name: "GIF and PNG" },
+      { icon: Film, name: "MP4, GIF and PNG" },
+      { icon: Lock, name: "Private links" },
+      { icon: UserPlus, name: "Invite people" },
       { icon: EyeOff, name: "Hidden from search" },
       { icon: Trash2, name: "Delete ends the link" },
-      { icon: Cloud, name: "Kept in your storage" },
     ],
   },
 ];
@@ -495,7 +501,7 @@ function Modes() {
   );
 }
 
-/* ---- Highlights: the four things worth showing someone. ---- */
+/* ---- Highlights: the things worth showing someone. ---- */
 
 function Highlights() {
   return (
@@ -503,6 +509,25 @@ function Highlights() {
       <Heading eyebrow="Highlights" title="The parts you'll" quiet="want to show someone." />
       <div className="fx-rows">
         <Row
+          tone="sky"
+          badge={<Chip icon={ScrollText}>Teleprompter</Chip>}
+          title={["Read every word.", "Nobody can tell."]}
+          points={[
+            "Paste your script and it rolls at the speed you pick",
+            "It sits by the camera, so your eyes stay up",
+            "On Windows, it's on your screen but not in the video",
+          ]}
+          path={[
+            "Open Blimp",
+            <Chip key="c" icon={StickyNote}>
+              Notes
+            </Chip>,
+            "Start",
+          ]}
+          scene={<PromptScene />}
+        />
+        <Row
+          flip
           tone="lime"
           badge={<Chip icon={Focus}>Focus</Chip>}
           title={["Everything else", "steps back."]}
@@ -521,7 +546,6 @@ function Highlights() {
           scene={<FocusScene />}
         />
         <Row
-          flip
           tone="sky"
           badge={<Chip icon={Link2}>Instant link</Chip>}
           title={["Stop talking.", "The link's already there."]}
@@ -540,6 +564,7 @@ function Highlights() {
           scene={<LinkScene />}
         />
         <Row
+          flip
           tone="dusk"
           badge={<Chip icon={MousePointer2}>Edge tab</Chip>}
           title={["Out of the way.", "One reach away."]}
@@ -558,7 +583,6 @@ function Highlights() {
           scene={<EdgeScene />}
         />
         <Row
-          flip
           tone="peach"
           badge={<Chip icon={History}>Rescue</Chip>}
           title={["Lose the app.", "Keep the take."]}
@@ -640,6 +664,60 @@ function Desktop({ children, className = "" }: { children: ReactNode; className?
       </div>
       {children}
     </div>
+  );
+}
+
+const SCRIPT_LINES = [
+  "Hi everyone, here's the quarter in one minute.",
+  "Revenue closed at eighty-four thousand,",
+  "up twelve percent on last month.",
+  "November is where it jumped.",
+  "Three annual upgrades landed that week.",
+  "Next, here's what we do in January.",
+];
+
+/** The teleprompter over your screen, and beside it the same moment in the video, without it. */
+function PromptScene() {
+  return (
+    <Desktop className="fx-prompt-scene">
+      <div className="fx-win fx-prompt-dash">
+        <TitleBar title="Ledgerly — Revenue" />
+        <Mock>
+          <Dashboard />
+        </Mock>
+      </div>
+      <Face who="maya" className="fx-prompt-face" />
+      <div className="fx-prompt">
+        <span className="fx-prompt-bar">
+          <b>
+            <Square /> Stop
+          </b>
+          <em>
+            <Minus /> 2.5s <Plus />
+          </em>
+        </span>
+        <span className="fx-prompt-page">
+          <span>
+            {SCRIPT_LINES.map((line) => (
+              <i key={line}>{line}</i>
+            ))}
+          </span>
+        </span>
+        <small>Only you see this</small>
+      </div>
+      <figure className="fx-prompt-video">
+        <span>
+          <Wallpaper />
+          <span className="fx-prompt-video-win">
+            <Mock>
+              <Dashboard />
+            </Mock>
+          </span>
+          <Face who="maya" className="fx-prompt-video-face" />
+        </span>
+        <figcaption>What they see</figcaption>
+      </figure>
+    </Desktop>
   );
 }
 
@@ -1021,6 +1099,10 @@ function AfterSending() {
           { icon: Download, name: "MP4 and GIF export" },
           { icon: Database, name: "Your own bucket" },
           { icon: Bell, name: "Slack previews" },
+          { icon: ScrollText, name: "Teleprompter" },
+          { icon: Lock, name: "Private links" },
+          { icon: Wand2, name: "Effects for one part" },
+          { icon: ImagePlay, name: "Screenshots" },
         ].map(({ icon: Icon, name }) => (
           <li key={name}>
             <Icon />
@@ -1182,8 +1264,74 @@ function Looks() {
           <h3>Ten camera shapes</h3>
           <p>Circle to hexagon, and one shaped like a blimp. Move and resize it anywhere.</p>
         </div>
+        <EffectsCard />
       </div>
     </section>
+  );
+}
+
+/** Parts of one video, each with its own camera effects. */
+const EFFECT_PARTS = [
+  { id: "filmed", name: "As filmed", size: 3 },
+  { id: "room", name: "Dusk dunes", size: 4 },
+  { id: "noir", name: "Noir", size: 3 },
+];
+
+/** One of the rooms you can stand in, painted just as the app does it. */
+function paintRoom(canvas: HTMLCanvasElement | null) {
+  const ctx = canvas?.getContext("2d");
+  if (canvas && ctx) paintWallpaper(ctx, "dunes-dusk", canvas.width, canvas.height);
+}
+
+function EffectsCard() {
+  const [watch, isSeen] = useSeen<HTMLDivElement>();
+  const [isHeld, setIsHeld] = useState(false);
+  const [active, setActive] = useCycle(EFFECT_PARTS.length, 2600, isSeen && !isHeld);
+  return (
+    <div
+      ref={watch}
+      className="fx-looks-card is-wide fx-effects"
+      onPointerEnter={() => setIsHeld(true)}
+      onPointerLeave={() => setIsHeld(false)}
+    >
+      <div className="fx-effects-stage" data-look={EFFECT_PARTS[active].id}>
+        {/* eslint-disable @next/next/no-img-element */}
+        <img src="/demo/face-maya.jpg" alt="" loading="lazy" />
+        <canvas ref={paintRoom} width={832} height={572} />
+        <img src="/demo/cutout-maya.webp" alt="" loading="lazy" />
+        {/* eslint-enable @next/next/no-img-element */}
+      </div>
+      <div className="fx-effects-side">
+        <h3>A new look, halfway through</h3>
+        <p>
+          Blur or replace your room, add a filter, brighten and touch up. For the whole video, or
+          just one part of it.
+        </p>
+        <div className="fx-effects-track" role="radiogroup" aria-label="Part of the video">
+          {EFFECT_PARTS.map(({ id, name, size }, index) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={index === active}
+              style={{ flexGrow: size }}
+              onClick={() => setActive(index)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <Path
+          steps={[
+            "Studio",
+            "Timeline",
+            <Chip key="c" icon={Sparkles}>
+              Effects
+            </Chip>,
+          ]}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -1202,19 +1350,19 @@ function YourStorage() {
   return (
     <section className="fx-section">
       <Heading eyebrow="Storage" title="Your storage." quiet="Your videos stay yours.">
-        Connect Google Drive or a bucket of your own, and every take uploads straight to it.
+        Connect a bucket of your own, and every take uploads straight to it.
       </Heading>
       <Play className="fx-laptop is-big">
         <div className="fx-laptop-lid">
           <Desktop className="fx-store-scene">
             <div className="fx-win fx-drive">
-              <TitleBar title="My Drive › Blimp" />
+              <TitleBar title="Your bucket › Blimp" />
               <div className="fx-drive-body">
                 <aside>
-                  <span className="is-on">My Drive</span>
-                  <span>Shared with me</span>
-                  <span>Recent</span>
-                  <span>Starred</span>
+                  <span className="is-on">Blimp</span>
+                  <span>Backups</span>
+                  <span>Website</span>
+                  <span>Design files</span>
                 </aside>
                 <div className="fx-drive-grid">
                   {DRIVE_FILES.map((file, index) => (
@@ -1247,7 +1395,7 @@ function YourStorage() {
               </div>
             </div>
             <span className="fx-store-toast">
-              <Cloud /> Uploaded to your Drive
+              <Cloud /> Uploaded to your bucket
             </span>
           </Desktop>
         </div>
@@ -1256,8 +1404,8 @@ function YourStorage() {
       <div className="fx-facts">
         <div>
           <Database />
-          <b>Drive or any bucket</b>
-          <p>Google Drive, Amazon S3, Cloudflare R2, Backblaze B2, Wasabi or MinIO.</p>
+          <b>Any S3-compatible bucket</b>
+          <p>Amazon S3, Cloudflare R2, Backblaze B2 and more. Google Drive if you host Blimp.</p>
         </div>
         <div>
           <FileText />

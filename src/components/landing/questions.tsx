@@ -14,22 +14,27 @@ const QUESTIONS = [
   {
     question: "Where are my videos kept?",
     answer:
-      "In storage you own: your Google Drive, or an S3-compatible bucket such as Amazon S3, Cloudflare R2 or Backblaze B2. Blimp keeps only the titles, edits and comments, and your files stay private.",
+      "Free videos are kept for 7 days. To keep them longer, connect a bucket you own, such as Amazon S3, Cloudflare R2 or Backblaze B2, and new takes go straight there. Host Blimp yourself and you can use Google Drive too.",
   },
   {
     question: "What do I need to record?",
     answer:
-      "The desktop app for Windows, macOS or Linux, and an account. Your coding agent can install it for you. Recording happens in the app, not in a browser tab.",
+      "An account, and the desktop app for Windows, macOS or Linux. Your coding agent can install it for you. No install? Record in Chrome or Edge instead.",
   },
   {
     question: "Who can see my video?",
     answer:
-      "Anyone with the link. It isn't listed anywhere, and search engines are asked to skip it. Delete the video and the link stops working.",
+      "You choose. Public means anyone with the link, though it isn't listed anywhere and search engines are asked to skip it. Private means only you, your team and people you invite.",
+  },
+  {
+    question: "Will my notes show up in the video?",
+    answer:
+      "Not on Windows: the teleprompter is left out of the recording. Linux can't leave it out, so there it shows. On a Mac, do a quick test take first, as newer versions of macOS may show it.",
   },
   {
     question: "What can't it do yet?",
     answer:
-      "Recordings stop at 10 minutes. Zoom that follows your cursor needs the desktop app, because browsers don't share where the cursor is. The desktop app isn't signed, so your computer asks you to confirm it the first time.",
+      "Recordings stop at 10 minutes, or 5 on free storage. Zoom that follows your cursor needs the desktop app, because browsers don't share where the cursor is. The desktop app isn't signed, so your computer asks you to confirm it the first time.",
   },
 ];
 
