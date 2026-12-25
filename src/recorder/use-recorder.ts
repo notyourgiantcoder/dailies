@@ -10,7 +10,7 @@ import {
   openCapture,
   type ScreenOptions,
 } from "./capture";
-import { type Quality, RecordingSession } from "./recording-session";
+import { RecordingSession, type TakeOptions } from "./recording-session";
 import { rescueSession } from "./rescue";
 
 const COUNTDOWN_SECONDS = 3;
@@ -100,7 +100,7 @@ export function useRecorder(
     async (
       options: CaptureOptions,
       backdrop: BackdropId,
-      { screenOptions, quality }: { screenOptions?: ScreenOptions; quality?: Quality } = {},
+      { screenOptions, ...take }: { screenOptions?: ScreenOptions } & TakeOptions = {},
     ) => {
       // One take at a time: a second press while one is starting is ignored.
       if (isStarting.current) return;
@@ -111,7 +111,7 @@ export function useRecorder(
       try {
         const opened = await openCapture(options, screenOptions);
         setCapture(opened);
-        const created = await RecordingSession.create(opened, backdrop, quality);
+        const created = await RecordingSession.create(opened, backdrop, take);
         session.current = created;
         setRecordingId(created.id);
 

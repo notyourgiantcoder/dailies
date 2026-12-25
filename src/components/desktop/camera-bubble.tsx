@@ -5,6 +5,9 @@ import { useEffect, useState } from "react";
 import { LiveVideo } from "@/components/recorder/live-video";
 import type { DesktopBridge } from "@/lib/desktop";
 import { cameraConstraints } from "@/recorder/capture";
+import { hasEffects } from "@/render/camera-effects";
+import { EffectsVideo } from "./effects-video";
+import { useTakeEffects } from "./take-choices";
 
 const SIZES = ["small", "medium", "large"] as const;
 type Size = (typeof SIZES)[number];
@@ -27,6 +30,8 @@ export function CameraBubble({ desktop, deviceId }: { desktop: DesktopBridge; de
   const [failed, setFailed] = useState(false);
   const [isMirrored, setIsMirrored] = useState(true);
   const [size, setSize] = useState<Size>("medium");
+  // Picked in the launcher, and shown here as they'll look in the video.
+  const [effects] = useTakeEffects();
 
   useEffect(() => {
     const read = () => setSize(sizeOf(window.innerWidth));
@@ -58,10 +63,13 @@ export function CameraBubble({ desktop, deviceId }: { desktop: DesktopBridge; de
     <div className="group relative h-dvh w-dvw p-2 select-none">
       <div className="size-full overflow-hidden rounded-full bg-[#15131b] shadow-[0_10px_30px_rgb(0_0_0/0.45),0_0_0_1px_rgb(255_255_255/0.18)] [-webkit-app-region:drag]">
         {stream ? (
-          <LiveVideo
-            stream={stream}
-            className={`size-full object-cover ${isMirrored ? "-scale-x-100" : ""}`}
-          />
+          <div className={`size-full ${isMirrored ? "-scale-x-100" : ""}`}>
+            {hasEffects(effects) ? (
+              <EffectsVideo stream={stream} effects={effects} />
+            ) : (
+              <LiveVideo stream={stream} className="size-full object-cover" />
+            )}
+          </div>
         ) : (
           <div className="grid size-full place-items-center p-6 text-center text-xs font-medium text-white/70">
             {failed ? (

@@ -9,6 +9,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Room } from "@/components/ui/room";
 import { api } from "@/lib/api";
 import type { InviteView, TeamSummary } from "@/lib/team";
+import { useMyInvites } from "./use-team";
 
 /** Your teams, invites waiting for you, and a way to start a new team. */
 export function TeamsPage({
@@ -19,7 +20,7 @@ export function TeamsPage({
   initialInvites: InviteView[];
 }) {
   const router = useRouter();
-  const [invites, setInvites] = useState(initialInvites);
+  const [invites, forgetInvite] = useMyInvites(initialInvites);
   const [name, setName] = useState("");
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +43,7 @@ export function TeamsPage({
     setError(null);
     try {
       await api.answerInvite(invite.teamId, accept);
-      setInvites((all) => all.filter((each) => each.teamId !== invite.teamId));
+      forgetInvite(invite.teamId);
       if (accept) router.push(`/teams/${invite.teamId}`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "That didn't work. Try again.");

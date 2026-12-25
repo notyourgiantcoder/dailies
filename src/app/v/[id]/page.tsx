@@ -3,13 +3,15 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { ScreenshotEditor } from "@/components/screenshot/screenshot-editor";
 import { ScreenshotPage } from "@/components/screenshot/screenshot-page";
+import { PrivatePage } from "@/components/watch/private-page";
 import { WaitingPage } from "@/components/watch/waiting-page";
 import { WatchPage } from "@/components/watch/watch-page";
 import { imagePath } from "@/lib/api";
 import { viewerSettingsOf } from "@/lib/recording";
 import { hasAgentKeys } from "@/server/agent-keys";
 import { listReactions } from "@/server/reactions";
-import { authorOf, getRecording, listComments } from "@/server/recordings";
+import { getOwnerId } from "@/server/owner";
+import { authorOf, getRecording, isLocked, listComments } from "@/server/recordings";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -19,12 +21,13 @@ type Props = {
 const loadRecording = cache(getRecording);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const found = await loadRecording((await params).id);
+  const { id } = await params;
+  const found = await loadRecording(id);
   // Anyone with the link can watch, but search engines shouldn't list it.
   const robots = { index: false };
-  if (!found) return { title: "Not found", robots };
+  if (!found) return { title: (await isLocked(id)) ? "Private" : "Not found", robots };
 
-  const { id, title, kind, posterVersion } = found.recording;
+  const { title, kind, posterVersion } = found.recording;
   const description =
     found.recording.description?.slice(0, 200) ||
     (kind === "screenshot" ? "A screenshot on Blimp" : "Watch it on Blimp");
@@ -42,7 +45,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Page({ params, searchParams }: Props) {
   const { id } = await params;
   const found = await loadRecording(id);
-  if (!found) notFound();
+  if (!found) {
+    if (!(await isLocked(id))) notFound();
+    return <PrivatePage id={id} isSignedIn={Boolean(await getOwnerId())} />;
+  }
 
   const { recording, isOwner, canEdit, teamName } = found;
   if (recording.status !== "ready") return <WaitingPage />;

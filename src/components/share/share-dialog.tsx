@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Code2, Copy, Globe, Link2, Mail, Users, X } from "lucide-react";
+import { Check, Code2, Copy, Globe, Link2, Lock, Mail, Users, X } from "lucide-react";
 import Link from "next/link";
 import { Dialog, Tabs } from "radix-ui";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
@@ -99,6 +99,7 @@ export function ShareDialog({
   isOwner,
   access,
   onAccess,
+  onPrivate,
   focusInvite = false,
 }: {
   recording: Recording;
@@ -110,6 +111,8 @@ export function ShareDialog({
   isOwner: boolean;
   access: VideoAccess | null;
   onAccess: (access: VideoAccess) => void;
+  /** Its owner made the link private, or opened it to anyone again. */
+  onPrivate: (isPrivate: boolean) => void;
   /** Opened from the invite button, so the email field is where typing goes. */
   focusInvite?: boolean;
 }) {
@@ -156,6 +159,15 @@ export function ShareDialog({
                 <X />
               </Dialog.Close>
             </div>
+            {recording.isPrivate && shown !== "share" && (
+              <p
+                role="status"
+                className="flex items-center gap-2 border-b border-line bg-hover/60 px-6 py-2.5 text-sm font-medium [&_svg]:size-4"
+              >
+                <Lock /> This is private, so people you send it to can&apos;t open it. Change that
+                under Share.
+              </p>
+            )}
             <Tabs.Content value="share" className="scroll-slim min-h-0 flex-1 overflow-y-auto">
               <SharePane
                 recording={recording}
@@ -163,6 +175,7 @@ export function ShareDialog({
                 isOwner={isOwner}
                 access={access}
                 onAccess={onAccess}
+                onPrivate={onPrivate}
                 focusInvite={focusInvite}
               />
             </Tabs.Content>
@@ -198,6 +211,7 @@ function SharePane({
   isOwner,
   access,
   onAccess,
+  onPrivate,
   focusInvite,
 }: {
   recording: Recording;
@@ -205,6 +219,7 @@ function SharePane({
   isOwner: boolean;
   access: VideoAccess | null;
   onAccess: (access: VideoAccess) => void;
+  onPrivate: (isPrivate: boolean) => void;
   focusInvite: boolean;
 }) {
   const url = new URL(shareUrl(recording.id));
@@ -307,15 +322,7 @@ function SharePane({
       <section>
         <h3 className="mb-2 text-sm font-semibold">Who has access</h3>
         <ul className="-mx-2 space-y-0.5">
-          <AccessRow
-            icon={
-              <span className="grid size-10 place-items-center rounded-xl bg-hover text-accent-strong [&_svg]:size-5">
-                <Globe />
-              </span>
-            }
-            name="Anyone with the link"
-            detail="Can watch, react and comment"
-          />
+          <LinkAccess recording={recording} isOwner={isOwner} onPrivate={onPrivate} />
           {owner && (
             <AccessRow
               icon={<Avatar person={owner} size={40} />}
@@ -363,6 +370,63 @@ function SharePane({
 
       {isOwner && <TeamPicker recordingId={recording.id} access={access} onAccess={onAccess} />}
     </div>
+  );
+}
+
+/** Whether the link opens for anyone, which its owner can change at any time. */
+function LinkAccess({
+  recording: { id, kind, isPrivate = false },
+  isOwner,
+  onPrivate,
+}: {
+  recording: Recording;
+  isOwner: boolean;
+  onPrivate: (isPrivate: boolean) => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  const set = async (next: boolean) => {
+    if (next === isPrivate) return;
+    setFailed(false);
+    onPrivate(next);
+    try {
+      await api.updateRecording(id, { isPrivate: next });
+    } catch {
+      onPrivate(isPrivate);
+      setFailed(true);
+    }
+  };
+  return (
+    <AccessRow
+      icon={
+        <span className="grid size-10 place-items-center rounded-xl bg-hover text-accent-strong [&_svg]:size-5">
+          {isPrivate ? <Lock /> : <Globe />}
+        </span>
+      }
+      name={isPrivate ? "Only people here" : "Anyone with the link"}
+      detail={
+        failed
+          ? "That wasn't saved. Try again."
+          : isPrivate
+            ? "Nobody else can open the link"
+            : kind === "screenshot"
+              ? "Can see it"
+              : "Can watch, react and comment"
+      }
+      role={
+        isOwner && (
+          <Select
+            label="Who can open the link"
+            value={isPrivate ? "private" : "public"}
+            onChange={(next) => void set(next === "private")}
+            choices={[
+              { value: "public", label: "Public", icon: <Globe /> },
+              { value: "private", label: "Private", icon: <Lock /> },
+            ]}
+            className="w-32"
+          />
+        )
+      }
+    />
   );
 }
 

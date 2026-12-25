@@ -1,6 +1,7 @@
 import type { AskInput, AssistantReply } from "./assistant";
 import type { BackdropId } from "./backdrops";
-import type { Edit } from "./edit";
+import type { CameraEffects, Edit } from "./edit";
+import type { FreshTeam, FreshVideo, Seen } from "./fresh";
 import type { Playlist } from "./playlists";
 import type {
   AiNotes,
@@ -15,8 +16,9 @@ import type {
   UploadedParts,
   UploadTarget,
 } from "./recording";
+import type { Notices } from "./notices";
 import type { Reaction } from "./reactions";
-import type { LiveState, TeamSummary, TeamView, VideoAccess } from "./team";
+import type { InviteView, LiveState, TeamSummary, TeamView, VideoAccess } from "./team";
 
 /** Typed calls from the browser to our own API. */
 
@@ -48,11 +50,17 @@ export const api = {
   createRecording: async (input: {
     tracks: Partial<Record<TrackKind, string>>;
     backdrop: BackdropId;
+    isPrivate?: boolean;
+    effects?: CameraEffects;
   }): Promise<Recording> => (await send("POST", "/recordings", input)).json(),
 
   /** Sends a screenshot from the desktop app. The editor opens on what comes back. */
-  createScreenshot: async (image: Blob): Promise<Recording> =>
-    (await send("POST", "/screenshots", image)).json(),
+  createScreenshot: async (image: Blob, isPrivate = false): Promise<Recording> =>
+    (await send("POST", `/screenshots${isPrivate ? "?private" : ""}`, image)).json(),
+
+  listRecordings: async (): Promise<Recording[]> => (await send("GET", "/recordings")).json(),
+
+  listNotices: async (): Promise<Notices> => (await send("GET", "/notices")).json(),
 
   getRecording: async (id: string): Promise<Recording> =>
     (await send("GET", `/recordings/${id}`)).json(),
@@ -74,6 +82,7 @@ export const api = {
       chapters?: Chapter[];
       tags?: string[];
       viewer?: Partial<ViewerSettings>;
+      isPrivate?: boolean;
       edit?: Edit;
       cursor?: CursorTrack;
     },
@@ -124,6 +133,15 @@ export const api = {
 
   react: (id: string, reaction: Reaction) => send("POST", `/recordings/${id}/reactions`, reaction),
 
+  /** What's new on a video since the page last asked. */
+  freshVideo: async (id: string, { comments, reactions, people }: Seen): Promise<FreshVideo> =>
+    (
+      await send(
+        "GET",
+        `/recordings/${id}/fresh?comments=${comments}&reactions=${reactions}&people=${people}`,
+      )
+    ).json(),
+
   /* Teams */
 
   getAccess: async (id: string): Promise<VideoAccess> =>
@@ -154,6 +172,11 @@ export const api = {
     (await send("POST", "/teams", { name })).json(),
 
   getTeam: async (id: string): Promise<TeamView> => (await send("GET", `/teams/${id}`)).json(),
+
+  freshTeam: async (id: string, key: string): Promise<FreshTeam> =>
+    (await send("GET", `/teams/${id}/fresh?people=${key}`)).json(),
+
+  listMyInvites: async (): Promise<InviteView[]> => (await send("GET", "/team-invites")).json(),
 
   renameTeam: (id: string, name: string) => send("PATCH", `/teams/${id}`, { name }),
 

@@ -22,6 +22,7 @@ export type RecordingChanges = Partial<
     | "chapters"
     | "tags"
     | "viewer"
+    | "isPrivate"
     | "edit"
     | "status"
     | "durationMs"

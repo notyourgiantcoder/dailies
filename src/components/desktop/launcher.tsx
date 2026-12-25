@@ -22,6 +22,11 @@ import { packImage } from "@/render/export-image";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { DeviceRow } from "@/components/recorder/setup-parts";
 import { AccountLine } from "./account-gate";
+import { HeaderButton } from "./header-button";
+import { LauncherBar } from "./launcher-bar";
+import { type LauncherPanel, LauncherPanels } from "./launcher-panels";
+import { useTakeAccess, useTakeEffects } from "./take-choices";
+import { useNotices } from "./use-notices";
 import { useDevices } from "@/components/recorder/use-camera-preview";
 import { useControlStyle } from "@/components/recorder/use-control-style";
 import { type RecordingMode, useRecordingMode } from "@/components/recorder/use-recording-mode";
@@ -132,6 +137,13 @@ export function Launcher({
   // Chosen in Settings, under Preferences.
   const [style] = useControlStyle();
   const { cameras, microphones } = useDevices(sources.length);
+  const [effects, setEffects] = useTakeEffects();
+  const [access, setAccess] = useTakeAccess();
+  const isPrivate = access === "private";
+  const notices = useNotices();
+  const [panel, setPanel] = useState<LauncherPanel | null>(null);
+  const [areNotesOpen, setAreNotesOpen] = useState(false);
+  useEffect(() => desktop.onNotes?.(setAreNotesOpen), [desktop]);
 
   const [recordingMode, setRecordingMode] = useRecordingMode();
   const isScreenshot = recordingMode === "screenshot";
@@ -256,7 +268,7 @@ export function Launcher({
       if (!png) throw new Error("Blimp couldn't see that. If it was a window, it may have closed.");
       const image = await createImageBitmap(new Blob([png as BlobPart], { type: "image/png" }));
       const packed = await packImage({ image, width: image.width, height: image.height });
-      const saved = await api.createScreenshot(packed);
+      const saved = await api.createScreenshot(packed, isPrivate);
       desktop.open(`/v/${saved.id}`);
       desktop.hide();
       setShot({ isBusy: false });
@@ -287,10 +299,14 @@ export function Launcher({
           microphoneId: next.microphoneId,
         },
         DEFAULT_BACKDROP,
-        { quality: recordingMode === "studio" ? "high" : "standard" },
+        {
+          quality: recordingMode === "studio" ? "high" : "standard",
+          isPrivate,
+          effects: next.camera ? effects : undefined,
+        },
       );
     },
-    [desktop, recorder, style, recordingMode],
+    [desktop, recorder, style, recordingMode, isPrivate, effects],
   );
 
   // An area is the whole display, cropped. Studio can change the crop later.
@@ -415,6 +431,16 @@ export function Launcher({
             onBack={() => setPicking(null)}
             onRefresh={refresh}
           />
+        ) : panel ? (
+          <LauncherPanels
+            panel={panel}
+            desktop={desktop}
+            cameraId={cameraId}
+            effects={effects}
+            onEffects={setEffects}
+            notices={notices}
+            onBack={() => setPanel(null)}
+          />
         ) : (
           <main className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto px-3 pb-3">
             <div role="radiogroup" aria-label="Mode" className="segmented grid grid-cols-3">
@@ -526,7 +552,19 @@ export function Launcher({
               </>
             )}
 
-            <span className="flex-1" />
+            <LauncherBar
+              canUseEffects={camera && !isScreenshot}
+              effects={effects}
+              areNotesOpen={areNotesOpen}
+              onNotes={() => (desktop.toggleNotes ? desktop.toggleNotes() : setPanel("updates"))}
+              access={access}
+              onAccess={setAccess}
+              hasNews={notices.hasNew}
+              onPanel={setPanel}
+              onSettings={() => desktop.open("/settings/preferences")}
+              onHelp={() => desktop.openInBrowser(`${location.origin}/#questions`)}
+              onQuit={() => desktop.quit()}
+            />
             {(isScreenshot ? shot.error : state.phase === "idle" && state.error) && (
               <p
                 role="alert"
@@ -653,28 +691,6 @@ function describeTarget(
     action: "Change",
     canChange: screens.length > 1,
   };
-}
-
-function HeaderButton({
-  label,
-  onClick,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className="grid size-8 place-items-center rounded-full text-soft transition-colors hover:bg-hover hover:text-ink [&_svg]:size-[1.0625rem]"
-    >
-      {children}
-    </button>
-  );
 }
 
 /** Every screen or open window, as pictures, filling the panel until one is picked. */

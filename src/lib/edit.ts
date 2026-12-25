@@ -182,7 +182,7 @@ export type Room = z.infer<typeof roomSchema>;
 /** The two blurs people can pick, as on a video call. */
 export const ROOM_BLURS = { slight: 0.25, strong: 0.75 };
 
-const effectsSchema = z.object({
+export const effectsSchema = z.object({
   room: roomSchema,
   filter: z.enum(CAMERA_FILTERS),
   /** Brightens the person and settles the room behind them. */

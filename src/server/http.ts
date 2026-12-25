@@ -25,6 +25,17 @@ export async function parseBody<T extends z.ZodType>(
   return result.data;
 }
 
+/** Reads what's after the ? in the address. */
+export function parseQuery<T extends z.ZodType>(request: Request, schema: T): z.infer<T> {
+  const result = schema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  if (!result.success) throw new HttpError(400, "That request isn't valid.");
+  return result.data;
+}
+
+/** An answer about right now, which nothing on the way may keep. */
+export const freshJson = (body: unknown) =>
+  NextResponse.json(body, { headers: { "Cache-Control": "private, no-store" } });
+
 export async function readImage(request: Request) {
   const type = request.headers.get("content-type") ?? "";
   if (!IMAGE_TYPES.includes(type)) throw new HttpError(415, "Send a PNG, JPEG or WebP picture.");

@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { Tabs } from "radix-ui";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { ExportDialog } from "@/components/editor/export-dialog";
@@ -21,12 +22,7 @@ import { Player } from "@/components/player/player";
 import { Scrubber } from "@/components/player/scrubber";
 import { VideoSourcesProvider } from "@/components/player/video-sources";
 import { usePlayback } from "@/components/player/use-playback";
-import {
-  collaboratorsOf,
-  InviteButton,
-  ShareButton,
-  useAccess,
-} from "@/components/share/share-controls";
+import { collaboratorsOf, InviteButton, ShareButton } from "@/components/share/share-controls";
 import { ShareDialog, useShareDialog } from "@/components/share/share-dialog";
 import { AccountButton } from "@/components/ui/account-button";
 import { WorkspaceMenu } from "@/components/ui/workspace-menu";
@@ -39,12 +35,13 @@ import { useDesktop } from "@/lib/desktop";
 import type { Clip } from "@/lib/edit";
 import type { Reaction } from "@/lib/reactions";
 import { chaptersOf, type Comment, type Recording, viewerSettingsOf } from "@/lib/recording";
-import type { Person, VideoAccess } from "@/lib/team";
+import type { Person } from "@/lib/team";
 import { CommentBox, CommentList } from "./comments";
 import { StorageFirst } from "./storage-first";
 import { ChapterList, noteTabs, SummaryPanel, TranscriptPanel, useNotesArriving } from "./notes";
-import { type Floater, Floaters, ReactionBar } from "./reactions";
+import { type Floater, Floaters, ReactionBar, useFloaters } from "./reactions";
 import { LiveAvatars } from "./team-controls";
+import { useFresh } from "./use-fresh";
 import { VideoMenu } from "./video-menu";
 import { speechOf } from "@/render/speech";
 import { linesOf } from "@/lib/script";
@@ -68,7 +65,8 @@ type Props = {
   justShared?: { copied: boolean } | null;
 };
 
-const FLOAT_MS = 1800;
+/** However many reactions arrive together, only these float up. */
+const MOST_FLOATERS = 6;
 
 /** One page for watching and for editing, because both show the same live video. */
 export function WatchPage(props: Props) {
@@ -91,24 +89,32 @@ function WatchOrEdit({
   hasAgents,
   justShared = null,
 }: Props) {
-  const [teamName, setTeamName] = useState(initialTeamName);
+  const router = useRouter();
   const [recording, setRecording] = useState(loaded);
   const editor = useEditor(recording.id, recording.edit, recording.editVersion, recording.cursor);
   const { playback, clips } = usePlayback(recording, editor.edit);
   usePoster(recording, editor, isOwner);
-  const [comments, setComments] = useState(initialComments);
-  const [reactions, setReactions] = useState(initialReactions);
+  const { floaters, float } = useFloaters();
+  const hasReloaded = useRef(false);
+  const { comments, addComment, reactions, react, access, setAccess } = useFresh(recording.id, {
+    initialComments,
+    initialReactions,
+    onReactions: (added) => float(added.slice(-MOST_FLOATERS).map(({ emoji }) => emoji)),
+    // The page is built for watching or for editing, so it's asked for again, once.
+    onEditable: () => {
+      if (canEdit || hasReloaded.current) return;
+      hasReloaded.current = true;
+      router.refresh();
+    },
+  });
+  // Until the list of people arrives, the name the page came with.
+  const teamName = access ? (access.team?.name ?? null) : initialTeamName;
   const [inStudio, setInStudio] = useState(canEdit && startInStudio);
   const live = useLive(recording.id, editor, {
     isShared: inStudio && teamName !== null,
     hasAgents: inStudio && hasAgents,
   });
   const share = useShareDialog();
-  const { access, setAccess } = useAccess(recording.id, canEdit);
-  const takeAccess = (next: VideoAccess) => {
-    setAccess(next);
-    setTeamName(next.team?.name ?? null);
-  };
   const change = (changes: Partial<Recording>) =>
     setRecording((current) => ({ ...current, ...changes }));
   // The address says whether Studio is open, so reloading or sharing it lands in the same place.
@@ -154,7 +160,8 @@ function WatchOrEdit({
       canEdit={canEdit}
       isOwner={isOwner}
       access={access}
-      onAccess={takeAccess}
+      onAccess={setAccess}
+      onPrivate={(isPrivate) => change({ isPrivate })}
     />
   );
   const shareButtons = (
@@ -263,11 +270,13 @@ function WatchOrEdit({
         clips={clips}
         edit={editor.edit}
         comments={comments}
-        onComment={(comment) =>
-          setComments((current) => [...current, comment].sort((a, b) => a.atMs - b.atMs))
-        }
+        onComment={addComment}
         reactions={reactions}
-        onReactions={setReactions}
+        onReact={(reaction) => {
+          float([reaction.emoji]);
+          void react(reaction);
+        }}
+        floaters={floaters}
         onNotes={takeNotes}
         onDescription={(description) => change({ description })}
         justShared={justShared}
@@ -292,7 +301,8 @@ function Watching({
   comments,
   onComment,
   reactions,
-  onReactions,
+  onReact,
+  floaters,
   onNotes,
   onDescription,
   justShared,
@@ -308,16 +318,15 @@ function Watching({
   comments: Comment[];
   onComment: (comment: Comment) => void;
   reactions: Reaction[];
-  onReactions: (update: (current: Reaction[]) => Reaction[]) => void;
+  onReact: (reaction: Reaction) => void;
+  floaters: Floater[];
   onNotes: (recording: Recording) => void;
   onDescription: (description: string) => void;
   justShared: { copied: boolean } | null;
 }) {
   const [isPanelOpen, setIsPanelOpen] = useState(true);
   const [chosen, setChosen] = useState<SideTab>("comments");
-  const [floaters, setFloaters] = useState<Floater[]>([]);
   const commentField = useRef<HTMLTextAreaElement>(null);
-  const nextFloater = useRef(0);
 
   // What the owner turned off is still there for them and their team, so they can see it.
   const viewer = viewerSettingsOf(recording);
@@ -336,20 +345,7 @@ function Watching({
   const counts = new Map<string, number>();
   for (const { emoji } of reactions) counts.set(emoji, (counts.get(emoji) ?? 0) + 1);
 
-  const react = (emoji: string) => {
-    const reaction = { emoji, atMs: Math.round(playback.getState().timeMs) };
-    const id = nextFloater.current++;
-    setFloaters((current) => [...current, { id, emoji, x: 12 + Math.random() * 76 }]);
-    setTimeout(() => setFloaters((current) => current.filter((each) => each.id !== id)), FLOAT_MS);
-    onReactions((current) => [...current, reaction]);
-    api.react(recording.id, reaction).catch(() =>
-      // Taken back off if it wasn't saved, so the count doesn't lie.
-      onReactions((current) => {
-        const at = current.lastIndexOf(reaction);
-        return at < 0 ? current : [...current.slice(0, at), ...current.slice(at + 1)];
-      }),
-    );
-  };
+  const react = (emoji: string) => onReact({ emoji, atMs: Math.round(playback.getState().timeMs) });
 
   const goComment = () => {
     setIsPanelOpen(true);

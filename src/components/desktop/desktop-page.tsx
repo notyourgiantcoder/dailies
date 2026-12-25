@@ -9,12 +9,14 @@ import { CameraBubble } from "./camera-bubble";
 import { FloatingControls } from "./floating-controls";
 import { FocusBackdrop } from "./focus-backdrop";
 import { Launcher } from "./launcher";
+import { NotesWindow } from "./notes-window";
 import { SharedCard } from "./shared-card";
 
 export type DesktopView =
   | { kind: "launcher"; hasAi: boolean }
   | { kind: "controls"; style: ControlStyle }
   | { kind: "camera"; deviceId?: string }
+  | { kind: "notes" }
   | { kind: "area" }
   | { kind: "focus" }
   | { kind: "shared"; recordingId: string };
@@ -40,6 +42,7 @@ export function DesktopPage({ view }: { view: DesktopView }) {
   }
   if (view.kind === "controls") return <FloatingControls desktop={desktop} style={view.style} />;
   if (view.kind === "camera") return <CameraBubble desktop={desktop} deviceId={view.deviceId} />;
+  if (view.kind === "notes") return <NotesWindow desktop={desktop} />;
   if (view.kind === "area") return <AreaPicker desktop={desktop} />;
   if (view.kind === "focus") return <FocusBackdrop desktop={desktop} />;
   if (view.kind === "shared")

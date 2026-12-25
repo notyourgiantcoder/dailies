@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import type { BackdropId } from "@/lib/backdrops";
+import type { CameraEffects } from "@/lib/edit";
 import { MAX_DURATION_MS, type TrackKind } from "@/lib/recording";
 import { TRIAL } from "@/lib/trial";
 import { type BackupSession, deleteSession, holdSession, saveChunk, saveSession } from "./backup";
@@ -17,6 +18,14 @@ const KEYFRAME_MS = 1000;
  * Even the high setting keeps a ten-minute screen under the 500 MB a track can upload.
  */
 export type Quality = "standard" | "high";
+
+/** What a take starts with, besides what's being recorded. */
+export type TakeOptions = {
+  quality?: Quality;
+  /** Only its owner and their team can open the link. */
+  isPrivate?: boolean;
+  effects?: CameraEffects;
+};
 const BITS_PER_SECOND: Record<Quality, Record<TrackKind, number>> = {
   standard: { screen: 3_000_000, camera: 1_000_000 },
   high: { screen: 5_000_000, camera: 2_000_000 },
@@ -91,12 +100,18 @@ export class RecordingSession {
   }
 
   /** Creates the recording on the server first, so its link exists before frame one. */
-  static async create(capture: Capture, backdrop: BackdropId, quality: Quality = "standard") {
+  static async create(
+    capture: Capture,
+    backdrop: BackdropId,
+    { quality = "standard", isPrivate, effects }: TakeOptions = {},
+  ) {
     const mimeType = pickFormat();
     const kinds = Object.keys(capture.streams) as TrackKind[];
     const { id, expiresAt } = await api.createRecording({
       tracks: Object.fromEntries(kinds.map((kind) => [kind, mimeType])),
       backdrop,
+      isPrivate,
+      effects: capture.streams.camera && effects,
     });
     // A free video lives in Blimp's own small space, so it's kept short and light.
     const isFree = Boolean(expiresAt);

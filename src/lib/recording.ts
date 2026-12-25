@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BACKDROP_IDS, DEFAULT_BACKDROP } from "./backdrops";
-import { type Edit, editSchema, MAX_DURATION_MS } from "./edit";
+import { type Edit, editSchema, effectsSchema, MAX_DURATION_MS } from "./edit";
 
 /** Shared vocabulary for the browser and the server. */
 
@@ -122,6 +122,8 @@ export type Recording = {
   /** The owner's own labels, for finding it in the library. */
   tags?: string[];
   viewer?: Partial<ViewerSettings>;
+  /** Only its owner and their team can open it. Otherwise, anyone with the link can. */
+  isPrivate?: boolean;
   createdAt: string;
 };
 
@@ -151,6 +153,9 @@ export const createRecordingSchema = z.object({
     .object({ screen: mimeType.optional(), camera: mimeType.optional() })
     .refine((tracks) => tracks.screen || tracks.camera, "Nothing to record"),
   backdrop: z.enum(BACKDROP_IDS).default(DEFAULT_BACKDROP),
+  /** Both apply from the first moment, so a link is never briefly open, or the room shown. */
+  isPrivate: z.boolean().default(false),
+  effects: effectsSchema.optional(),
 });
 
 export const signPartSchema = z.object({
@@ -190,6 +195,7 @@ export const updateRecordingSchema = z
     viewer: z
       .object({ comments: z.boolean(), reactions: z.boolean(), notes: z.boolean() })
       .partial(),
+    isPrivate: z.boolean(),
     edit: editSchema,
     cursor: cursorSchema,
   })

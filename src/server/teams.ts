@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { clerkClient, currentUser } from "@clerk/nextjs/server";
 import { customAlphabet, nanoid } from "nanoid";
 import { type Edit, readEdit } from "@/lib/edit";
+import type { FreshTeam } from "@/lib/fresh";
 import {
   colorFor,
   type InviteView,
@@ -443,7 +444,13 @@ async function findEditable(recordingId: string) {
 /** For the share window: the owner, and the team the video is shared with. */
 export async function accessFor(recordingId: string): Promise<VideoAccess> {
   const { recording } = await findEditable(recordingId);
-  const team = recording.teamId ? await findTeam(recording.teamId) : null;
+  return viewAccess(recording, recording.teamId ? await findTeam(recording.teamId) : null);
+}
+
+async function viewAccess(
+  recording: StoredRecording,
+  team: StoredTeam | null,
+): Promise<VideoAccess> {
   const people = await peopleById([
     recording.ownerId,
     ...(team?.members.map((member) => member.userId) ?? []),
@@ -460,6 +467,33 @@ export async function accessFor(recordingId: string): Promise<VideoAccess> {
       invited: team.invites.map((invite) => invite.email),
     },
   };
+}
+
+/** Changes whenever the team does: its name, its people, its invites or its videos. */
+const keyOf = (team: StoredTeam | null) =>
+  createHash("sha256").update(JSON.stringify(team)).digest("hex").slice(0, 24);
+
+/** Who can edit a video, sent only if that changed since `seenKey`. Viewers aren't told. */
+export async function freshAccess(
+  recording: StoredRecording,
+  userId: string | null,
+  seenKey: string,
+): Promise<{ canEdit: boolean; accessKey: string | null; access?: VideoAccess }> {
+  const team = userId && recording.teamId ? await findTeam(recording.teamId) : null;
+  const canEdit =
+    userId !== null &&
+    (recording.ownerId === userId || Boolean(team?.members.some((m) => m.userId === userId)));
+  if (!canEdit) return { canEdit, accessKey: null };
+  const accessKey = keyOf(team);
+  if (accessKey === seenKey) return { canEdit, accessKey };
+  return { canEdit, accessKey, access: await viewAccess(recording, team) };
+}
+
+/** A team for its open page, sent only if it changed since `seenKey`. */
+export async function freshTeam(id: string, seenKey: string): Promise<FreshTeam> {
+  const { team } = await teamForMember(id, await requireOwnerId());
+  const key = keyOf(team);
+  return key === seenKey ? { key } : { key, team: await getTeam(id) };
 }
 
 /**

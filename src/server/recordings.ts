@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import type { z } from "zod";
 import { DEFAULT_EDIT, readEdit } from "@/lib/edit";
+import type { FreshVideo, Seen } from "@/lib/fresh";
 import {
   type completeSchema,
   type createCommentSchema,
@@ -23,10 +24,10 @@ import { activeStorage, storageFor } from "./accounts";
 import { canSaveRecordings, freeVideosOn } from "./config";
 import { HttpError } from "./http";
 import { claimLegacyRecordings, getOwnerId, requireOwnerId, siteOrigin } from "./owner";
-import { canEdit, checkIn, checkOut, ownerOf, saveEdit, teamNameOf } from "./teams";
+import { canEdit, checkIn, checkOut, freshAccess, ownerOf, saveEdit, teamNameOf } from "./teams";
 import { storage as blimpStorage, readyFreeStorage } from "./storage";
 import { forgetFromPlaylists } from "./playlists";
-import { forgetReactions } from "./reactions";
+import { forgetReactions, listReactions } from "./reactions";
 import { store, type StoredRecording } from "./store";
 import {
   checkTrialRoom,
@@ -74,6 +75,7 @@ export function toPublic(recording: StoredRecording): Recording {
     chapters: recording.chapters,
     tags: recording.tags,
     viewer: recording.viewer,
+    isPrivate: recording.isPrivate,
     createdAt: recording.createdAt,
   };
 }
@@ -94,6 +96,20 @@ export async function findOwnedOrThrow(id: string) {
   }
   return recording;
 }
+
+/** A private recording opens only for its owner and their team. */
+async function mayWatch(recording: StoredRecording) {
+  return !recording.isPrivate || canEdit(recording, await getOwnerId());
+}
+
+async function findWatchable(id: string) {
+  const recording = await findOrThrow(id);
+  if (!(await mayWatch(recording))) throw new HttpError(403, "This one is private.");
+  return recording;
+}
+
+/** Why `getRecording` found nothing: it's there, but private to someone else. */
+export const isLocked = async (id: string) => Boolean((await find(id))?.isPrivate);
 
 /** Uses the day it is where the recording was made, which Vercel works out for us. */
 async function defaultTitle(what: string, date: Date) {
@@ -158,7 +174,9 @@ export async function createRecording(input: z.infer<typeof createRecordingSchem
       ...DEFAULT_EDIT,
       background: { type: "wallpaper", id: input.backdrop },
       layout: tracks.screen ? "both" : "camera",
+      camera: { ...DEFAULT_EDIT.camera, effects: input.effects ?? DEFAULT_EDIT.camera.effects },
     },
+    isPrivate: input.isPrivate || undefined,
     createdAt: now.toISOString(),
     ...(own ? {} : { expiresAt: trialExpiry(now) }),
   };
@@ -172,7 +190,7 @@ export async function createRecording(input: z.infer<typeof createRecordingSchem
  * it's a free one in Blimp's own space, kept for a while like a free video and moved to their
  * storage once they connect it.
  */
-export async function createScreenshot(image: ArrayBuffer, mimeType: string) {
+export async function createScreenshot(image: ArrayBuffer, mimeType: string, isPrivate = false) {
   const ownerId = await requireOwnerId();
   const origin = await siteOrigin();
   const own = await activeStorage(ownerId, origin);
@@ -207,6 +225,7 @@ export async function createScreenshot(image: ArrayBuffer, mimeType: string) {
     cameraOffsetMs: 0,
     tracks: { screen: { mimeType, uploadId: "" } },
     edit: { ...DEFAULT_EDIT, aspect: "auto", layout: "screen" },
+    isPrivate: isPrivate || undefined,
     createdAt: now.toISOString(),
     ...(own ? {} : { expiresAt: trialExpiry(now) }),
   };
@@ -265,6 +284,7 @@ export async function getRecording(id: string) {
   if (!recording || (await dropIfExpired(recording))) return null;
   const isOwner = recording.ownerId === ownerId;
   const mayEdit = isOwner || (await canEdit(recording, ownerId));
+  if (recording.isPrivate && !mayEdit) return null;
   return {
     recording: forViewer(toPublic(recording), mayEdit),
     isOwner,
@@ -282,7 +302,7 @@ function forViewer(recording: Recording, mayEdit: boolean): Recording {
 
 /** Whether someone watching may comment or react. Its owner and team always may. */
 export async function mayJoinIn(recording: StoredRecording, what: keyof ViewerSettings) {
-  if (viewerSettingsOf(recording)[what]) return true;
+  if (!recording.isPrivate && viewerSettingsOf(recording)[what]) return true;
   const userId = await getOwnerId();
   return recording.ownerId === userId || (await canEdit(recording, userId));
 }
@@ -297,6 +317,23 @@ export async function isOpenTo(id: string, what: keyof ViewerSettings) {
 export async function authorOf(id: string) {
   const recording = await find(id);
   return recording ? ownerOf(recording).catch(() => null) : null;
+}
+
+/** For an open page: comments, reactions and people it hasn't seen yet. */
+export async function freshVideo(id: string, seen: Seen): Promise<FreshVideo> {
+  const [recording, userId] = await Promise.all([findOrThrow(id), getOwnerId()]);
+  const access = await freshAccess(recording, userId, seen.people);
+  if (recording.isPrivate && !access.canEdit) throw new HttpError(403, "This one is private.");
+  const viewer = viewerSettingsOf(recording);
+  const [comments, reactions] = await Promise.all([
+    access.canEdit || viewer.comments ? store.listComments(id) : null,
+    access.canEdit || viewer.reactions ? listReactions(id) : null,
+  ]);
+  return {
+    ...access,
+    comments: comments && comments.length !== seen.comments ? comments : undefined,
+    reactions: reactions && reactions.length !== seen.reactions ? reactions : undefined,
+  };
 }
 
 /** For an open editor: who else is there, and the edit if someone else changed it. */
@@ -408,7 +445,7 @@ export async function duplicateRecording(id: string) {
 }
 
 export async function getPlaybackUrl(id: string, kind: TrackKind) {
-  const recording = await findOrThrow(id);
+  const recording = await findWatchable(id);
   if (!recording.tracks[kind] || recording.status !== "ready" || recording.kind === "screenshot") {
     throw new HttpError(404, "This video isn't ready yet.");
   }
@@ -417,7 +454,7 @@ export async function getPlaybackUrl(id: string, kind: TrackKind) {
 }
 
 export async function openMedia(id: string, kind: MediaKind, range: string | null) {
-  const recording = await findOrThrow(id);
+  const recording = await findWatchable(id);
   // The untouched screenshot may show things its owner has blurred out.
   const isForEveryone = kind === "final" || kind === "poster";
   if (recording.kind === "screenshot" && !isForEveryone) await findOwnedOrThrow(id);

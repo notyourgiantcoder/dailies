@@ -1,11 +1,32 @@
 "use client";
 
 import { MessageSquare, SmilePlus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MORE_REACTIONS, QUICK_REACTIONS } from "@/lib/reactions";
 
 /** One emoji on its way up over the video. */
 export type Floater = { id: number; emoji: string; x: number };
+
+const FLOAT_MS = 1800;
+
+/** Sends emoji up over the video, and clears each away once it has faded. */
+export function useFloaters() {
+  const [floaters, setFloaters] = useState<Floater[]>([]);
+  const nextId = useRef(0);
+  const float = useCallback((emoji: string[]) => {
+    const added = emoji.map((each) => ({
+      id: nextId.current++,
+      emoji: each,
+      x: 12 + Math.random() * 76,
+    }));
+    setFloaters((current) => [...current, ...added]);
+    setTimeout(
+      () => setFloaters((current) => current.filter((each) => !added.includes(each))),
+      FLOAT_MS,
+    );
+  }, []);
+  return { floaters, float };
+}
 
 /** The row under the video: a few emoji, more behind +, and a way to comment. */
 export function ReactionBar({

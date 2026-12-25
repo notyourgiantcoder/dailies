@@ -87,6 +87,9 @@ export async function GET(request: Request, { params }: IdContext) {
     { width: WIDTH, height: HEIGHT },
   );
   // A new edit makes a new poster, and the email links ask with its version.
-  image.headers.set("Cache-Control", "public, max-age=3600");
+  image.headers.set(
+    "Cache-Control",
+    recording.isPrivate ? "private, no-store" : "public, max-age=3600",
+  );
   return image;
 }

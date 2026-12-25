@@ -54,13 +54,38 @@ type Props = { recording: Recording; edit: Edit; change: ChangeEdit };
 
 /** What a video call offers for your camera, but afterwards: your room, filters and a touch-up. */
 export function EffectsPanel({ recording, edit, change }: Props) {
-  const { effects } = edit.camera;
+  const still = useCameraStill(recording);
+  return (
+    <EffectsPicker
+      effects={edit.camera.effects}
+      onChange={(changes) =>
+        change((current) => ({
+          ...current,
+          camera: { ...current.camera, effects: { ...current.camera.effects, ...changes } },
+        }))
+      }
+      still={still}
+      note="This changes how the video plays. The original file behind your link still has your room in it, so export the video if it has to stay private."
+    />
+  );
+}
+
+/** Everything the effects can be, with nothing about where they're used. */
+export function EffectsPicker({
+  effects,
+  onChange,
+  still,
+  note,
+}: {
+  effects: CameraEffects;
+  onChange: (changes: Partial<CameraEffects>) => void;
+  /** A moment of the person's own camera, for the filters to show. */
+  still: HTMLCanvasElement | null;
+  /** Said under a room that isn't the real one. */
+  note: string;
+}) {
   const { room } = effects;
-  const set = (changes: Partial<CameraEffects>) =>
-    change((current) => ({
-      ...current,
-      camera: { ...current.camera, effects: { ...current.camera.effects, ...changes } },
-    }));
+  const set = onChange;
   const setRoom = (next: Room) => set({ room: next });
 
   const trouble = useSyncExternalStore(cutoutTrouble.subscribe, cutoutTrouble.get, () => null);
@@ -68,7 +93,6 @@ export function EffectsPanel({ recording, edit, change }: Props) {
   const picked = room.type === "wallpaper" ? room.id : null;
   const isHidden = picked !== null && !FIRST_ROOMS.includes(picked);
   const rooms = showsAll || isHidden ? ROOMS : FIRST_ROOMS;
-  const still = useCameraStill(recording);
 
   return (
     <div className="space-y-5">
@@ -151,10 +175,7 @@ export function EffectsPanel({ recording, edit, change }: Props) {
               camera is blurred here. Try Chrome or Edge.
             </p>
           ) : (
-            <p className="text-sm text-soft">
-              This changes how the video plays. The original file behind your link still has your
-              room in it, so export the video if it has to stay private.
-            </p>
+            <p className="text-sm text-soft">{note}</p>
           ))}
       </Section>
 

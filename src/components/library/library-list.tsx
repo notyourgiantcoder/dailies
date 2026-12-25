@@ -8,6 +8,7 @@ import {
   Hash,
   ImageIcon,
   ListVideo,
+  Lock,
   Pencil,
   Play,
   Search,
@@ -257,7 +258,12 @@ export function LibraryItem({
             )}
           </span>
         </div>
-        <h2 className="mt-2.5 truncate px-1.5 font-semibold">{recording.title}</h2>
+        <h2 className="mt-2.5 flex items-center gap-1.5 px-1.5 font-semibold">
+          {recording.isPrivate && (
+            <Lock aria-label="Private" className="size-3.5 shrink-0 text-soft" strokeWidth={2.5} />
+          )}
+          <span className="truncate">{recording.title}</span>
+        </h2>
         {recording.tags && recording.tags.length > 0 && (
           <p className="mt-1 flex flex-wrap gap-1 px-1.5">
             {recording.tags.map((tag) => (

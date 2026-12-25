@@ -4,6 +4,7 @@ import { Check, Link2, Mail, Plus, RefreshCw, Search, UserPlus, Video, X } from 
 import { useRouter } from "next/navigation";
 import { Tabs } from "radix-ui";
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
+import { useMyInvites, useTeam } from "@/components/teams/use-team";
 import { Avatar } from "@/components/ui/avatars";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -33,8 +34,8 @@ export function MembersSettings({
   siteOrigin: string;
 }) {
   const router = useRouter();
-  const [team, setTeam] = useState(initial);
-  const [requests, setRequests] = useState(initialRequests);
+  const [team, setTeam] = useTeam(initial);
+  const [requests, forgetRequest] = useMyInvites(initialRequests);
   const [tab, setTab] = useState(initial ? "members" : "requests");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("name");
@@ -86,7 +87,7 @@ export function MembersSettings({
     setError(null);
     try {
       await api.answerInvite(invite.teamId, accept);
-      setRequests((all) => all.filter((each) => each.teamId !== invite.teamId));
+      forgetRequest(invite.teamId);
       if (accept) {
         router.push(`/settings/members?team=${invite.teamId}`);
         router.refresh();

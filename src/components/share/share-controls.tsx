@@ -4,27 +4,8 @@ import { Check, Link2, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AvatarStack } from "@/components/ui/avatars";
 import { shareUrl } from "@/components/ui/copy-link";
-import { api } from "@/lib/api";
 import type { Person, VideoAccess } from "@/lib/team";
 import { copyText } from "@/lib/copy";
-
-/** Who can edit a video, for people who can edit it. Null until loaded, or for viewers. */
-export function useAccess(recordingId: string, canEdit: boolean) {
-  const [access, setAccess] = useState<VideoAccess | null>(null);
-  useEffect(() => {
-    if (!canEdit) return;
-    let isGone = false;
-    api.getAccess(recordingId).then(
-      (found) => !isGone && setAccess(found),
-      // The share window still works without the list of people.
-      () => undefined,
-    );
-    return () => {
-      isGone = true;
-    };
-  }, [recordingId, canEdit]);
-  return { access, setAccess };
-}
 
 /** Everyone who can edit it: its owner first, then the rest of its team. */
 export function collaboratorsOf(access: VideoAccess | null): Person[] {

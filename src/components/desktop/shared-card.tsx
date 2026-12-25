@@ -4,6 +4,7 @@ import { Check, ExternalLink, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { DesktopBridge } from "@/lib/desktop";
 import { sharePath } from "@/lib/api";
+import { useTakeAccess } from "./take-choices";
 
 const SHOW_FOR_MS = 8000;
 
@@ -19,6 +20,7 @@ export function SharedCard({
   recordingId: string;
 }) {
   const isHovered = useRef(false);
+  const [access] = useTakeAccess();
   useEffect(() => {
     const started = Date.now();
     const timer = setInterval(() => {
@@ -45,7 +47,11 @@ export function SharedCard({
         </span>
         <p className="min-w-0 flex-1 leading-tight">
           <span className="block font-semibold">Link copied</span>
-          <span className="block truncate text-sm text-white/60">Paste it anywhere to share.</span>
+          <span className="block truncate text-sm text-white/60">
+            {access === "private"
+              ? "Only you and your team can open it."
+              : "Paste it anywhere to share."}
+          </span>
         </p>
         <button
           type="button"

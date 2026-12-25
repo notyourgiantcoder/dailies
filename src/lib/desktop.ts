@@ -43,6 +43,9 @@ export type FocusFrame = {
   hole: { x: number; y: number; width: number; height: number } | null;
 };
 
+/** Which Blimp this is, and what went wrong lately, with anything private left out. */
+export type DesktopReport = { version: string; system: string; logs: string[] };
+
 export type AreaCrop = { x: number; y: number; width: number; height: number };
 
 export type DesktopBridge = {
@@ -79,6 +82,12 @@ export type DesktopBridge = {
   /** Turns Focus on or off. */
   setFocus?(on: boolean): void;
   onFocusFrame?(callback: (frame: FocusFrame) => void): () => void;
+  /** Opens or closes the teleprompter. This, `onNotes` and `report` are missing before 0.1.9. */
+  toggleNotes?(): void;
+  sizeNotes?(size: { width: number; height: number }): void;
+  /** Whether the teleprompter is open. */
+  onNotes?(callback: (isOpen: boolean) => void): () => void;
+  report?(): Promise<DesktopReport>;
   copyText(text: string): void;
   /** Shows the "link copied" card after an instant recording. */
   showShared(recordingId: string): void;

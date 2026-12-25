@@ -5,9 +5,10 @@ import { type ReactNode, useState } from "react";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { useEditor } from "@/components/editor/use-editor";
 import { backgroundPath, loadPicture, usePicture } from "@/components/player/use-picture";
-import { collaboratorsOf, InviteButton, useAccess } from "@/components/share/share-controls";
+import { collaboratorsOf, InviteButton } from "@/components/share/share-controls";
 import { ShareDialog, useShareDialog } from "@/components/share/share-dialog";
 import { Button } from "@/components/ui/button";
+import { useFresh } from "@/components/watch/use-fresh";
 import { VideoMenu } from "@/components/watch/video-menu";
 import { saveFile } from "@/components/ui/save-file";
 import { api, imagePath, sharePath } from "@/lib/api";
@@ -26,7 +27,7 @@ export function ScreenshotEditor({ recording: loaded }: { recording: Recording }
   );
   const { edit } = editor;
   const shareDialog = useShareDialog();
-  const { access, setAccess } = useAccess(recording.id, true);
+  const { access, setAccess } = useFresh(recording.id);
 
   if (!still) {
     return (
@@ -109,6 +110,7 @@ export function ScreenshotEditor({ recording: loaded }: { recording: Recording }
         isOwner
         access={access}
         onAccess={setAccess}
+        onPrivate={(isPrivate) => setRecording((current) => ({ ...current, isPrivate }))}
       />
     </>
   );

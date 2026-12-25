@@ -11,6 +11,7 @@ import { Room } from "@/components/ui/room";
 import { api, joinPath } from "@/lib/api";
 import type { TeamView } from "@/lib/team";
 import { copyText } from "@/lib/copy";
+import { useTeam } from "./use-team";
 
 /** One team: its shared videos, its people, and ways to bring more in. */
 export function TeamPage({
@@ -23,7 +24,7 @@ export function TeamPage({
   siteOrigin: string;
 }) {
   const router = useRouter();
-  const [team, setTeam] = useState(initial);
+  const [team, setTeam] = useTeam(initial);
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);

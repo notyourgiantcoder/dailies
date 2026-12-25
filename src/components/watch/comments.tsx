@@ -55,7 +55,7 @@ export function CommentList({
   return (
     <ol className="-mx-2 space-y-0.5">
       {comments.map((comment) => (
-        <li key={comment.id}>
+        <li key={comment.id} className="step-in">
           <button
             type="button"
             onClick={() => playback.seek(comment.atMs)}

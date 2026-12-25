@@ -19,12 +19,6 @@
     color: var(--soft);
   }
 
-  /* A quiet scrollbar, for systems that always show one. */
-  .scroll-slim {
-    scrollbar-width: thin;
-    scrollbar-color: var(--line) transparent;
-  }
-
   /* The parts of a video that were cut, still there to be brought back. */
   .cut-away {
     background:

@@ -4,5 +4,6 @@ import { createScreenshot } from "@/server/recordings";
 
 export const POST = route(async (request) => {
   const { image, type } = await readImage(request);
-  return NextResponse.json(await createScreenshot(image, type), { status: 201 });
+  const isPrivate = new URL(request.url).searchParams.has("private");
+  return NextResponse.json(await createScreenshot(image, type, isPrivate), { status: 201 });
 });

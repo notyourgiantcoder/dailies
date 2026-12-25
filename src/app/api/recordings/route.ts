@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { createRecordingSchema } from "@/lib/recording";
-import { parseBody, route } from "@/server/http";
-import { createRecording } from "@/server/recordings";
+import { freshJson, parseBody, route } from "@/server/http";
+import { createRecording, listOwnRecordings } from "@/server/recordings";
+
+/** The signed-in person's own videos and screenshots, newest first. */
+export const GET = route(async () => freshJson(await listOwnRecordings()));
 
 export const POST = route(async (request) => {
   const input = await parseBody(request, createRecordingSchema);

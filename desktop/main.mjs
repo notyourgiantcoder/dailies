@@ -16,10 +16,48 @@ import {
   Tray,
 } from "electron";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+
+// ─── What went wrong lately, for "Submit logs" ───────────────────────────────────────────────
+
+const MOST_LOG_LINES = 200;
+/** @type {string[]} */
+const logLines = [];
+
+/** People may post this in public, so it leaves out names, emails, keys and which video it was. */
+function withoutPrivate(text) {
+  return String(text)
+    .replaceAll(app.getPath("home"), "~")
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "<email>")
+    .replace(/(https?:\/\/[^\s?#"')]+)[?#][^\s"')]*/g, "$1")
+    .replace(/\/(v|embed|recordings|teams|join)\/[\w-]+/g, "/$1/…");
+}
+function note(level, ...parts) {
+  const text = parts.map((part) => (part instanceof Error ? part.stack : part)).join(" ");
+  const line = `${new Date().toISOString()} ${level} ${withoutPrivate(text)}`;
+  logLines.push(line.slice(0, 600));
+  if (logLines.length > MOST_LOG_LINES) logLines.shift();
+}
+const warn = console.warn;
+console.warn = (...parts) => {
+  note("warning", ...parts);
+  warn(...parts);
+};
+process.on("uncaughtExceptionMonitor", (error) => note("crash", error));
+app.on("web-contents-created", (_event, contents) => {
+  contents.on("console-message", ({ level, message }) => {
+    if (level === "error" || level === "warning") note(level, message);
+  });
+  contents.on("render-process-gone", (_gone, { reason }) => note("crash", `A page: ${reason}`));
+  contents.on("did-fail-load", (_failed, code, description, url) => {
+    // -3 is a load that was replaced by another, which is normal.
+    if (code !== -3) note("error", `Couldn't load ${url}: ${description}`);
+  });
+});
 
 /** Where the pages come from. `--url=` or DAILIES_URL point it at a copy running elsewhere. */
 const BASE = new URL(
@@ -66,6 +104,7 @@ const windows = {
   launcher: null,
   controls: null,
   camera: null,
+  notes: null,
   area: null,
   app: null,
   shared: null,
@@ -164,7 +203,10 @@ function showLauncher() {
       if (quitting) return;
       event.preventDefault();
       windows.launcher.hide();
-      if (lastState.phase === "idle") hideCamera();
+      if (lastState.phase === "idle") {
+        hideCamera();
+        hideNotes();
+      }
     });
     windows.launcher.once("ready-to-show", () => windows.launcher.show());
     void windows.launcher.loadURL(page("/desktop"));
@@ -173,6 +215,7 @@ function showLauncher() {
   windows.launcher.show();
   windows.launcher.focus();
   if (cameraDeviceId) showCamera();
+  if (wantsNotes) showNotes();
 }
 
 // ─── The controls: a tab on the side, a notch at the top, or a bar at the bottom ─────────────
@@ -550,6 +593,7 @@ async function startFocus() {
     // The controls and the camera stay above it.
     windows.controls?.moveTop();
     windows.camera?.moveTop();
+    windows.notes?.moveTop();
     sendEdge();
   });
   void win.loadURL(page("/desktop/focus"));
@@ -702,6 +746,70 @@ function resizeCamera(size) {
   const next = CAMERA_SIZES[size];
   // Grows from its bottom-left corner, which is usually the one tucked into a corner.
   win.setBounds({ x, y: y + oldSize - next, width: next, height: next });
+}
+
+// ─── Notes: a teleprompter that floats above everything, and is left out of the video ─────────
+
+/** Kept while the window is hidden, so it comes back with the launcher until it's closed. */
+let wantsNotes = false;
+let notesSaveTimer = null;
+const notesFile = () => path.join(app.getPath("userData"), "notes.json");
+function savedNotesBounds() {
+  try {
+    return savedBounds(JSON.parse(fs.readFileSync(notesFile(), "utf8")));
+  } catch {
+    return {}; // Not opened before.
+  }
+}
+
+function showNotes() {
+  const open = windows.notes;
+  if (open && !open.isDestroyed()) return open.show();
+  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const width = 560;
+  const height = 280;
+  const win = overlayWindow({
+    width,
+    height,
+    // Under the camera of most laptops, so reading looks like looking at it.
+    x: Math.round(workArea.x + (workArea.width - width) / 2),
+    y: workArea.y + 8,
+    ...savedNotesBounds(),
+    title: "Blimp",
+    movable: true,
+  });
+  windows.notes = win;
+  const save = () => {
+    clearTimeout(notesSaveTimer);
+    if (win.isDestroyed()) return;
+    const bounds = win.getBounds();
+    notesSaveTimer = setTimeout(() => {
+      fs.promises.writeFile(notesFile(), JSON.stringify({ bounds })).catch(() => undefined);
+    }, 400);
+  };
+  win.on("move", save);
+  win.on("resize", save);
+  // Closed by hand. Hiding destroys it instead, which doesn't come through here.
+  win.on("close", () => (wantsNotes = false));
+  win.on("closed", () => {
+    if (windows.notes === win) windows.notes = null;
+    sendNotes();
+  });
+  win.once("ready-to-show", () => {
+    win.show();
+    sendNotes();
+  });
+  void win.loadURL(page("/desktop/notes"));
+}
+
+function hideNotes() {
+  windows.notes?.destroy();
+}
+
+/** Tells the launcher's button whether the notes are open. */
+function sendNotes() {
+  const { launcher, notes } = windows;
+  if (launcher && !launcher.isDestroyed()) launcher.webContents.send("desktop:notes", !!notes);
 }
 
 // ─── Instant mode's "link copied" card, where the controls were ──────────────────────────────
@@ -1051,8 +1159,9 @@ on("desktop:state", (_event, state) => {
     if (wasIdle || restarting) {
       // Nothing to do, or a new take is about to begin.
     } else if (before === "saving") {
-      // Saved: Studio opens with the new video, so the launcher and bubble step aside.
+      // Saved: Studio opens with the new video, so the launcher and its windows step aside.
       hideCamera();
+      hideNotes();
     } else {
       showLauncher();
     }
@@ -1066,6 +1175,8 @@ on("desktop:state", (_event, state) => {
   }
   if (state.phase !== "recording" && state.phase !== "paused") stopFocus();
   windows.controls?.webContents.send("desktop:state", state);
+  // The notes roll while it's recording, and wait while it's paused.
+  windows.notes?.webContents.send("desktop:state", state);
   tray?.setToolTip(state.phase === "recording" ? "Blimp: recording" : "Blimp");
 });
 
@@ -1096,6 +1207,35 @@ on("desktop:interactive", (event, interactive) => {
     forward: true,
   });
 });
+
+/** See-through windows can't be sized by their edges, so the notes have a corner to pull. */
+on("desktop:size-notes", (_event, size) => {
+  const win = windows.notes;
+  if (!win || !Number.isFinite(size?.width) || !Number.isFinite(size?.height)) return;
+  const { x, y } = win.getBounds();
+  const { workArea } = screen.getDisplayMatching(win.getBounds());
+  const within = (value, least, most) => Math.round(Math.min(most, Math.max(least, value)));
+  win.setBounds({
+    x,
+    y,
+    width: within(size.width, 380, workArea.width),
+    height: within(size.height, 180, workArea.height),
+  });
+});
+
+on("desktop:toggle-notes", () => {
+  const isOpen = Boolean(windows.notes);
+  wantsNotes = !isOpen;
+  if (isOpen) hideNotes();
+  else showNotes();
+});
+
+/** Which Blimp this is, on what, and what went wrong lately. Shown before anyone sends it. */
+handle("desktop:report", () => ({
+  version: app.getVersion(),
+  system: `${process.platform} ${os.release()} ${process.arch}, Electron ${process.versions.electron}`,
+  logs: logLines,
+}));
 
 // Signing in and connecting Google happen in the normal browser, where Google allows it.
 on("desktop:browser", (_event, url) => {
